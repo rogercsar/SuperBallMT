@@ -600,6 +600,13 @@ export const MatchEngine: React.FC = () => {
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current[e.code] = false;
       const fireOrQueueP1 = (type: 'pass' | 'lob_pass' | 'shoot' | 'cross', power: number) => {
+        if (setPieceRef.current.active && setPieceRef.current.team === 'home') {
+          if (type === 'pass') virtualInput.passJustReleased = true;
+          else if (type === 'lob_pass') virtualInput.lobPassJustReleased = true;
+          else if (type === 'cross') virtualInput.crossJustReleased = true;
+          else virtualInput.shootJustReleased = true;
+          return;
+        }
         const p = playersRef.current[controlledIdxRef.current];
         if (!p) return;
         const fired = executeKick(p, type, power);
@@ -764,34 +771,150 @@ export const MatchEngine: React.FC = () => {
 
     // Set-piece pause (Lateral / Escanteio / Tiro de Meta)
     if (setPieceRef.current.active) {
-      setPieceRef.current.timer -= dt;
-      ballPos.current.copy(setPieceRef.current.spot);
+      const sp = setPieceRef.current;
+      sp.timer -= dt;
+      ballPos.current.copy(sp.spot);
       ballVel.current.set(0, 0, 0);
       if (ballRef.current) ballRef.current.position.copy(ballPos.current);
 
-      if (setPieceRef.current.timer <= 0) {
-        const sp = setPieceRef.current;
+      const taker =
+        sp.type === 'tiro_meta'
+          ? playersRef.current.find((p) => p.team === sp.team && p.isGK)
+          : playersRef.current.find((p) => p.team === sp.team && !p.isGK && p.index === 8) ??
+            playersRef.current.find((p) => p.team === sp.team && !p.isGK);
+
+      if (taker) {
+        taker.pos.set(sp.spot.x, 0, sp.spot.z);
+        if (sp.team === 'home') {
+          // Allow player to aim the set piece with movement stick / keys
+          const keys = keysRef.current;
+          const p1Scheme = useGameStore.getState().options.p1Scheme;
+          let rawUpDown = 0;
+          let rawLeftRight = 0;
+          if (p1Scheme === 'wasd') {
+            if (keys['KeyW']) rawUpDown += 1;
+            if (keys['KeyS']) rawUpDown -= 1;
+            if (keys['KeyD']) rawLeftRight += 1;
+            if (keys['KeyA']) rawLeftRight -= 1;
+          } else {
+            if (keys['ArrowUp']) rawUpDown += 1;
+            if (keys['ArrowDown']) rawUpDown -= 1;
+            if (keys['ArrowRight']) rawLeftRight += 1;
+            if (keys['ArrowLeft']) rawLeftRight -= 1;
+          }
+          if (Math.abs(virtualInput.moveX) > 0.1 || Math.abs(virtualInput.moveY) > 0.1) {
+            rawLeftRight += virtualInput.moveX;
+            rawUpDown += virtualInput.moveY;
+          }
+
+          if (Math.abs(rawUpDown) > 0.1 || Math.abs(rawLeftRight) > 0.1) {
+            let aimX = rawUpDown;
+            let aimZ = rawLeftRight;
+            if (camMode !== 'broadcast') {
+              const camDir = new THREE.Vector3();
+              camera.getWorldDirection(camDir);
+              camDir.y = 0;
+              if (camDir.lengthSq() < 0.001) camDir.set(0, 0, 1);
+              camDir.normalize();
+              const camRight = new THREE.Vector3(-camDir.z, 0, camDir.x);
+              aimX = camDir.x * rawUpDown + camRight.x * rawLeftRight;
+              aimZ = camDir.z * rawUpDown + camRight.z * rawLeftRight;
+            }
+            taker.rotY = Math.atan2(aimX, aimZ);
+          }
+
+          // Charge power from virtualInput or keyboard
+          if (
+            (virtualInput.passHeld || virtualInput.lobPassHeld || virtualInput.shootHeld || virtualInput.crossHeld) &&
+            !chargeRef.current.active
+          ) {
+            const type = virtualInput.shootHeld
+              ? 'shoot'
+              : virtualInput.crossHeld
+              ? 'cross'
+              : virtualInput.lobPassHeld
+              ? 'lob_pass'
+              : 'pass';
+            chargeRef.current = { active: true, type, power: 0.15 };
+          }
+          if (chargeRef.current.active) {
+            chargeRef.current.power = Math.min(1, chargeRef.current.power + dt * 1.05);
+            store.setKickPower(chargeRef.current.power);
+          }
+
+          // Check manual release (virtual or keyboard)
+          const manualRelease =
+            virtualInput.passJustReleased ||
+            virtualInput.lobPassJustReleased ||
+            virtualInput.shootJustReleased ||
+            virtualInput.crossJustReleased;
+
+          if (manualRelease) {
+            const relType = virtualInput.shootJustReleased
+              ? 'shoot'
+              : virtualInput.crossJustReleased
+              ? 'cross'
+              : virtualInput.lobPassJustReleased
+              ? 'lob_pass'
+              : 'pass';
+            virtualInput.passJustReleased = false;
+            virtualInput.lobPassJustReleased = false;
+            virtualInput.shootJustReleased = false;
+            virtualInput.crossJustReleased = false;
+
+            const pwr = chargeRef.current.active ? chargeRef.current.power : 0.65;
+            chargeRef.current.active = false;
+            store.setKickPower(0);
+
+            sp.active = false;
+            store.setEventBanner(null);
+            audioManager.playWhistle(false);
+
+            // Launch set-piece kick along aimed direction
+            const dirX = Math.sin(taker.rotY);
+            const dirZ = Math.cos(taker.rotY);
+            taker.kickTimer = 0.28;
+            audioManager.playKick(pwr);
+            lastTouchTeam.current = 'home';
+            lastTouchName.current = taker.data.name;
+
+            if (relType === 'cross' || relType === 'lob_pass') {
+              const spd = 14 + pwr * 15;
+              ballVel.current.set(dirX * spd, 7.8 + pwr * 6.2, dirZ * spd);
+            } else if (relType === 'shoot') {
+              const spd = 18 + pwr * 20;
+              ballVel.current.set(dirX * spd, 2.2 + pwr * 3.0, dirZ * spd);
+            } else {
+              const spd = 11 + pwr * 18;
+              ballVel.current.set(dirX * spd, 0.6 + pwr * 1.4, dirZ * spd);
+            }
+            kickGraceTimerRef.current = 0.28;
+            return;
+          }
+        }
+      }
+
+      // Update player visuals while waiting on set piece
+      playersRef.current.forEach((p, i) => {
+        const g = playerGroupRefs.current[i];
+        if (g) {
+          g.position.copy(p.pos);
+          g.rotation.y = p.rotY;
+        }
+      });
+
+      if (sp.timer <= 0) {
         sp.active = false;
+        chargeRef.current.active = false;
+        store.setKickPower(0);
         store.setEventBanner(null);
         audioManager.playWhistle(false);
 
-        // Place taker at spot and kick ball into play
-        const taker =
-          sp.type === 'tiro_meta'
-            ? playersRef.current.find((p) => p.team === sp.team && p.isGK)
-            : playersRef.current.find((p) => p.team === sp.team && !p.isGK && p.index === 8) ??
-              playersRef.current.find((p) => p.team === sp.team && !p.isGK);
-
         if (taker) {
-          taker.pos.set(sp.spot.x, 0, sp.spot.z);
-          if (sp.team === 'home' && !taker.isGK) {
-            controlledIdxRef.current = taker.index;
-            setControlledIdxState(taker.index);
-          }
           const inXDir = sp.spot.x > 0 ? -1 : 1;
           const inZDir = sp.team === 'home' ? 1 : -1;
           if (sp.type === 'escanteio') {
-            ballVel.current.set(inXDir * 14, 7.5, -Math.sign(sp.spot.z) * 10);
+            ballVel.current.set(inXDir * 14, 8.5, -Math.sign(sp.spot.z) * 10);
           } else if (sp.type === 'tiro_meta') {
             ballVel.current.set((Math.random() - 0.5) * 8, 7.0, inZDir * 22);
           } else {
@@ -1655,9 +1778,30 @@ export const MatchEngine: React.FC = () => {
         spotZ: number
       ) => {
         dribblerIdxRef.current = null;
+        chargeRef.current.active = false;
+        store.setKickPower(0);
         audioManager.playWhistle(false);
-        const label =
+
+        const taker =
+          type === 'tiro_meta'
+            ? playersRef.current.find((p) => p.team === team && p.isGK)
+            : playersRef.current.find((p) => p.team === team && !p.isGK && p.index === 8) ??
+              playersRef.current.find((p) => p.team === team && !p.isGK);
+
+        if (taker) {
+          taker.pos.set(spotX, 0, spotZ);
+          const inXDir = spotX > 0 ? -1 : 1;
+          const inZDir = type === 'escanteio' ? -Math.sign(spotZ) : team === 'home' ? 1 : -1;
+          taker.rotY = Math.atan2(inXDir * 0.8, inZDir);
+          if (team === 'home' && !taker.isGK) {
+            controlledIdxRef.current = taker.index;
+            setControlledIdxState(taker.index);
+          }
+        }
+
+        const baseLabel =
           type === 'escanteio' ? 'ESCANTEIO' : type === 'tiro_meta' ? 'TIRO DE META' : 'LATERAL';
+        const label = team === 'home' ? `${baseLabel} • COBRE` : baseLabel;
         const tShort = team === 'home' ? homeTeam.shortName : awayTeam.shortName;
         store.setEventBanner({
           label,
@@ -1666,7 +1810,7 @@ export const MatchEngine: React.FC = () => {
         });
         setPieceRef.current = {
           active: true,
-          timer: 1.2,
+          timer: team === 'home' ? 15.0 : 1.8,
           spot: new THREE.Vector3(spotX, BALL_RADIUS, spotZ),
           team,
           type,
