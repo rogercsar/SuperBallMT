@@ -53,7 +53,7 @@ export const PersistentCanvas: React.FC = () => {
     <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
       <Canvas
         shadows={graphicsQuality !== 'low'}
-        dpr={graphicsQuality === 'high' ? [1, 2] : [1, 1.25]}
+        dpr={graphicsQuality === 'high' ? [1, 1.5] : 1}
         camera={{ position: [-42, 24, 30], fov: 46, near: 0.5, far: 300 }}
       >
         <color attach="background" args={[sky.fogColor]} />

@@ -104,7 +104,11 @@ export const AuthScreen: React.FC = () => {
     outline: 'none',
   };
 
-  const renderPasswordField = (label: string, placeholder: string) => (
+  const renderPasswordField = (
+    label: string,
+    placeholder: string,
+    autoCompleteValue: 'current-password' | 'new-password'
+  ) => (
     <div>
       <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
         {label}
@@ -115,6 +119,7 @@ export const AuthScreen: React.FC = () => {
           placeholder={placeholder}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          autoComplete={autoCompleteValue}
           style={{ ...inputStyle, paddingRight: 40 }}
           required
         />
@@ -144,16 +149,10 @@ export const AuthScreen: React.FC = () => {
 
   return (
     <div className="ps2-backdrop" style={{ zIndex: 35, justifyContent: 'space-between' }}>
-      <div className="ps2-top-bar">
-        <span className="font-display" style={{ fontSize: 12, color: '#38bdf8' }}>
-          CONTA DO JOGADOR
-        </span>
-        <h2 className="font-display" style={{ fontSize: 20, color: '#facc15' }}>
+      <div className="ps2-top-bar" style={{ justifyContent: 'center' }}>
+        <h2 className="font-display" style={{ fontSize: 20, color: '#facc15', textAlign: 'center' }}>
           SUPERBALL MT — ACESSO
         </h2>
-        <span className="font-display" style={{ fontSize: 11, color: '#22c55e' }}>
-          SUPABASE SYNC
-        </span>
       </div>
 
       <div
@@ -249,12 +248,13 @@ export const AuthScreen: React.FC = () => {
                   placeholder="Ex: Cuiabano10 ou email@exemplo.com"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
+                  autoComplete="username"
                   style={inputStyle}
                   required
                 />
               </div>
 
-              {renderPasswordField('SENHA', 'Sua senha')}
+              {renderPasswordField('SENHA', 'Sua senha', 'current-password')}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4 }}>
                 <button
@@ -297,6 +297,7 @@ export const AuthScreen: React.FC = () => {
                   placeholder="Ex: Cuiabano10"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  autoComplete="username"
                   style={inputStyle}
                   required
                 />
@@ -311,12 +312,13 @@ export const AuthScreen: React.FC = () => {
                   placeholder="seu@email.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
                   style={inputStyle}
                   required
                 />
               </div>
 
-              {renderPasswordField('SENHA', 'Crie uma senha')}
+              {renderPasswordField('SENHA', 'Crie uma senha', 'new-password')}
 
               <div>
                 <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
@@ -358,12 +360,13 @@ export const AuthScreen: React.FC = () => {
                   placeholder="Ex: Cuiabano10 ou email@exemplo.com"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
+                  autoComplete="username"
                   style={inputStyle}
                   required
                 />
               </div>
 
-              {renderPasswordField('NOVA SENHA', 'Digite sua nova senha')}
+              {renderPasswordField('NOVA SENHA', 'Digite sua nova senha', 'new-password')}
 
               <div style={{ display: 'flex', gap: 10 }}>
                 <button
@@ -415,9 +418,8 @@ export const AuthScreen: React.FC = () => {
         </div>
       </div>
 
-      <div className="ps2-footer-bar">
-        <span>CADASTRO & LOGIN • SALVAMENTO NA NUVEM</span>
-        <span style={{ color: '#94a3b8' }}>© 2026 KODEI SISTEMAS</span>
+      <div className="ps2-footer-bar" style={{ justifyContent: 'center' }}>
+        <span style={{ color: '#94a3b8', textAlign: 'center' }}>© 2026 KODEI SISTEMAS</span>
       </div>
     </div>
   );
