@@ -140,11 +140,44 @@ export const MobileControls: React.FC = () => {
           touchAction: 'none',
         }}
       >
-        {/* △ Top: Trocar Jogador */}
+        {/* ⇄ Quick Switch Player button above diamond */}
         <button
           onPointerDown={(e) => {
             e.preventDefault();
             virtualInput.switchJustPressed = true;
+          }}
+          style={{
+            position: 'absolute',
+            top: -42,
+            right: 4,
+            padding: '5px 11px',
+            borderRadius: 9999,
+            background: 'rgba(2, 6, 23, 0.72)',
+            border: '1px solid rgba(255, 255, 255, 0.28)',
+            color: '#facc15',
+            fontSize: 13,
+            fontWeight: 800,
+            touchAction: 'none',
+            userSelect: 'none',
+            cursor: 'pointer',
+          }}
+        >
+          ⇄
+        </button>
+
+        {/* △ Top: Passe Longo Alto / Lançamento */}
+        <button
+          onPointerDown={(e) => {
+            e.preventDefault();
+            virtualInput.lobPassHeld = true;
+          }}
+          onPointerUp={() => {
+            virtualInput.lobPassHeld = false;
+            virtualInput.lobPassJustReleased = true;
+          }}
+          onPointerCancel={() => {
+            virtualInput.lobPassHeld = false;
+            virtualInput.lobPassJustReleased = true;
           }}
           style={{
             ...ps2BtnStyle('#22c55e', '#4ade80'),

@@ -3,9 +3,11 @@ export interface VirtualInputState {
   moveY: number; // -1 (down) to +1 (up)
   sprint: boolean;
   passHeld: boolean;
+  lobPassHeld: boolean;
   shootHeld: boolean;
   crossHeld: boolean;
   passJustReleased: boolean;
+  lobPassJustReleased: boolean;
   shootJustReleased: boolean;
   crossJustReleased: boolean;
   switchJustPressed: boolean;
@@ -18,9 +20,11 @@ export const virtualInput: VirtualInputState = {
   moveY: 0,
   sprint: false,
   passHeld: false,
+  lobPassHeld: false,
   shootHeld: false,
   crossHeld: false,
   passJustReleased: false,
+  lobPassJustReleased: false,
   shootJustReleased: false,
   crossJustReleased: false,
   switchJustPressed: false,
