@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { PersistentCanvas } from './game/PersistentCanvas';
 import { useGameStore } from './store/gameStore';
+import { audioManager } from './components/AudioManager';
 import { HUD } from './components/HUD';
 import { SplashScreen } from './screens/SplashScreen';
 import { AuthScreen } from './screens/AuthScreen';
@@ -17,6 +18,10 @@ import { PostMatchScreen } from './screens/PostMatchScreen';
 
 export const App: React.FC = () => {
   const screen = useGameStore((s) => s.screen);
+
+  useEffect(() => {
+    audioManager.syncScreenAudio(screen);
+  }, [screen]);
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>

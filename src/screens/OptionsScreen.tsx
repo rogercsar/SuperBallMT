@@ -96,14 +96,17 @@ export const OptionsScreen: React.FC = () => {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
               {renderSlider('Volume Geral', options.masterVolume, (v) => {
                 updateOptions({ masterVolume: v });
-                audioManager.syncRadioVolume();
+                audioManager.syncAllVolumes();
               })}
               {renderSlider('Música / Rádio', options.musicVolume, (v) => {
                 updateOptions({ musicVolume: v });
-                audioManager.syncRadioVolume();
+                audioManager.syncAllVolumes();
               })}
               {renderSlider('Efeitos', options.sfxVolume, (v) => updateOptions({ sfxVolume: v }))}
-              {renderSlider('Torcida', options.crowdVolume, (v) => updateOptions({ crowdVolume: v }))}
+              {renderSlider('Torcida', options.crowdVolume, (v) => {
+                updateOptions({ crowdVolume: v });
+                audioManager.syncAllVolumes();
+              })}
             </div>
 
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>

@@ -198,6 +198,9 @@ export const MatchEngine: React.FC = () => {
     lastBallOwnerGlobalRef.current = null;
     useMatchStore.getState().resetMatch();
     audioManager.playWhistle(false);
+    if (!isTraining) {
+      audioManager.playMatchKickoffNarration();
+    }
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -1231,14 +1234,14 @@ export const MatchEngine: React.FC = () => {
       // Home Goal!
       dribblerIdxRef.current = null;
       audioManager.playWhistle(true);
-      audioManager.playGoalRoar();
+      audioManager.playGoalRoar(true);
       store.addGoal('home', lastTouchName.current, homeTeam.name);
       goalResetTimerRef.current = 3.2;
     } else if (ballPos.current.z < -HALF_L && inGoalX && underCrossbar) {
       // Away Goal!
       dribblerIdxRef.current = null;
       audioManager.playWhistle(true);
-      audioManager.playGoalRoar();
+      audioManager.playGoalRoar(false);
       store.addGoal('away', lastTouchName.current, awayTeam.name);
       goalResetTimerRef.current = 3.2;
     } else if (!isTraining) {

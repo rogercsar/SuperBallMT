@@ -1,12 +1,158 @@
 import { useGameStore } from '../store/gameStore';
 
+const CROWD_LOOP_TRACKS = [
+  './sounds/crowd-ambient.mp3',
+  './sounds/crowd-stadium.mp3',
+];
+
+const CROWD_BURST_TRACKS = [
+  './sounds/crowd-cheers.mp3',
+  './sounds/crowd-drums.mp3',
+  './sounds/crowd-murmur.mp3',
+];
+
+const GOAL_NARRATIONS_HOME = [
+  './sounds/narr-lindo.mp3',
+  './sounds/narr-que-beleza.mp3',
+  './sounds/narr-filhinhos.mp3',
+];
+
+const GOAL_NARRATIONS_AWAY = [
+  './sounds/narr-que-fase.mp3',
+  './sounds/narr-nao-e-assim.mp3',
+];
+
 class AudioManager {
   private ctx: AudioContext | null = null;
   private radioAudio: HTMLAudioElement | null = null;
   private currentRadioUrl = '';
 
+  private introAudio: HTMLAudioElement | null = null;
+  private shouldPlayIntro = false;
+
+  private crowdLoopAudio: HTMLAudioElement | null = null;
+  private crowdLoopIdx = 0;
+  private shouldPlayCrowd = false;
+  private crowdBurstTimer: number | null = null;
+  private lastNarrationAt = 0;
+  private unlockBound = false;
+
+  constructor() {
+    this.bindUnlockHandler();
+  }
+
+  private bindUnlockHandler() {
+    if (typeof window === 'undefined' || this.unlockBound) return;
+    this.unlockBound = true;
+    const unlock = () => {
+      this.getContext();
+      if (this.shouldPlayIntro && !useGameStore.getState().options.radioEnabled) {
+        this.tryStartIntro();
+      }
+      if (this.shouldPlayCrowd) {
+        this.tryStartCrowdLoop();
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+  }
+
+  private tryStartIntro() {
+    if (typeof window === 'undefined') return;
+    if (!this.introAudio) {
+      this.introAudio = new Audio('./sounds/intro.mp3');
+      this.introAudio.loop = true;
+      this.introAudio.preload = 'auto';
+    }
+    this.syncMusicVolume();
+    if (this.introAudio.paused) {
+      this.introAudio.play().catch(() => {});
+    }
+  }
+
+  private tryStartCrowdLoop() {
+    if (typeof window === 'undefined') return;
+    if (!this.crowdLoopAudio) {
+      this.crowdLoopAudio = new Audio(CROWD_LOOP_TRACKS[this.crowdLoopIdx]);
+      this.crowdLoopAudio.preload = 'auto';
+      this.crowdLoopAudio.addEventListener('ended', () => {
+        if (!this.shouldPlayCrowd || !this.crowdLoopAudio) return;
+        this.crowdLoopIdx = (this.crowdLoopIdx + 1) % CROWD_LOOP_TRACKS.length;
+        this.crowdLoopAudio.src = CROWD_LOOP_TRACKS[this.crowdLoopIdx];
+        this.syncCrowdVolume();
+        this.crowdLoopAudio.play().catch(() => {});
+      });
+    }
+    this.syncCrowdVolume();
+    if (this.crowdLoopAudio.paused) {
+      this.crowdLoopAudio.play().catch(() => {});
+    }
+    if (this.crowdBurstTimer === null) {
+      this.scheduleNextCrowdBurst();
+    }
+  }
+
+  private scheduleNextCrowdBurst() {
+    if (typeof window === 'undefined') return;
+    if (this.crowdBurstTimer !== null) {
+      window.clearTimeout(this.crowdBurstTimer);
+    }
+    const delay = 12000 + Math.random() * 12000;
+    this.crowdBurstTimer = window.setTimeout(() => {
+      this.crowdBurstTimer = null;
+      if (!this.shouldPlayCrowd) return;
+      const track = CROWD_BURST_TRACKS[Math.floor(Math.random() * CROWD_BURST_TRACKS.length)];
+      this.playClip(track, this.getCrowdGain() * 0.45);
+      this.scheduleNextCrowdBurst();
+    }, delay);
+  }
+
+  syncScreenAudio(screen: string) {
+    const introScreens = new Set([
+      'AUTH',
+      'TITLE',
+      'MAIN_MENU',
+      'COPA_MT',
+      'OPTIONS',
+      'TEAM_SELECT',
+      'TEAM_MANAGEMENT',
+      'KIT_SELECT',
+    ]);
+    const crowdScreens = new Set(['LOADING', 'MATCH', 'TRAINING']);
+
+    const { radioEnabled } = useGameStore.getState().options;
+
+    if (introScreens.has(screen) && !radioEnabled) {
+      this.shouldPlayIntro = true;
+      this.tryStartIntro();
+    } else {
+      this.shouldPlayIntro = false;
+      if (this.introAudio && !this.introAudio.paused) {
+        this.introAudio.pause();
+      }
+    }
+
+    if (crowdScreens.has(screen)) {
+      this.shouldPlayCrowd = true;
+      this.tryStartCrowdLoop();
+    } else {
+      this.shouldPlayCrowd = false;
+      if (this.crowdLoopAudio && !this.crowdLoopAudio.paused) {
+        this.crowdLoopAudio.pause();
+      }
+      if (this.crowdBurstTimer !== null) {
+        window.clearTimeout(this.crowdBurstTimer);
+        this.crowdBurstTimer = null;
+      }
+    }
+  }
+
   playRadio(url: string) {
     if (typeof window === 'undefined' || !url) return;
+    this.shouldPlayIntro = false;
+    if (this.introAudio && !this.introAudio.paused) {
+      this.introAudio.pause();
+    }
     if (!this.radioAudio) {
       this.radioAudio = new Audio();
       this.radioAudio.preload = 'none';
@@ -27,12 +173,45 @@ class AudioManager {
     if (this.radioAudio) {
       this.radioAudio.pause();
     }
+    this.syncScreenAudio(useGameStore.getState().screen);
   }
 
   syncRadioVolume() {
+    this.syncMusicVolume();
     if (!this.radioAudio) return;
     const { masterVolume, musicVolume } = useGameStore.getState().options;
     this.radioAudio.volume = Math.min(1, Math.max(0, masterVolume * musicVolume));
+  }
+
+  syncMusicVolume() {
+    if (!this.introAudio) return;
+    const { masterVolume, musicVolume } = useGameStore.getState().options;
+    this.introAudio.volume = Math.min(1, Math.max(0, masterVolume * musicVolume * 0.65));
+  }
+
+  syncCrowdVolume() {
+    if (!this.crowdLoopAudio) return;
+    this.crowdLoopAudio.volume = Math.min(1, Math.max(0, this.getCrowdGain() * 0.42));
+  }
+
+  syncAllVolumes() {
+    this.syncRadioVolume();
+    this.syncMusicVolume();
+    this.syncCrowdVolume();
+  }
+
+  private playClip(src: string, volume: number, delayMs = 0) {
+    if (typeof window === 'undefined' || volume <= 0.01) return;
+    const start = () => {
+      const audio = new Audio(src);
+      audio.volume = Math.min(1, Math.max(0, volume));
+      audio.play().catch(() => {});
+    };
+    if (delayMs > 0) {
+      window.setTimeout(start, delayMs);
+    } else {
+      start();
+    }
   }
 
   private getContext(): AudioContext | null {
@@ -153,37 +332,29 @@ class AudioManager {
     lfo.stop(now + dur + 0.02);
   }
 
-  playGoalRoar() {
-    const ctx = this.getContext();
-    const vol = this.getCrowdGain() * 0.25;
-    if (!ctx || vol <= 0.001) return;
+  playMatchKickoffNarration() {
+    const now = Date.now();
+    if (now - this.lastNarrationAt < 6000) return;
+    this.lastNarrationAt = now;
+    this.playClip('./sounds/narr-ele-chegou.mp3', this.getSfxGain() * 0.8, 350);
+  }
 
-    const bufferSize = ctx.sampleRate * 1.8;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
+  playGoalRoar(isPlayerTeam = true) {
+    const crowdVol = this.getCrowdGain();
+    const sfxVol = this.getSfxGain();
+
+    // Stadium goal roar + excited crowd reactions
+    this.playClip('./sounds/goal-roar.mp3', crowdVol * 0.9);
+    this.playClip('./sounds/goal-crowd.mp3', crowdVol * 0.65, 900);
+
+    // Classic Brazilian narration
+    const now = Date.now();
+    if (now - this.lastNarrationAt > 2500) {
+      this.lastNarrationAt = now;
+      const pool = isPlayerTeam ? GOAL_NARRATIONS_HOME : GOAL_NARRATIONS_AWAY;
+      const track = pool[Math.floor(Math.random() * pool.length)];
+      this.playClip(track, sfxVol * 0.85, 280);
     }
-
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(750, ctx.currentTime);
-    filter.Q.setValueAtTime(1.2, ctx.currentTime);
-
-    const gain = ctx.createGain();
-    const now = ctx.currentTime;
-    gain.gain.setValueAtTime(0.01, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.25);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    noise.start(now);
-    noise.stop(now + 1.85);
   }
 }
 

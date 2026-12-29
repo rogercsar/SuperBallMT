@@ -41,7 +41,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: /\.(?:glb|gltf|hdr)$/i,
+            urlPattern: /\.(?:glb|gltf|hdr|mp3)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'superball-3d-assets',
