@@ -9,7 +9,10 @@ type OptionsTab = 'audio' | 'gameplay' | 'controls';
 
 export const OptionsScreen: React.FC = () => {
   const options = useGameStore((s) => s.options);
+  const autoQuality = useGameStore((s) => s.autoQuality);
+  const deviceProfile = useGameStore((s) => s.deviceProfile);
   const updateOptions = useGameStore((s) => s.updateOptions);
+  const setAutoQuality = useGameStore((s) => s.setAutoQuality);
   const returnScreen = useGameStore((s) => s.returnScreen);
   const setScreen = useGameStore((s) => s.setScreen);
 
@@ -184,12 +187,22 @@ export const OptionsScreen: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>GRÁFICOS</div>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>
+                  GRÁFICOS • <span style={{ color: '#38bdf8' }}>{deviceProfile.label}</span>
+                  {deviceProfile.details ? ` (${deviceProfile.details})` : ''}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <button
+                    className={`ui-pill ${autoQuality ? 'ui-pill-green' : ''}`}
+                    style={{ padding: '5px 12px', fontSize: 11 }}
+                    onClick={() => setAutoQuality(true)}
+                  >
+                    Auto ({deviceProfile.recommendedQuality === 'low' ? 'Baixa' : deviceProfile.recommendedQuality === 'medium' ? 'Média' : 'Alta'})
+                  </button>
                   {(['low', 'medium', 'high'] as GraphicsQuality[]).map((q) => (
                     <button
                       key={q}
-                      className={`ui-pill ${options.graphicsQuality === q ? 'ui-pill-primary' : ''}`}
+                      className={`ui-pill ${!autoQuality && options.graphicsQuality === q ? 'ui-pill-primary' : ''}`}
                       style={{ padding: '5px 12px', fontSize: 11 }}
                       onClick={() => updateOptions({ graphicsQuality: q })}
                     >

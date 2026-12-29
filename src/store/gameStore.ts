@@ -3,6 +3,7 @@ import { FormationId } from '../data/formations';
 import { SkyId } from '../data/skys';
 import { MT_TEAMS, PlayerData, getTeamById } from '../data/teams';
 import { UserProfile } from '../services/database';
+import { DeviceProfile, getDeviceProfile } from '../utils/devicePerformance';
 
 export type GameScreen =
   | 'SPLASH'
@@ -65,6 +66,8 @@ interface GameState {
   matchNonce: number;
   currentProfile: UserProfile | null;
   activeTournamentId: string | null;
+  autoQuality: boolean;
+  deviceProfile: DeviceProfile;
 
   setScreen: (screen: GameScreen, returnTo?: GameScreen) => void;
   setMatchMode: (mode: MatchMode) => void;
@@ -78,6 +81,7 @@ interface GameState {
   setFormation: (side: 'home' | 'away', formation: FormationId) => void;
   swapPlayers: (teamId: string, indexA: number, indexB: number) => void;
   updateOptions: (partial: Partial<GameOptions>) => void;
+  setAutoQuality: (auto: boolean) => void;
   bumpMatchNonce: () => void;
 }
 
@@ -85,6 +89,8 @@ const initialSquads: Record<string, PlayerData[]> = {};
 for (const t of MT_TEAMS) {
   initialSquads[t.id] = t.players.map((p) => ({ ...p }));
 }
+
+const detectedDevice = getDeviceProfile();
 
 export const useGameStore = create<GameState>((set, get) => ({
   screen: 'SPLASH',
@@ -101,15 +107,17 @@ export const useGameStore = create<GameState>((set, get) => ({
   matchNonce: 0,
   currentProfile: null,
   activeTournamentId: null,
+  autoQuality: true,
+  deviceProfile: detectedDevice,
   options: {
     masterVolume: 0.7,
     sfxVolume: 0.8,
     crowdVolume: 0.6,
     musicVolume: 0.5,
     radioEnabled: false,
-    selectedRadioId: 'beatblender',
+    selectedRadioId: 'tropical',
     customRadioUrl: '',
-    graphicsQuality: 'high',
+    graphicsQuality: detectedDevice.recommendedQuality,
     cameraMode: 'broadcast',
     skyId: 'golden-sunset',
     matchDurationMinutes: 3,
@@ -176,7 +184,16 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   updateOptions: (partial) =>
     set((state) => ({
+      autoQuality: partial.graphicsQuality ? false : state.autoQuality,
       options: { ...state.options, ...partial },
+    })),
+
+  setAutoQuality: (auto) =>
+    set((state) => ({
+      autoQuality: auto,
+      options: auto
+        ? { ...state.options, graphicsQuality: state.deviceProfile.recommendedQuality }
+        : state.options,
     })),
 
   bumpMatchNonce: () => set((state) => ({ matchNonce: state.matchNonce + 1 })),

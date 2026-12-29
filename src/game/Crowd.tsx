@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { HALF_L, HALF_W } from './Pitch';
 import { useMatchStore } from '../store/matchStore';
+import { useGameStore } from '../store/gameStore';
 
 interface SpectatorData {
   x: number;
@@ -106,9 +107,14 @@ const CrowdModelBatch: React.FC<{
 };
 
 const CrowdContent: React.FC = () => {
+  const graphicsQuality = useGameStore((s) => s.options.graphicsQuality);
+
   const buckets = useMemo(() => {
     const map: SpectatorData[][] = PEOPLE_MODELS.map(() => []);
     let counter = 0;
+
+    const maxRows = graphicsQuality === 'low' ? 2 : graphicsQuality === 'medium' ? 3 : 4;
+    const step = graphicsQuality === 'low' ? 3.8 : graphicsQuality === 'medium' ? 2.4 : 1.65;
 
     const pushSpectator = (x: number, y: number, z: number, rotY: number) => {
       const bucketIdx = counter % PEOPLE_MODELS.length;
@@ -126,10 +132,10 @@ const CrowdContent: React.FC = () => {
 
     // East & West stands (top of each tier is 1.4 + row * 2.6)
     for (const side of [-1, 1]) {
-      for (let row = 0; row < 4; row++) {
+      for (let row = 0; row < maxRows; row++) {
         const x = side * (HALF_W + 10.5 + row * 2.1);
         const y = 1.42 + row * 2.6;
-        for (let z = -HALF_L + 3; z <= HALF_L - 3; z += 1.65) {
+        for (let z = -HALF_L + 3; z <= HALF_L - 3; z += step) {
           if (Math.random() < 0.04) continue;
           pushSpectator(
             x + (Math.random() - 0.5) * 0.35,
@@ -143,10 +149,10 @@ const CrowdContent: React.FC = () => {
 
     // North & South stands behind goals (top of each tier is 1.4 + row * 2.6)
     for (const end of [-1, 1]) {
-      for (let row = 0; row < 4; row++) {
+      for (let row = 0; row < maxRows; row++) {
         const z = end * (HALF_L + 10.5 + row * 2.1);
         const y = 1.42 + row * 2.6;
-        for (let x = -HALF_W + 3; x <= HALF_W - 3; x += 1.65) {
+        for (let x = -HALF_W + 3; x <= HALF_W - 3; x += step) {
           if (Math.random() < 0.04) continue;
           pushSpectator(
             x + (Math.random() - 0.5) * 0.35,
@@ -159,7 +165,7 @@ const CrowdContent: React.FC = () => {
     }
 
     return map;
-  }, []);
+  }, [graphicsQuality]);
 
   return (
     <group>

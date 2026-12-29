@@ -9,14 +9,18 @@ class AudioManager {
     if (typeof window === 'undefined' || !url) return;
     if (!this.radioAudio) {
       this.radioAudio = new Audio();
-      this.radioAudio.crossOrigin = 'anonymous';
+      this.radioAudio.preload = 'none';
     }
     if (this.currentRadioUrl !== url) {
+      this.radioAudio.pause();
       this.radioAudio.src = url;
+      this.radioAudio.load();
       this.currentRadioUrl = url;
     }
     this.syncRadioVolume();
-    this.radioAudio.play().catch(() => {});
+    this.radioAudio.play().catch((err) => {
+      console.warn('Radio playback failed:', err);
+    });
   }
 
   stopRadio() {
