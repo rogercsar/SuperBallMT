@@ -160,9 +160,15 @@ const CrowdContent: React.FC = () => {
   const homeColor = homeTeam.kits[homeKitIndex]?.shirt ?? homeTeam.kits[0].shirt;
   const awayColor = awayTeam.kits[awayKitIndex]?.shirt ?? awayTeam.kits[0].shirt;
 
+  const activeModels = useMemo(() => {
+    if (graphicsQuality === 'low') return PEOPLE_MODELS.slice(0, 3);
+    if (graphicsQuality === 'medium') return PEOPLE_MODELS.slice(0, 6);
+    return PEOPLE_MODELS;
+  }, [graphicsQuality]);
+
   const { homeBuckets, awayBuckets } = useMemo(() => {
-    const hMap: SpectatorData[][] = PEOPLE_MODELS.map(() => []);
-    const aMap: SpectatorData[][] = PEOPLE_MODELS.map(() => []);
+    const hMap: SpectatorData[][] = activeModels.map(() => []);
+    const aMap: SpectatorData[][] = activeModels.map(() => []);
     let counter = 0;
 
     const maxRows = graphicsQuality === 'low' ? 2 : graphicsQuality === 'medium' ? 3 : 4;
@@ -175,7 +181,7 @@ const CrowdContent: React.FC = () => {
       rotY: number,
       team: 'home' | 'away'
     ) => {
-      const bucketIdx = counter % PEOPLE_MODELS.length;
+      const bucketIdx = counter % activeModels.length;
       counter++;
       const item: SpectatorData = {
         x,
@@ -230,11 +236,11 @@ const CrowdContent: React.FC = () => {
     }
 
     return { homeBuckets: hMap, awayBuckets: aMap };
-  }, [graphicsQuality]);
+  }, [graphicsQuality, activeModels]);
 
   return (
     <group>
-      {PEOPLE_MODELS.map((url, idx) => (
+      {activeModels.map((url, idx) => (
         <React.Fragment key={url}>
           <CrowdModelBatch
             url={url}

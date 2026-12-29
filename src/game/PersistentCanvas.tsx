@@ -38,6 +38,7 @@ const MenuCameraRig: React.FC<{ mode: 'orbit' | 'loading' }> = ({ mode }) => {
 export const PersistentCanvas: React.FC = () => {
   const screen = useGameStore((s) => s.screen);
   const graphicsQuality = useGameStore((s) => s.options.graphicsQuality);
+  const isMobile = useGameStore((s) => s.deviceProfile.isMobile);
   const skyId = useGameStore((s) => s.options.skyId);
   const sky = getSkyById(skyId);
 
@@ -53,7 +54,17 @@ export const PersistentCanvas: React.FC = () => {
     <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
       <Canvas
         shadows={graphicsQuality !== 'low'}
-        dpr={graphicsQuality === 'high' ? [1, 1.5] : graphicsQuality === 'medium' ? [1, 1.25] : 1}
+        dpr={
+          isMobile
+            ? graphicsQuality === 'high'
+              ? [1, 1.25]
+              : 1
+            : graphicsQuality === 'high'
+              ? [1, 1.5]
+              : graphicsQuality === 'medium'
+                ? [1, 1.25]
+                : 1
+        }
         camera={{ position: [-42, 24, 30], fov: 46, near: 0.5, far: 300 }}
       >
         <color attach="background" args={[sky.fogColor]} />
@@ -71,8 +82,8 @@ export const PersistentCanvas: React.FC = () => {
           intensity={sky.sunIntensity}
           color={sky.sunColor}
           castShadow={graphicsQuality !== 'low'}
-          shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : 1024}
-          shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : 1024}
+          shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : isMobile ? 512 : 1024}
+          shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : isMobile ? 512 : 1024}
           shadow-camera-left={-55}
           shadow-camera-right={55}
           shadow-camera-top={65}

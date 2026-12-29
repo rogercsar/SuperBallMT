@@ -64,9 +64,13 @@ export function detectDevicePerformance(): DeviceProfile {
 
   const ua = navigator.userAgent || '';
   const coarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+  const isIOS =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isMobile =
+    isIOS ||
     coarsePointer ||
-    /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(ua) ||
+    /Android|Mobile|Opera Mini|IEMobile/i.test(ua) ||
     (navigator.maxTouchPoints > 1 && Math.min(window.innerWidth, window.innerHeight) <= 1024);
 
   const cpuCores = navigator.hardwareConcurrency || 4;
@@ -85,6 +89,11 @@ export function detectDevicePerformance(): DeviceProfile {
 
   if (isSoftwareGpu || maxTextureSize < 4096) {
     tier = 'low';
+  } else if (isIOS && isMobile) {
+    // Safari on iOS hides RAM and reports generic "Apple GPU".
+    // @2x iPhones (XR, 11, SE) have 3-4GB RAM -> 'low' avoids WebGL memory reloads; @3x Pro models -> 'medium'.
+    const dpr = window.devicePixelRatio || 2;
+    tier = dpr <= 2 ? 'low' : 'medium';
   } else if (isMobile) {
     if (
       (memoryGB !== null && memoryGB <= 3) ||
