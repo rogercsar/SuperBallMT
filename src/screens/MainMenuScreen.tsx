@@ -7,9 +7,7 @@ import { useGameStore } from '../store/gameStore';
 interface MenuEntry {
   id: 'amistoso' | 'copa' | 'treino' | 'opcoes' | 'sair';
   label: string;
-  title: string;
-  description: string;
-  badge: string;
+  subtitle: string;
   Icon: LucideIcon;
   action: () => void;
 }
@@ -23,27 +21,16 @@ export const MainMenuScreen: React.FC = () => {
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [usernameInput, setUsernameInput] = useState('');
-  const [isCompactViewport, setIsCompactViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 860 || 'ontouchstart' in window : false
-  );
 
   useEffect(() => {
     syncTeamsToSupabase();
-    const onResize = () => {
-      setIsCompactViewport(window.innerWidth <= 860 || 'ontouchstart' in window);
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
   }, []);
 
   const entries: MenuEntry[] = [
     {
       id: 'amistoso',
       label: 'AMISTOSO',
-      title: 'PARTIDA AMISTOSA',
-      description:
-        'Escolha entre as equipes amadoras de Mato Grosso, defina tática e uniformes e entre em campo imediatamente.',
-      badge: '1P VS CPU',
+      subtitle: 'Partida rápida 1P vs CPU ou 1P vs 2P',
       Icon: Play,
       action: () => {
         audioManager.playMenuConfirm();
@@ -53,10 +40,7 @@ export const MainMenuScreen: React.FC = () => {
     {
       id: 'copa',
       label: 'COPA MATO GROSSO',
-      title: 'COPA MATO GROSSO DE VÁRZEA',
-      description:
-        'Selecione seu clube e dispute o torneio estadual mata-mata contra os campeões municipais de MT.',
-      badge: 'CAMPEONATO',
+      subtitle: 'Torneio mata-mata com os clubes de MT',
       Icon: Trophy,
       action: () => {
         audioManager.playMenuConfirm();
@@ -66,10 +50,7 @@ export const MainMenuScreen: React.FC = () => {
     {
       id: 'treino',
       label: 'TREINO',
-      title: 'TREINO LIVRE EM CAMPO',
-      description:
-        'Entre direto no gramado para testar passes, finalizações, dribles e troca de jogador sem esperar.',
-      badge: 'PRÁTICA',
+      subtitle: 'Pratique chutes, passes e dribles livremente',
       Icon: Dumbbell,
       action: () => {
         audioManager.playMenuConfirm();
@@ -80,10 +61,7 @@ export const MainMenuScreen: React.FC = () => {
     {
       id: 'opcoes',
       label: 'OPÇÕES',
-      title: 'CONFIGURAÇÕES DO SISTEMA',
-      description:
-        'Ajuste volumes de áudio, qualidade gráfica 3D, duração das partidas, nível da CPU e controles.',
-      badge: 'SISTEMA',
+      subtitle: 'Áudio, rádios online, câmera e controles',
       Icon: Settings,
       action: () => {
         audioManager.playMenuClick();
@@ -93,18 +71,14 @@ export const MainMenuScreen: React.FC = () => {
     {
       id: 'sair',
       label: 'SAIR',
-      title: window.electronAPI?.isElectron ? 'ENCERRAR JOGO' : 'CRÉDITOS & VERSÃO',
-      description: window.electronAPI?.isElectron
-        ? 'Fecha o aplicativo Superball MT com segurança.'
-        : '© 2026 KODEI SISTEMAS - Superball MT Edição Mato Grosso. Pressione ESC para voltar à tela de Start.',
-      badge: 'SISTEMA',
+      subtitle: 'Voltar para a tela inicial',
       Icon: LogOut,
       action: () => {
         audioManager.playMenuClick();
         if (window.electronAPI?.isElectron) {
           window.electronAPI.quitApp();
         } else {
-          setInfoMsg('© 2026 KODEI SISTEMAS • Superball MT v1.0');
+          setInfoMsg('© 2026 KODEI SISTEMAS • Superball MT');
         }
       },
     },
@@ -137,32 +111,12 @@ export const MainMenuScreen: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [focusedIdx, showProfileModal]);
 
-  const activeEntry = entries[focusedIdx];
-  const ActiveIcon = activeEntry.Icon;
-
   return (
-    <div className="ps2-backdrop" style={{ zIndex: 25 }}>
-      {/* Top Bar */}
-      <div className="ps2-top-bar" style={{ padding: '0 18px', height: 46 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span
-            className="font-display"
-            style={{
-              background: 'linear-gradient(90deg, #facc15, #f97316)',
-              color: '#020617',
-              padding: '2px 10px',
-              fontSize: 11,
-              transform: 'skewX(-10deg)',
-              textShadow: 'none',
-            }}
-          >
-            <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>SUPERBALL MT</span>
-          </span>
-          {!isCompactViewport && (
-            <h2 className="font-display" style={{ fontSize: 18, color: '#fff' }}>
-              MENU PRINCIPAL
-            </h2>
-          )}
+    <div className="ui-backdrop-left" style={{ zIndex: 25, padding: '24px 36px' }}>
+      {/* Clean Floating Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="font-display" style={{ fontSize: 26, color: '#fff', letterSpacing: 1 }}>
+          SUPERBALL <span style={{ color: '#facc15' }}>MT</span>
         </div>
 
         <button
@@ -170,16 +124,55 @@ export const MainMenuScreen: React.FC = () => {
             audioManager.playMenuClick();
             setShowProfileModal(true);
           }}
-          className="bp-btn"
-          style={{ padding: '5px 14px', fontSize: 12 }}
+          className="ui-pill"
         >
-          <User size={15} />
-          <span>
+          <User size={14} color="#facc15" />
+          <span className="tabular">
             {currentProfile
-              ? `${currentProfile.username} (${currentProfile.wins}V • ${currentProfile.goals_scored}G)`
-              : 'ENTRAR / PERFIL'}
+              ? `${currentProfile.username} • ${currentProfile.wins}V ${currentProfile.goals_scored}G`
+              : 'Perfil'}
           </span>
         </button>
+      </div>
+
+      {/* Left-Aligned Floating Text Menu (No heavy boxes) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 340 }}>
+        {entries.map((item, idx) => {
+          const isActive = idx === focusedIdx;
+          const Icon = item.Icon;
+          return (
+            <button
+              key={item.id}
+              className={`ui-nav-item ${isActive ? 'ui-nav-item-active' : ''}`}
+              onMouseEnter={() => setFocusedIdx(idx)}
+              onClick={item.action}
+            >
+              <div
+                style={{
+                  width: 3,
+                  height: 22,
+                  borderRadius: 99,
+                  background: isActive ? '#facc15' : 'transparent',
+                }}
+              />
+              <Icon size={20} />
+              <div>
+                <div className="font-display" style={{ fontSize: 24, lineHeight: 1 }}>
+                  {item.label}
+                </div>
+                {isActive && (
+                  <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>{item.subtitle}</div>
+                )}
+              </div>
+            </button>
+          );
+        })}
+
+        {infoMsg && <div style={{ fontSize: 12, color: '#facc15', marginLeft: 18, marginTop: 6 }}>{infoMsg}</div>}
+      </div>
+
+      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
+        EDIÇÃO MATO GROSSO
       </div>
 
       {showProfileModal && (
@@ -188,172 +181,47 @@ export const MainMenuScreen: React.FC = () => {
             position: 'fixed',
             inset: 0,
             zIndex: 50,
-            background: 'rgba(2,6,23,0.78)',
+            background: 'rgba(2,6,23,0.72)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <div className="ps2-panel" style={{ width: 380, padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="ui-surface" style={{ width: 340, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="font-display" style={{ fontSize: 20, color: '#facc15' }}>
-              PERFIL DO JOGADOR (SUPABASE)
+              Trocar Perfil
             </div>
             <input
               type="text"
-              placeholder="Seu apelido (ex: Cuiabano10)"
+              placeholder="Apelido"
               value={usernameInput}
               onChange={(e) => setUsernameInput(e.target.value)}
               style={{
-                padding: '10px 12px',
-                background: '#020617',
-                border: '1.5px solid #38bdf8',
+                padding: '9px 12px',
+                borderRadius: 10,
+                background: 'rgba(15,23,42,0.8)',
+                border: '1px solid rgba(255,255,255,0.16)',
                 color: '#fff',
-                fontSize: 14,
+                fontSize: 13,
                 outline: 'none',
               }}
             />
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button className="bp-btn" onClick={() => setShowProfileModal(false)}>
-                <span>CANCELAR</span>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button className="ui-pill" onClick={() => setShowProfileModal(false)}>
+                Cancelar
               </button>
               <button
-                className="bp-btn bp-btn-green"
+                className="ui-pill ui-pill-green"
                 onClick={async () => {
                   const prof = await loginOrCreateProfile(usernameInput);
                   if (prof) setCurrentProfile(prof);
                   setShowProfileModal(false);
                 }}
               >
-                <span>SALVAR / ENTRAR</span>
+                Salvar
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Compact Center Content */}
-      <div
-        style={{
-          flex: 1,
-          display: 'grid',
-          gridTemplateColumns: isCompactViewport ? 'minmax(240px, 340px)' : '290px 1fr',
-          justifyContent: 'center',
-          gap: 28,
-          padding: isCompactViewport ? '12px 20px' : '18px 40px',
-          alignItems: 'center',
-          maxWidth: 960,
-          width: '100%',
-          margin: '0 auto',
-          minHeight: 0,
-        }}
-      >
-        {/* Compact Vertical Menu */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {entries.map((item, idx) => {
-            const isActive = idx === focusedIdx;
-            const Icon = item.Icon;
-            return (
-              <button
-                key={item.id}
-                className={`ps2-menu-btn ${isActive ? 'ps2-menu-btn-active' : ''}`}
-                style={{ padding: '9px 16px' }}
-                onMouseEnter={() => setFocusedIdx(idx)}
-                onClick={item.action}
-              >
-                <span
-                  className="font-display ps2-arrow-blink"
-                  style={{ width: 12, fontSize: 14, opacity: isActive ? 1 : 0 }}
-                >
-                  &gt;
-                </span>
-                <Icon size={17} />
-                <span className="font-display" style={{ fontSize: 15, letterSpacing: 1 }}>
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right Compact Mode Card (hidden on mobile/compact viewports) */}
-        {!isCompactViewport && (
-          <div
-            className="ps2-panel animate-slide-up"
-            style={{
-              padding: '22px 26px',
-              minHeight: 210,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              position: 'relative',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                right: -12,
-                bottom: -16,
-                opacity: 0.08,
-                color: '#38bdf8',
-                pointerEvents: 'none',
-              }}
-            >
-              <ActiveIcon size={150} />
-            </div>
-
-            <div>
-              <span
-                className="font-display"
-                style={{
-                  background: '#38bdf8',
-                  color: '#020617',
-                  padding: '2px 10px',
-                  fontSize: 10,
-                  textShadow: 'none',
-                  display: 'inline-block',
-                  marginBottom: 10,
-                }}
-              >
-                {activeEntry.badge}
-              </span>
-
-              <h3 className="font-display" style={{ fontSize: 22, color: '#facc15', lineHeight: 1.1 }}>
-                {activeEntry.title}
-              </h3>
-
-              <p style={{ fontSize: 13, color: '#e2e8f0', lineHeight: 1.5, marginTop: 8 }}>
-                {activeEntry.description}
-              </p>
-            </div>
-
-            {infoMsg && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: '6px 10px',
-                  background: 'rgba(250, 204, 21, 0.16)',
-                  border: '1px solid #facc15',
-                  fontSize: 11,
-                  color: '#fef08a',
-                }}
-              >
-                {infoMsg}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Console Footer Bar (Desktop only - hidden on mobile) */}
-      {!isCompactViewport && (
-        <div className="ps2-footer-bar">
-          <div style={{ display: 'flex', gap: 22 }}>
-            <span><b style={{ color: '#facc15' }}>↑↓</b> Navegar</span>
-            <span><b style={{ color: '#22c55e' }}>ENTER</b> Confirmar</span>
-            <span><b style={{ color: '#ef4444' }}>ESC</b> Voltar</span>
-          </div>
-          <span style={{ color: '#94a3b8' }}>© 2026 KODEI SISTEMAS</span>
         </div>
       )}
     </div>

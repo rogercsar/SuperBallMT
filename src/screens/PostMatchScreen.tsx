@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { RotateCcw, Home } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
@@ -73,12 +74,12 @@ export const PostMatchScreen: React.FC = () => {
     const leftPct = Math.round((leftVal / total) * 100);
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-          <span className="font-display" style={{ color: '#facc15' }}>{leftVal}{suffix}</span>
-          <span className="font-display" style={{ color: '#cbd5e1', fontSize: 12 }}>{label}</span>
-          <span className="font-display" style={{ color: '#38bdf8' }}>{rightVal}{suffix}</span>
+        <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+          <span style={{ color: '#facc15', fontWeight: 700 }}>{leftVal}{suffix}</span>
+          <span style={{ color: '#94a3b8', fontSize: 11 }}>{label}</span>
+          <span style={{ color: '#38bdf8', fontWeight: 700 }}>{rightVal}{suffix}</span>
         </div>
-        <div style={{ height: 8, background: '#38bdf8', display: 'flex', border: '1px solid #fff' }}>
+        <div style={{ height: 4, borderRadius: 99, background: '#38bdf8', display: 'flex', overflow: 'hidden' }}>
           <div style={{ width: `${leftPct}%`, height: '100%', background: '#facc15' }} />
         </div>
       </div>
@@ -86,112 +87,58 @@ export const PostMatchScreen: React.FC = () => {
   };
 
   return (
-    <div className="ps2-backdrop" style={{ zIndex: 30, justifyContent: 'space-between' }}>
-      {/* Top Banner */}
-      <div className="ps2-top-bar" style={{ justifyContent: 'center' }}>
-        <h2 className="font-display" style={{ fontSize: 26, color: '#facc15', letterSpacing: 4 }}>
-          FIM DE JOGO
-        </h2>
+    <div className="ui-backdrop" style={{ zIndex: 30, alignItems: 'center', padding: '36px 24px' }}>
+      <div className="font-display" style={{ fontSize: 22, color: '#94a3b8', letterSpacing: 3 }}>
+        FIM DE JOGO
       </div>
 
-      {/* Center Giant Score + Stat Bars */}
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        }}
-      >
-        <div
-          className="ps2-panel animate-slide-up"
-          style={{
-            width: 'min(620px, 92vw)',
-            padding: '28px 36px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 22,
+      <div style={{ width: 'min(480px, 90vw)', display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around' }}>
+          <div style={{ textAlign: 'center' }}>
+            <TeamCrest team={homeTeam} size={64} />
+            <div className="font-display" style={{ fontSize: 15, marginTop: 6 }}>{homeTeam.name}</div>
+          </div>
+
+          <div className="font-display tabular" style={{ fontSize: 54, color: '#facc15', lineHeight: 1 }}>
+            {homeScore} - {awayScore}
+          </div>
+
+          <div style={{ textAlign: 'center' }}>
+            <TeamCrest team={awayTeam} size={64} />
+            <div className="font-display" style={{ fontSize: 15, marginTop: 6 }}>{awayTeam.name}</div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {renderStatBar('POSSE DE BOLA', homePossPct, awayPossPct, '%')}
+          {renderStatBar('FINALIZAÇÕES', stats.homeShots, stats.awayShots)}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 12 }}>
+        <button
+          className={`ui-pill ${focusedBtn === 0 ? 'ui-pill-green' : ''}`}
+          onMouseEnter={() => setFocusedBtn(0)}
+          onClick={() => {
+            audioManager.playMenuConfirm();
+            setScreen('LOADING');
           }}
         >
-          {/* Giant Scoreboard */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around' }}>
-            <div style={{ textAlign: 'center' }}>
-              <TeamCrest team={homeTeam} size={74} />
-              <div className="font-display" style={{ fontSize: 16, marginTop: 6 }}>{homeTeam.name}</div>
-            </div>
+          <RotateCcw size={14} />
+          <span>Revanche</span>
+        </button>
 
-            <div
-              className="font-display"
-              style={{
-                fontSize: 54,
-                color: '#facc15',
-                background: '#020617',
-                padding: '8px 26px',
-                border: '2px solid #38bdf8',
-                transform: 'skewX(-10deg)',
-              }}
-            >
-              <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>
-                {homeScore} x {awayScore}
-              </span>
-            </div>
-
-            <div style={{ textAlign: 'center' }}>
-              <TeamCrest team={awayTeam} size={74} />
-              <div className="font-display" style={{ fontSize: 16, marginTop: 6 }}>{awayTeam.name}</div>
-            </div>
-          </div>
-
-          {/* Comparison Stat Bars */}
-          <div
-            style={{
-              background: 'rgba(2, 6, 23, 0.72)',
-              padding: 16,
-              border: '1px solid rgba(56,189,248,0.35)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-            }}
-          >
-            {renderStatBar('POSSE DE BOLA', homePossPct, awayPossPct, '%')}
-            {renderStatBar('FINALIZAÇÕES', stats.homeShots, stats.awayShots)}
-            {renderStatBar('FALTAS', 0, 0)}
-          </div>
-
-          {/* Base Skewed Buttons */}
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 18 }}>
-            <button
-              className={`bp-btn ${focusedBtn === 0 ? 'bp-btn-primary' : ''}`}
-              onMouseEnter={() => setFocusedBtn(0)}
-              onClick={() => {
-                audioManager.playMenuConfirm();
-                setScreen('LOADING');
-              }}
-            >
-              <span>REVANCHE</span>
-            </button>
-
-            <button
-              className={`bp-btn ${focusedBtn === 1 ? 'bp-btn-primary' : ''}`}
-              onMouseEnter={() => setFocusedBtn(1)}
-              onClick={() => {
-                audioManager.playMenuClick();
-                setScreen('MAIN_MENU');
-              }}
-            >
-              <span>MENU PRINCIPAL</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="ps2-footer-bar">
-        <div style={{ display: 'flex', gap: 22 }}>
-          <span><b style={{ color: '#facc15' }}>←→</b> Selecionar</span>
-          <span><b style={{ color: '#22c55e' }}>ENTER</b> Confirmar</span>
-        </div>
-        <span style={{ color: '#94a3b8' }}>RESULTADO FINAL</span>
+        <button
+          className={`ui-pill ${focusedBtn === 1 ? 'ui-pill-primary' : ''}`}
+          onMouseEnter={() => setFocusedBtn(1)}
+          onClick={() => {
+            audioManager.playMenuClick();
+            setScreen('MAIN_MENU');
+          }}
+        >
+          <Home size={14} />
+          <span>Menu Principal</span>
+        </button>
       </div>
     </div>
   );

@@ -34,7 +34,6 @@ export const PauseScreen: React.FC = () => {
     {
       label: activePlayScreen === 'TRAINING' ? 'CONTINUAR TREINO' : 'CONTINUAR PARTIDA',
       Icon: Play,
-      highlight: true,
       action: () => {
         audioManager.playMenuConfirm();
         setScreen(activePlayScreen);
@@ -104,111 +103,50 @@ export const PauseScreen: React.FC = () => {
       style={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
-        overflow: 'hidden',
         zIndex: 30,
-        background: 'radial-gradient(circle at center, rgba(5,18,45,0.72), rgba(2,6,18,0.88))',
-        backdropFilter: 'blur(4px)',
+        background: 'rgba(2, 6, 23, 0.72)',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 16,
+        gap: 24,
+        padding: 20,
       }}
     >
-      <div
-        className="ps2-panel animate-slide-up"
-        style={{
-          width: 'min(420px, 94vw)',
-          padding: '20px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-          borderColor: 'rgba(250, 204, 21, 0.7)',
-        }}
-      >
-        {/* Top Pause Header + Crests & Live Score */}
-        <div
-          style={{
-            borderBottom: '1.5px solid rgba(56,189,248,0.4)',
-            paddingBottom: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 10,
-          }}
-        >
-          <div
-            style={{
-              background: 'linear-gradient(90deg, #ca8a04, #facc15, #f97316)',
-              color: '#020617',
-              padding: '3px 22px',
-              transform: 'skewX(-12deg)',
-              fontSize: 13,
-              fontWeight: 900,
-            }}
-          >
-            <span className="font-display" style={{ display: 'inline-block', transform: 'skewX(12deg)', textShadow: 'none' }}>
-              JOGO PAUSADO • {activePlayScreen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
-            </span>
-          </div>
+      {/* Clean Floating Score Header */}
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: 11, color: '#94a3b8', letterSpacing: 2, marginBottom: 8 }}>
+          PAUSA • {activePlayScreen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <TeamCrest team={homeTeam} size={34} />
+          <span className="font-display tabular" style={{ fontSize: 28, color: '#facc15' }}>
+            {homeTeam.shortName} {homeScore} - {awayScore} {awayTeam.shortName}
+          </span>
+          <TeamCrest team={awayTeam} size={34} />
+        </div>
+      </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, width: '100%' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <TeamCrest team={homeTeam} size={36} />
-              <span className="font-display" style={{ fontSize: 15, color: '#fff' }}>{homeTeam.shortName}</span>
-            </div>
-
-            <div
-              className="font-display"
-              style={{
-                background: '#020617',
-                border: '1.5px solid #38bdf8',
-                padding: '4px 14px',
-                fontSize: 22,
-                color: '#facc15',
-                transform: 'skewX(-10deg)',
-              }}
+      {/* Clean Centered Borderless Text Menu */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 'min(300px, 85vw)' }}>
+        {items.map((item, idx) => {
+          const isFocused = focusedIdx === idx;
+          const Icon = item.Icon;
+          return (
+            <button
+              key={item.label}
+              className={`ui-nav-item ${isFocused ? 'ui-nav-item-active' : ''}`}
+              style={{ justifyContent: 'center' }}
+              onMouseEnter={() => setFocusedIdx(idx)}
+              onClick={item.action}
             >
-              <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>
-                {homeScore} x {awayScore}
+              <Icon size={17} />
+              <span className="font-display" style={{ fontSize: 20 }}>
+                {item.label}
               </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="font-display" style={{ fontSize: 15, color: '#fff' }}>{awayTeam.shortName}</span>
-              <TeamCrest team={awayTeam} size={36} />
-            </div>
-          </div>
-        </div>
-
-        {/* Vertical Skewed Buttons */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {items.map((item, idx) => {
-            const isFocused = focusedIdx === idx;
-            const Icon = item.Icon;
-            return (
-              <button
-                key={item.label}
-                className={`ps2-menu-btn ${isFocused ? 'ps2-menu-btn-active' : ''}`}
-                style={{
-                  padding: '9px 14px',
-                  borderLeftColor: item.highlight && !isFocused ? '#22c55e' : undefined,
-                }}
-                onMouseEnter={() => setFocusedIdx(idx)}
-                onClick={item.action}
-              >
-                <span className="font-display ps2-arrow-blink" style={{ width: 12, opacity: isFocused ? 1 : 0 }}>
-                  &gt;
-                </span>
-                <Icon size={16} />
-                <span className="font-display" style={{ fontSize: 14 }}>
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

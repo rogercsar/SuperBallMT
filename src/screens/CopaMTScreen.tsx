@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Trophy, Play, GitBranch, ListOrdered, CheckCircle2 } from 'lucide-react';
+import { Play, ArrowLeft, Check } from 'lucide-react';
 import { MT_TEAMS, TeamData } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
@@ -7,7 +7,6 @@ import { createTournamentInSupabase } from '../services/database';
 import { useGameStore } from '../store/gameStore';
 
 type CopaStep = 'pick_team' | 'tournament';
-type CopaTab = 'bracket' | 'standings';
 
 export const CopaMTScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
@@ -16,7 +15,6 @@ export const CopaMTScreen: React.FC = () => {
 
   const [step, setStep] = useState<CopaStep>('pick_team');
   const [chosenTeamId, setChosenTeamId] = useState<string | null>(null);
-  const [tab, setTab] = useState<CopaTab>('bracket');
 
   const quarterFinals = useMemo(() => {
     if (!chosenTeamId) return [];
@@ -51,236 +49,125 @@ export const CopaMTScreen: React.FC = () => {
   };
 
   return (
-    <div className="ps2-backdrop" style={{ zIndex: 25 }}>
-      <div className="ps2-top-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Trophy size={20} color="#facc15" />
-          <span className="font-display" style={{ fontSize: 13, color: '#38bdf8' }}>TORNEIO</span>
-        </div>
-        <h2 className="font-display" style={{ fontSize: 21, color: '#facc15' }}>
+    <div className="ui-backdrop" style={{ zIndex: 25, padding: '18px 28px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 className="font-display" style={{ fontSize: 24, color: '#facc15' }}>
           COPA MATO GROSSO
         </h2>
         <button
-          className="bp-btn"
-          style={{ padding: '5px 14px', fontSize: 12 }}
+          className="ui-pill"
+          style={{ padding: '6px 14px', fontSize: 12 }}
           onClick={() => {
             audioManager.playMenuClick();
             if (step === 'tournament') setStep('pick_team');
             else setScreen('MAIN_MENU');
           }}
         >
-          <span>{step === 'tournament' ? 'TROCAR CLUBE' : 'VOLTAR'}</span>
+          <ArrowLeft size={14} />
+          <span>{step === 'tournament' ? 'Trocar Clube' : 'Voltar'}</span>
         </button>
       </div>
 
-      <div style={{ flex: 1, padding: '16px 32px', display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
-        {step === 'pick_team' ? (
-          <>
-            <div className="ps2-panel" style={{ padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div className="font-display" style={{ fontSize: 16, color: '#facc15' }}>
-                  ESCOLHA SEU CLUBE PARA DISPUTAR A COPA MT
-                </div>
-                <div style={{ fontSize: 12, color: '#cbd5e1' }}>
-                  Selecione uma equipe mato-grossense para iniciar o mata-mata.
-                </div>
-              </div>
-              <button
-                className="bp-btn bp-btn-green"
-                disabled={!chosenTeamId}
-                onClick={async () => {
-                  audioManager.playMenuConfirm();
-                  if (chosenTeamId) {
-                    const profId = useGameStore.getState().currentProfile?.id;
-                    const tId = await createTournamentInSupabase(profId, chosenTeamId);
-                    useGameStore.getState().setActiveTournamentId(tId);
-                  }
-                  setStep('tournament');
-                }}
-              >
-                <span>INICIAR COPA MT</span>
-              </button>
-            </div>
+      {step === 'pick_team' ? (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20, maxWidth: 780, width: '100%', margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', fontSize: 13, color: '#cbd5e1' }}>
+            Escolha o clube que você vai comandar no mata-mata estadual
+          </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(4, 1fr)',
-                gap: 12,
-                flex: 1,
-                alignContent: 'start',
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+            {MT_TEAMS.map((team) => {
+              const isSelected = chosenTeamId === team.id;
+              return (
+                <button
+                  key={team.id}
+                  onClick={() => {
+                    audioManager.playMenuClick();
+                    setChosenTeamId(team.id);
+                  }}
+                  className="ui-surface"
+                  style={{
+                    padding: '12px 10px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 6,
+                    color: '#fff',
+                    borderColor: isSelected ? '#facc15' : 'rgba(255,255,255,0.1)',
+                    transform: isSelected ? 'scale(1.04)' : 'scale(1)',
+                    transition: 'transform 0.14s ease',
+                  }}
+                >
+                  <TeamCrest team={team} size={44} />
+                  <span className="font-display" style={{ fontSize: 15 }}>{team.name}</span>
+                  <span style={{ fontSize: 10, color: '#94a3b8' }}>{team.city}</span>
+                  {isSelected && <Check size={14} color="#facc15" />}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <button
+              className="ui-pill ui-pill-green"
+              disabled={!chosenTeamId}
+              onClick={async () => {
+                audioManager.playMenuConfirm();
+                if (chosenTeamId) {
+                  const profId = useGameStore.getState().currentProfile?.id;
+                  const tId = await createTournamentInSupabase(profId, chosenTeamId);
+                  useGameStore.getState().setActiveTournamentId(tId);
+                }
+                setStep('tournament');
               }}
             >
-              {MT_TEAMS.map((team) => {
-                const isSelected = chosenTeamId === team.id;
-                return (
+              <span>Iniciar Copa MT</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12, maxWidth: 680, width: '100%', margin: '0 auto' }}>
+          {quarterFinals.map(([home, away], idx) => {
+            const isUserMatch = home.id === chosenTeamId || away.id === chosenTeamId;
+            return (
+              <div
+                key={idx}
+                className="ui-surface"
+                style={{
+                  padding: '12px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderColor: isUserMatch ? 'rgba(250,204,21,0.7)' : 'rgba(255,255,255,0.1)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <TeamCrest team={home} size={34} />
+                  <span className="font-display" style={{ fontSize: 16 }}>{home.name}</span>
+                  <span style={{ fontSize: 12, color: '#facc15' }}>vs</span>
+                  <span className="font-display" style={{ fontSize: 16 }}>{away.name}</span>
+                  <TeamCrest team={away} size={34} />
+                </div>
+
+                {isUserMatch ? (
                   <button
-                    key={team.id}
-                    onClick={() => {
-                      audioManager.playMenuClick();
-                      setChosenTeamId(team.id);
-                    }}
-                    className="ps2-panel"
-                    style={{
-                      padding: 14,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      borderColor: isSelected ? '#facc15' : 'rgba(56,189,248,0.35)',
-                      background: isSelected
-                        ? 'linear-gradient(135deg, rgba(250,204,21,0.25), rgba(5,18,45,0.92))'
-                        : undefined,
-                    }}
+                    className="ui-pill ui-pill-green"
+                    style={{ padding: '6px 14px', fontSize: 12 }}
+                    onClick={() => playMatch(home.id, away.id)}
                   >
-                    <TeamCrest team={team} size={48} />
-                    <div style={{ minWidth: 0 }}>
-                      <div className="font-display" style={{ fontSize: 14, color: '#fff' }}>{team.name}</div>
-                      <div style={{ fontSize: 11, color: '#94a3b8' }}>{team.city}</div>
-                      {isSelected && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#facc15', fontWeight: 800, marginTop: 3 }}>
-                          <CheckCircle2 size={12} />
-                          <span>SELECIONADO</span>
-                        </div>
-                      )}
-                    </div>
+                    <Play size={13} />
+                    <span>Jogar</span>
                   </button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                className={`bp-btn ${tab === 'bracket' ? 'bp-btn-primary' : ''}`}
-                onClick={() => {
-                  audioManager.playMenuClick();
-                  setTab('bracket');
-                }}
-              >
-                <GitBranch size={16} />
-                <span>CHAVEAMENTO</span>
-              </button>
-              <button
-                className={`bp-btn ${tab === 'standings' ? 'bp-btn-primary' : ''}`}
-                onClick={() => {
-                  audioManager.playMenuClick();
-                  setTab('standings');
-                }}
-              >
-                <ListOrdered size={16} />
-                <span>CLASSIFICAÇÃO</span>
-              </button>
-            </div>
-
-            {tab === 'bracket' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, flex: 1, alignContent: 'start' }}>
-                {quarterFinals.map(([home, away], idx) => {
-                  const isUserMatch = home.id === chosenTeamId || away.id === chosenTeamId;
-                  return (
-                    <div
-                      key={idx}
-                      className="ps2-panel"
-                      style={{
-                        padding: 14,
-                        borderColor: isUserMatch ? '#facc15' : 'rgba(56,189,248,0.35)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 10,
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#facc15', fontWeight: 800 }}>
-                        <span>QUARTAS DE FINAL • JOGO {idx + 1}</span>
-                        {isUserMatch && <span style={{ color: '#22c55e' }}>SUA PARTIDA</span>}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <TeamCrest team={home} size={40} />
-                          <div>
-                            <div className="font-display" style={{ fontSize: 14 }}>{home.name}</div>
-                            <div style={{ fontSize: 10, color: '#94a3b8' }}>
-                              {home.id === chosenTeamId ? 'SEU CLUBE' : home.city}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="font-display" style={{ color: '#facc15', fontSize: 16 }}>VS</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, textAlign: 'right' }}>
-                          <div>
-                            <div className="font-display" style={{ fontSize: 14 }}>{away.name}</div>
-                            <div style={{ fontSize: 10, color: '#94a3b8' }}>{away.city}</div>
-                          </div>
-                          <TeamCrest team={away} size={40} />
-                        </div>
-                      </div>
-                      {isUserMatch && (
-                        <button
-                          className="bp-btn bp-btn-green"
-                          style={{ padding: '7px 14px', fontSize: 12 }}
-                          onClick={() => playMatch(home.id, away.id)}
-                        >
-                          <Play size={14} />
-                          <span>JOGAR MINHA PARTIDA</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                ) : (
+                  <span style={{ fontSize: 11, color: '#64748b' }}>Chave {idx + 1}</span>
+                )}
               </div>
-            ) : (
-              <div className="ps2-panel" style={{ flex: 1, padding: 16, overflowY: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ borderBottom: '2px solid #facc15', color: '#facc15', textAlign: 'left' }}>
-                      <th style={{ padding: 8 }}>#</th>
-                      <th style={{ padding: 8 }}>CLUBE</th>
-                      <th style={{ padding: 8 }}>CIDADE</th>
-                      <th style={{ padding: 8, textAlign: 'center' }}>PJ</th>
-                      <th style={{ padding: 8, textAlign: 'center' }}>PTS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {MT_TEAMS.map((t, i) => {
-                      const isMine = t.id === chosenTeamId;
-                      return (
-                        <tr
-                          key={t.id}
-                          style={{
-                            borderBottom: '1px solid rgba(56,189,248,0.2)',
-                            background: isMine ? 'rgba(250,204,21,0.16)' : undefined,
-                          }}
-                        >
-                          <td className="font-display" style={{ padding: 8, color: isMine ? '#facc15' : '#94a3b8' }}>
-                            {i + 1}º
-                          </td>
-                          <td style={{ padding: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <TeamCrest team={t} size={26} />
-                            <span className="font-display">{t.name}</span>
-                            {isMine && (
-                              <span style={{ fontSize: 10, background: '#facc15', color: '#020617', padding: '1px 6px', fontWeight: 800 }}>
-                                VOCÊ
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ padding: 8, color: '#94a3b8' }}>{t.city}</td>
-                          <td style={{ padding: 8, textAlign: 'center' }}>0</td>
-                          <td className="font-display" style={{ padding: 8, textAlign: 'center', color: '#facc15' }}>0</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      <div className="ps2-footer-bar">
-        <span><b style={{ color: '#ef4444' }}>ESC</b> Voltar</span>
-        <span style={{ color: '#94a3b8' }}>COPA MATO GROSSO</span>
-      </div>
+      <div />
     </div>
   );
 };

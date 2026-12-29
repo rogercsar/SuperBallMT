@@ -6,6 +6,15 @@ import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
+const ThinStat: React.FC<{ label: string; value: number; color: string }> = ({ label, value, color }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', maxWidth: 160 }}>
+    <span style={{ fontSize: 10, color: '#94a3b8', width: 26, fontWeight: 600 }}>{label}</span>
+    <div style={{ flex: 1, height: 3, background: 'rgba(255,255,255,0.14)', borderRadius: 99, overflow: 'hidden' }}>
+      <div style={{ width: `${(value / 5) * 100}%`, height: '100%', background: color, borderRadius: 99 }} />
+    </div>
+  </div>
+);
+
 export const TeamSelectScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
   const matchMode = useGameStore((s) => s.matchMode);
@@ -59,7 +68,7 @@ export const TeamSelectScreen: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeSide, homeTeamId, awayTeamId]);
 
-  const renderTeamCard = (team: TeamData, side: 'home' | 'away') => {
+  const renderFloatingTeam = (team: TeamData, side: 'home' | 'away') => {
     const isHome = side === 'home';
     const isSelected = activeSide === side;
     const avgOvr = Math.round(team.players.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / 11);
@@ -67,38 +76,31 @@ export const TeamSelectScreen: React.FC = () => {
     return (
       <div
         onClick={() => setActiveSide(side)}
-        className="ps2-panel"
         style={{
-          padding: '10px 12px',
-          borderColor: isSelected ? '#facc15' : 'rgba(56,189,248,0.4)',
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
           gap: 8,
           cursor: 'pointer',
+          opacity: isSelected ? 1 : 0.72,
+          transform: isSelected ? 'scale(1.03)' : 'scale(1)',
+          transition: 'transform 0.14s ease, opacity 0.14s ease',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span
-            className="font-display"
-            style={{
-              background: isHome ? '#2563eb' : '#16a34a',
-              color: '#fff',
-              padding: '2px 8px',
-              fontSize: 10,
-            }}
-          >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: isHome ? '#facc15' : '#4ade80' }}>
             {isHome ? 'P1 • CASA' : matchMode === '1P_2P' ? 'P2 • FORA' : 'CPU • FORA'}
           </span>
-          <span className="font-display" style={{ fontSize: 18, color: '#facc15' }}>
-            OVR {avgOvr}
+          <span className="font-display tabular" style={{ fontSize: 18, color: '#fff' }}>
+            {avgOvr}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button
             type="button"
-            className="bp-btn"
-            style={{ padding: '6px 8px' }}
+            className="ui-pill"
+            style={{ padding: 6 }}
             onClick={(e) => {
               e.stopPropagation();
               cycleTeam(side, -1);
@@ -107,18 +109,12 @@ export const TeamSelectScreen: React.FC = () => {
             <ChevronLeft size={16} />
           </button>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', minWidth: 0 }}>
-            <TeamCrest team={team} size={56} />
-            <div className="font-display" style={{ fontSize: 15, color: '#fff', marginTop: 4 }}>
-              {team.name}
-            </div>
-            <div style={{ fontSize: 10, color: '#38bdf8' }}>{team.city} - MT</div>
-          </div>
+          <TeamCrest team={team} size={68} />
 
           <button
             type="button"
-            className="bp-btn"
-            style={{ padding: '6px 8px' }}
+            className="ui-pill"
+            style={{ padding: 6 }}
             onClick={(e) => {
               e.stopPropagation();
               cycleTeam(side, 1);
@@ -127,44 +123,57 @@ export const TeamSelectScreen: React.FC = () => {
             <ChevronRight size={16} />
           </button>
         </div>
+
+        <div style={{ textAlign: 'center' }}>
+          <div className="font-display" style={{ fontSize: 22, color: '#fff', lineHeight: 1 }}>
+            {team.name}
+          </div>
+          <div style={{ fontSize: 11, color: '#94a3b8' }}>{team.city}</div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', alignItems: 'center' }}>
+          <ThinStat label="ATQ" value={team.stars.attack} color="#ef4444" />
+          <ThinStat label="MEI" value={team.stars.midfield} color="#22c55e" />
+          <ThinStat label="DEF" value={team.stars.defense} color="#38bdf8" />
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="ps2-backdrop" style={{ zIndex: 25 }}>
-      {/* Top Bar */}
-      <div className="ps2-top-bar" style={{ padding: '0 16px' }}>
+    <div className="ui-backdrop" style={{ zIndex: 25, padding: '18px 24px' }}>
+      {/* Clean Top Controls */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', gap: 6 }}>
           <button
-            className={`bp-btn ${matchMode === '1P_CPU' ? 'bp-btn-primary' : ''}`}
-            style={{ padding: '4px 10px', fontSize: 10 }}
+            className={`ui-pill ${matchMode === '1P_CPU' ? 'ui-pill-primary' : ''}`}
+            style={{ padding: '5px 12px', fontSize: 11 }}
             onClick={() => {
               audioManager.playMenuClick();
               setMatchMode('1P_CPU');
             }}
           >
-            <span>1P vs CPU</span>
+            1P vs CPU
           </button>
           <button
-            className={`bp-btn ${matchMode === '1P_2P' ? 'bp-btn-primary' : ''}`}
-            style={{ padding: '4px 10px', fontSize: 10 }}
+            className={`ui-pill ${matchMode === '1P_2P' ? 'ui-pill-primary' : ''}`}
+            style={{ padding: '5px 12px', fontSize: 11 }}
             onClick={() => {
               audioManager.playMenuClick();
               setMatchMode('1P_2P');
             }}
           >
-            <span>1P vs 2P</span>
+            1P vs 2P
           </button>
         </div>
 
-        <h2 className="font-display" style={{ fontSize: 'clamp(14px, 2.5vw, 20px)', color: '#facc15' }}>
-          SELEÇÃO DE EQUIPES
+        <h2 className="font-display" style={{ fontSize: 22, color: '#fff', letterSpacing: 1 }}>
+          SELEÇÃO DE TIMES
         </h2>
 
         <button
-          className="bp-btn"
-          style={{ padding: '4px 10px', fontSize: 10 }}
+          className="ui-pill"
+          style={{ padding: '5px 12px', fontSize: 11 }}
           onClick={() => {
             audioManager.playMenuClick();
             const idx = SKY_OPTIONS.findIndex((s) => s.id === skyId);
@@ -172,45 +181,38 @@ export const TeamSelectScreen: React.FC = () => {
             updateOptions({ skyId: next.id });
           }}
         >
-          <span>{currentSky.label.split(' ')[0]}</span>
+          {currentSky.label}
         </button>
       </div>
 
-      {/* Compact Body */}
+      {/* Floating Confrontation */}
       <div
         style={{
-          flex: 1,
-          padding: '10px 18px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          gap: 10,
-          minHeight: 0,
+          display: 'grid',
+          gridTemplateColumns: '1fr auto 1fr',
+          gap: 16,
+          alignItems: 'center',
+          maxWidth: 820,
+          width: '100%',
+          margin: '0 auto',
         }}
       >
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr auto 1fr',
-            gap: 10,
-            alignItems: 'center',
-          }}
-        >
-          {renderTeamCard(homeTeam, 'home')}
-          <div className="font-display" style={{ fontSize: 24, color: '#facc15' }}>
-            VS
-          </div>
-          {renderTeamCard(awayTeam, 'away')}
+        {renderFloatingTeam(homeTeam, 'home')}
+        <div className="font-display" style={{ fontSize: 28, color: '#facc15', opacity: 0.9 }}>
+          VS
         </div>
+        {renderFloatingTeam(awayTeam, 'away')}
+      </div>
 
-        {/* Compact Horizontal Club Strip */}
+      {/* Single-line Compact Club Selector + Footer Actions */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div
-          className="ps2-panel"
           style={{
-            padding: '8px 10px',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(74px, 1fr))',
-            gap: 6,
+            display: 'flex',
+            justifyContent: 'center',
+            gap: 10,
+            overflowX: 'auto',
+            padding: '4px 8px',
           }}
         >
           {MT_TEAMS.map((team) => {
@@ -225,58 +227,56 @@ export const TeamSelectScreen: React.FC = () => {
                   else selectAwayTeam(team.id);
                 }}
                 style={{
-                  padding: '6px 4px',
-                  background: isHome
-                    ? 'rgba(37, 99, 235, 0.45)'
-                    : isAway
-                    ? 'rgba(22, 163, 74, 0.45)'
-                    : 'rgba(2, 10, 28, 0.78)',
-                  border: isHome
+                  background: 'transparent',
+                  border: 'none',
+                  borderBottom: isHome
                     ? '2px solid #facc15'
                     : isAway
                     ? '2px solid #4ade80'
-                    : '1px solid rgba(56,189,248,0.3)',
+                    : '2px solid transparent',
+                  padding: '4px 6px',
                   cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  gap: 3,
-                  color: '#fff',
+                  gap: 2,
+                  opacity: isHome || isAway ? 1 : 0.6,
+                  transition: 'opacity 0.14s ease, transform 0.14s ease',
+                  flexShrink: 0,
                 }}
               >
-                <TeamCrest team={team} size={32} />
-                <span className="font-display" style={{ fontSize: 11 }}>{team.shortName}</span>
+                <TeamCrest team={team} size={30} />
+                <span className="font-display" style={{ fontSize: 11, color: '#fff' }}>
+                  {team.shortName}
+                </span>
               </button>
             );
           })}
         </div>
-      </div>
 
-      {/* Touch-Friendly Footer Bar */}
-      <div className="ps2-footer-bar" style={{ padding: '0 16px', height: 46 }}>
-        <button
-          className="bp-btn"
-          style={{ padding: '6px 14px', fontSize: 11 }}
-          onClick={() => {
-            audioManager.playMenuClick();
-            setScreen('MAIN_MENU');
-          }}
-        >
-          <ArrowLeft size={14} />
-          <span>VOLTAR</span>
-        </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <button
+            className="ui-pill"
+            onClick={() => {
+              audioManager.playMenuClick();
+              setScreen('MAIN_MENU');
+            }}
+          >
+            <ArrowLeft size={14} />
+            <span>Voltar</span>
+          </button>
 
-        <button
-          className="bp-btn bp-btn-green"
-          style={{ padding: '6px 18px', fontSize: 12 }}
-          onClick={() => {
-            audioManager.playMenuConfirm();
-            setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
-          }}
-        >
-          <span>ESTRATÉGIA / JOGAR</span>
-          <ArrowRight size={15} />
-        </button>
+          <button
+            className="ui-pill ui-pill-green"
+            onClick={() => {
+              audioManager.playMenuConfirm();
+              setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
+            }}
+          >
+            <span>Estratégia / Jogar</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
       </div>
     </div>
   );

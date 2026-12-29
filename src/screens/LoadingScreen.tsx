@@ -8,6 +8,7 @@ export const LoadingScreen: React.FC = () => {
   const bumpMatchNonce = useGameStore((s) => s.bumpMatchNonce);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
+  const selectedStadium = useGameStore((s) => s.options.selectedStadium);
 
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
@@ -16,7 +17,7 @@ export const LoadingScreen: React.FC = () => {
 
   useEffect(() => {
     const start = performance.now();
-    const duration = 2100;
+    const duration = 2000;
 
     const timer = setInterval(() => {
       const elapsed = performance.now() - start;
@@ -33,91 +34,40 @@ export const LoadingScreen: React.FC = () => {
   }, [bumpMatchNonce, setScreen]);
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        overflow: 'hidden',
-        zIndex: 30,
-        background: 'linear-gradient(180deg, rgba(2,10,28,0.38) 0%, rgba(2,8,22,0.88) 100%)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '44px 36px 28px',
-      }}
-    >
-      <div />
+    <div className="ui-backdrop" style={{ zIndex: 30, padding: '36px 28px', alignItems: 'center' }}>
+      <div style={{ fontSize: 12, color: '#94a3b8', letterSpacing: 2 }}>
+        {selectedStadium.toUpperCase()}
+      </div>
 
-      {/* Center Translucent Confrontation Panel */}
-      <div
-        className="ps2-panel"
-        style={{
-          padding: '28px 54px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 18,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 40 }}>
-          <div style={{ textAlign: 'center' }}>
-            <TeamCrest team={homeTeam} size={102} />
-            <div className="font-display" style={{ fontSize: 20, marginTop: 10 }}>{homeTeam.name}</div>
-          </div>
-
-          <div className="font-display" style={{ fontSize: 42, color: '#facc15' }}>VS</div>
-
-          <div style={{ textAlign: 'center' }}>
-            <TeamCrest team={awayTeam} size={102} />
-            <div className="font-display" style={{ fontSize: 20, marginTop: 10 }}>{awayTeam.name}</div>
-          </div>
+      {/* Floating Crests */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 36 }}>
+        <div style={{ textAlign: 'center' }}>
+          <TeamCrest team={homeTeam} size={86} />
+          <div className="font-display" style={{ fontSize: 20, marginTop: 8 }}>{homeTeam.name}</div>
         </div>
 
-        <div
-          className="font-ps2"
-          style={{
-            fontSize: 13,
-            color: '#38bdf8',
-            borderTop: '1px solid rgba(56,189,248,0.35)',
-            paddingTop: 10,
-            width: '100%',
-            textAlign: 'center',
-          }}
-        >
-          {homeTeam.stadium} • {homeTeam.city} - MT
+        <div className="font-display" style={{ fontSize: 32, color: '#facc15' }}>VS</div>
+
+        <div style={{ textAlign: 'center' }}>
+          <TeamCrest team={awayTeam} size={86} />
+          <div className="font-display" style={{ fontSize: 20, marginTop: 8 }}>{awayTeam.name}</div>
         </div>
       </div>
 
-      {/* Footer: Control Tip + Thin Bright Progress Bar */}
-      <div style={{ width: 'min(640px, 90vw)', textAlign: 'center' }}>
-        <div className="font-ps2" style={{ fontSize: 12, color: '#facc15', marginBottom: 12 }}>
-          [SHIFT/K] CHUTAR / CARRINHO  •  [ESPAÇO/X] PASSE / BOTE  •  [T] TABELINHA  •  [V] DRIBLE
-        </div>
-
-        <div
-          style={{
-            height: 6,
-            background: 'rgba(2, 6, 23, 0.85)',
-            border: '1px solid rgba(56, 189, 248, 0.6)',
-            overflow: 'hidden',
-          }}
-        >
+      {/* Thin Progress Bar */}
+      <div style={{ width: 'min(480px, 86vw)', textAlign: 'center' }}>
+        <div style={{ height: 3, background: 'rgba(255,255,255,0.16)', borderRadius: 99, overflow: 'hidden' }}>
           <div
             style={{
               width: `${progress}%`,
               height: '100%',
-              background: 'linear-gradient(90deg, #38bdf8, #facc15, #22c55e)',
-              boxShadow: '0 0 12px #facc15',
+              background: '#facc15',
               transition: 'width 0.08s linear',
             }}
           />
         </div>
-
-        <div className="font-display" style={{ marginTop: 8, fontSize: 13, color: '#fff', letterSpacing: 2 }}>
-          ENTRANDO EM CAMPO... {progress}%
+        <div className="tabular" style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
+          Entrando em campo... {progress}%
         </div>
       </div>
     </div>

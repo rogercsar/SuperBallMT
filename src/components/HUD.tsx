@@ -57,108 +57,66 @@ export const HUD: React.FC = () => {
     cameraMode === 'broadcast'
       ? 'TV'
       : cameraMode === 'third_person'
-      ? '3ª PESSOA'
-      : '1ª PESSOA';
+      ? '3ª'
+      : '1ª';
 
   return (
     <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 20 }}>
-      {/* Top-Left Compact TV Broadcast Scoreboard */}
+      {/* Top-Left Compact Translucent Pill Scoreboard */}
       <div
+        className="tabular"
         style={{
           position: 'absolute',
           top: 12,
-          left: 16,
+          left: 14,
           display: 'flex',
-          alignItems: 'stretch',
-          transform: 'skewX(-12deg)',
-          border: '1.5px solid rgba(56, 189, 248, 0.85)',
-          boxShadow: '0 4px 14px rgba(0,0,0,0.8)',
-          background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.94), rgba(5, 18, 45, 0.96))',
-          overflow: 'hidden',
+          alignItems: 'center',
+          gap: 8,
+          padding: '4px 12px',
+          borderRadius: 9999,
+          background: 'rgba(2, 6, 23, 0.58)',
+          border: '1px solid rgba(255, 255, 255, 0.14)',
+          fontSize: 12,
+          fontWeight: 700,
         }}
       >
-        {/* Clock / Half */}
-        <div
-          style={{
-            padding: '3px 8px',
-            background: screen === 'TRAINING' ? 'linear-gradient(180deg, #f97316, #c2410c)' : 'linear-gradient(180deg, #22c55e, #15803d)',
-            display: 'flex',
-            alignItems: 'center',
-            borderRight: '1px solid rgba(255,255,255,0.35)',
-          }}
-        >
-          <span className="font-display" style={{ fontSize: 11, color: '#fff', transform: 'skewX(12deg)' }}>
-            {screen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
-          </span>
-        </div>
-
-        {/* Home Strip + Short */}
-        <div style={{ width: 4, background: homeKit.shirt }} />
-        <div style={{ padding: '3px 8px', display: 'flex', alignItems: 'center' }}>
-          <span className="font-display" style={{ fontSize: 12, color: '#fff', transform: 'skewX(12deg)' }}>
-            {homeTeam.shortName}
-          </span>
-        </div>
-
-        {/* Score */}
-        <div
-          style={{
-            padding: '3px 9px',
-            background: '#020617',
-            borderLeft: '1px solid rgba(255,255,255,0.18)',
-            borderRight: '1px solid rgba(255,255,255,0.18)',
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          <span className="font-display" style={{ fontSize: 14, color: '#facc15', letterSpacing: 1, transform: 'skewX(12deg)' }}>
-            {homeScore} - {awayScore}
-          </span>
-        </div>
-
-        {/* Away Short + Strip */}
-        <div style={{ padding: '3px 8px', display: 'flex', alignItems: 'center' }}>
-          <span className="font-display" style={{ fontSize: 12, color: '#fff', transform: 'skewX(12deg)' }}>
-            {awayTeam.shortName}
-          </span>
-        </div>
-        <div style={{ width: 4, background: awayKit.shirt }} />
+        <span style={{ color: screen === 'TRAINING' ? '#fb923c' : '#4ade80', fontSize: 11 }}>
+          {screen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
+        </span>
+        <span style={{ width: 6, height: 6, borderRadius: '50%', background: homeKit.shirt }} />
+        <span>{homeTeam.shortName}</span>
+        <span style={{ color: '#facc15', fontSize: 14 }}>
+          {homeScore} - {awayScore}
+        </span>
+        <span>{awayTeam.shortName}</span>
+        <span style={{ width: 6, height: 6, borderRadius: '50%', background: awayKit.shirt }} />
       </div>
 
-      {/* Top-Right: Desktop shows Camera/Pad/Pause; Mobile shows only Pause next to Player Card */}
+      {/* Top-Right Controls (Desktop: Pad/Cam/Pause, Mobile: Pause only) */}
       <div
         style={{
           position: 'absolute',
           top: 12,
-          right: 16,
+          right: 14,
           display: 'flex',
-          gap: 8,
-          alignItems: 'flex-start',
+          gap: 6,
+          alignItems: 'center',
           pointerEvents: 'auto',
         }}
       >
         {!showTouchPad && (
           <>
             <button
-              onClick={() => {
-                updateOptions({ touchControlsMode: 'on' });
-              }}
-              style={{
-                background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
-                border: '1.5px solid rgba(56, 189, 248, 0.75)',
-                color: '#e2e8f0',
-                padding: '5px 10px',
-                transform: 'skewX(-12deg)',
-                cursor: 'pointer',
-              }}
+              className="ui-pill"
+              style={{ padding: '5px 10px', fontSize: 11 }}
+              onClick={() => updateOptions({ touchControlsMode: 'on' })}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, transform: 'skewX(12deg)' }}>
-                <Gamepad size={13} />
-                <span className="font-display" style={{ fontSize: 10 }}>PAD</span>
-              </div>
+              <Gamepad size={13} />
+              <span>PAD</span>
             </button>
-
             <button
+              className="ui-pill"
+              style={{ padding: '5px 10px', fontSize: 11 }}
               onClick={() => {
                 const next =
                   cameraMode === 'broadcast'
@@ -168,180 +126,114 @@ export const HUD: React.FC = () => {
                     : 'broadcast';
                 updateOptions({ cameraMode: next });
               }}
-              style={{
-                background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
-                border: '1.5px solid rgba(56, 189, 248, 0.75)',
-                color: '#facc15',
-                padding: '5px 10px',
-                transform: 'skewX(-12deg)',
-                cursor: 'pointer',
-              }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, transform: 'skewX(12deg)' }}>
-                <Camera size={13} color="#38bdf8" />
-                <span className="font-display" style={{ fontSize: 10 }}>
-                  {camLabel} [C]
-                </span>
-              </div>
+              <Camera size={13} color="#38bdf8" />
+              <span>{camLabel} [C]</span>
             </button>
           </>
         )}
 
         <button
+          className="ui-pill"
+          style={{ padding: 6 }}
           onClick={() => setScreen('PAUSE', screen === 'TRAINING' ? 'TRAINING' : 'MATCH')}
-          style={{
-            background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
-            border: '1.5px solid rgba(250, 204, 21, 0.75)',
-            color: '#fff',
-            padding: '5px 9px',
-            transform: 'skewX(-12deg)',
-            cursor: 'pointer',
-          }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', transform: 'skewX(12deg)' }}>
-            <Pause size={13} />
-          </div>
+          <Pause size={13} />
         </button>
       </div>
 
-      {/* Upgraded Goal Celebration Overlay */}
+      {/* Minimalist Floating Goal Celebration */}
       {goalBanner?.active && (
         <div
-          className="animate-slide-up"
+          className="ui-fade-up"
           style={{
             position: 'absolute',
             top: '20%',
             left: '50%',
-            transform: 'translateX(-50%) skewX(-12deg)',
-            background: `linear-gradient(120deg, #05122d 0%, ${
-              goalBanner.team === 'home' ? homeKit.shirt : awayKit.shirt
-            } 55%, #05122d 100%)`,
-            padding: '14px 36px',
-            border: '2.5px solid #facc15',
-            boxShadow: '0 16px 48px rgba(0,0,0,0.9), 0 0 30px rgba(250,204,21,0.45)',
+            transform: 'translateX(-50%)',
+            background: 'rgba(2, 6, 23, 0.78)',
+            border: '1px solid rgba(250, 204, 21, 0.65)',
+            borderRadius: 9999,
+            padding: '10px 28px',
             display: 'flex',
             alignItems: 'center',
-            gap: 20,
+            gap: 16,
           }}
         >
-          <div style={{ transform: 'skewX(12deg)' }}>
-            <TeamCrest team={goalBanner.team === 'home' ? homeTeam : awayTeam} size={62} />
-          </div>
-          <div style={{ transform: 'skewX(12deg)', textAlign: 'left' }}>
-            <div
-              className="font-display animate-pulse-glow"
-              style={{
-                fontSize: 'clamp(28px, 5vw, 44px)',
-                color: '#facc15',
-                lineHeight: 0.95,
-                letterSpacing: 2,
-              }}
-            >
+          <TeamCrest team={goalBanner.team === 'home' ? homeTeam : awayTeam} size={48} />
+          <div>
+            <div className="font-display ui-pulse" style={{ fontSize: 34, color: '#facc15', lineHeight: 0.9 }}>
               GOOOOOOL!
             </div>
-            <div className="font-display" style={{ fontSize: 15, color: '#ffffff', marginTop: 4 }}>
+            <div style={{ fontSize: 13, color: '#fff', fontWeight: 600 }}>
               {goalBanner.teamName} • <span style={{ color: '#facc15' }}>{goalBanner.scorerName}</span>
-            </div>
-            <div
-              className="font-display"
-              style={{
-                marginTop: 4,
-                fontSize: 13,
-                color: '#cbd5e1',
-                background: 'rgba(2,6,23,0.75)',
-                display: 'inline-block',
-                padding: '2px 10px',
-              }}
-            >
-              {homeTeam.shortName} {homeScore} x {awayScore} {awayTeam.shortName}
             </div>
           </div>
         </div>
       )}
 
-      {/* Set-Piece Event Banner (Lateral / Escanteio / Tiro de Meta) */}
+      {/* Minimalist Set-Piece Pill */}
       {eventBanner && !goalBanner?.active && (
         <div
-          className="animate-slide-up"
+          className="ui-fade-up"
           style={{
             position: 'absolute',
-            top: 66,
+            top: 52,
             left: '50%',
-            transform: 'translateX(-50%) skewX(-10deg)',
-            background: 'rgba(5, 18, 45, 0.92)',
-            border: `2px solid ${eventBanner.color}`,
-            padding: '6px 26px',
-            boxShadow: '0 6px 20px rgba(0,0,0,0.75)',
+            transform: 'translateX(-50%)',
+            background: 'rgba(2, 6, 23, 0.72)',
+            border: `1px solid ${eventBanner.color}`,
+            borderRadius: 9999,
+            padding: '4px 16px',
+            fontSize: 12,
+            fontWeight: 700,
+            color: eventBanner.color,
           }}
         >
-          <span className="font-display" style={{ fontSize: 16, color: eventBanner.color }}>
-            {eventBanner.label} — {eventBanner.teamShort}
-          </span>
+          {eventBanner.label} • {eventBanner.teamShort}
         </div>
       )}
 
-      {/* Player Card: Top-Right on Mobile (where Camera/Pad used to be), Bottom-Left on Desktop */}
+      {/* Floating Player Pill + Thin Power Bar (only visible while charging!) */}
       <div
         style={{
           position: 'absolute',
-          ...(showTouchPad ? { top: 12, right: 56 } : { bottom: 18, left: 20 }),
-          background: 'linear-gradient(165deg, rgba(12, 42, 98, 0.92), rgba(5, 18, 45, 0.96))',
-          border: `1.5px solid ${activeColor}`,
-          padding: showTouchPad ? '5px 12px' : '8px 16px',
-          minWidth: showTouchPad ? 175 : 230,
-          transform: 'skewX(-12deg)',
-          boxShadow: '0 6px 18px rgba(0,0,0,0.75)',
+          ...(showTouchPad ? { top: 12, right: 48 } : { bottom: 16, left: 16 }),
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+          minWidth: showTouchPad ? 140 : 180,
         }}
       >
-        <div style={{ transform: 'skewX(12deg)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span
-                className="font-display"
-                style={{
-                  background: activeColor,
-                  color: '#020617',
-                  padding: '2px 7px',
-                  fontSize: 13,
-                  textShadow: 'none',
-                }}
-              >
-                {activeNum}
-              </span>
-              <span className="font-display" style={{ fontSize: 15, color: '#fff' }}>
-                {activeName}
-              </span>
-            </div>
-            <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 800 }}>
-              {Math.round(selectedPlayerStamina)}%
-            </span>
-          </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '4px 12px',
+            borderRadius: 9999,
+            background: 'rgba(2, 6, 23, 0.56)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+          }}
+        >
+          <span className="tabular" style={{ fontSize: 12, fontWeight: 800, color: activeColor }}>
+            {activeNum}
+          </span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', flex: 1 }}>
+            {activeName}
+          </span>
+          <span className="tabular" style={{ fontSize: 10, color: '#94a3b8' }}>
+            {Math.round(selectedPlayerStamina)}%
+          </span>
+        </div>
 
-          {/* Stamina Bar */}
+        {/* Thin Power Bar: ONLY shown when charging a kick/pass */}
+        {kickPower > 0.01 && (
           <div
             style={{
-              marginTop: 5,
               height: 4,
-              background: '#020617',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                width: `${Math.round(selectedPlayerStamina)}%`,
-                height: '100%',
-                background: selectedPlayerStamina > 35 ? '#22c55e' : '#f97316',
-              }}
-            />
-          </div>
-
-          {/* Sensitive Kick Power Bar */}
-          <div
-            style={{
-              marginTop: 4,
-              height: 7,
-              background: '#020617',
-              border: '1px solid rgba(255,255,255,0.3)',
+              borderRadius: 9999,
+              background: 'rgba(255, 255, 255, 0.18)',
               overflow: 'hidden',
             }}
           >
@@ -349,18 +241,18 @@ export const HUD: React.FC = () => {
               style={{
                 width: `${Math.round(kickPower * 100)}%`,
                 height: '100%',
-                background: 'linear-gradient(90deg, #22c55e, #facc15, #f97316, #ef4444)',
+                background: 'linear-gradient(90deg, #4ade80, #facc15, #ef4444)',
               }}
             />
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Bottom-Center Radar */}
+      {/* Clean Radar */}
       <div
         style={{
           position: 'absolute',
-          bottom: 16,
+          bottom: 14,
           left: '50%',
           transform: 'translateX(-50%)',
         }}

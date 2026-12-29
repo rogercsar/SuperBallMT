@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowLeft, Play } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { KitPreview3D } from '../components/KitPreview3D';
 import { TeamCrest } from '../components/TeamCrest';
@@ -24,11 +24,8 @@ export const KitSelectScreen: React.FC = () => {
 
   const cycleKit = (side: 'home' | 'away', dir: -1 | 1) => {
     audioManager.playMenuClick();
-    if (side === 'home') {
-      setHomeKit((homeKitIndex + dir + 3) % 3);
-    } else {
-      setAwayKit((awayKitIndex + dir + 3) % 3);
-    }
+    if (side === 'home') setHomeKit((homeKitIndex + dir + 3) % 3);
+    else setAwayKit((awayKitIndex + dir + 3) % 3);
   };
 
   useEffect(() => {
@@ -66,82 +63,56 @@ export const KitSelectScreen: React.FC = () => {
     return (
       <div
         onClick={() => setFocusedSide(side)}
-        className="ps2-panel"
         style={{
-          padding: '14px 20px',
-          borderColor: isFocused ? '#facc15' : 'rgba(56,189,248,0.4)',
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: 8,
           minHeight: 0,
+          opacity: isFocused ? 1 : 0.78,
+          transition: 'opacity 0.14s ease',
         }}
       >
-        {/* Top Crest + Name + Kit Arrows */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <TeamCrest team={team} size={42} />
-            <div>
-              <div style={{ fontSize: 10, color: isHome ? '#60a5fa' : '#4ade80', fontWeight: 800 }}>
-                {isHome ? 'CASA (P1)' : 'VISITANTE (CPU)'}
-              </div>
-              <div className="font-display" style={{ fontSize: 18 }}>{team.name}</div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button
-              className="bp-btn"
-              style={{ padding: '6px 10px' }}
-              onClick={(e) => {
-                e.stopPropagation();
-                cycleKit(side, -1);
-              }}
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <span className="font-display" style={{ fontSize: 12, color: '#facc15', minWidth: 110, textAlign: 'center' }}>
-              UNIFORME {kitIdx + 1}
-            </span>
-            <button
-              className="bp-btn"
-              style={{ padding: '6px 10px' }}
-              onClick={(e) => {
-                e.stopPropagation();
-                cycleKit(side, 1);
-              }}
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <TeamCrest team={team} size={32} />
+          <span className="font-display" style={{ fontSize: 18 }}>{team.name}</span>
         </div>
 
-        {/* Center 3D Pedestal Stage */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center' }}>
+        <div style={{ width: '100%', flex: 1, minHeight: 0 }}>
           <KitPreview3D kit={kit} />
         </div>
 
-        {/* Base Swatches (Camisa, Calção, Meião) + Confirm */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>CORES:</span>
-            <div title="Camisa" style={{ width: 22, height: 22, background: kit.shirt, border: '2px solid #fff' }} />
-            <div title="Calção" style={{ width: 22, height: 22, background: kit.shorts, border: '2px solid #fff' }} />
-            <div title="Meião" style={{ width: 22, height: 22, background: kit.socks, border: '2px solid #fff' }} />
-            <span style={{ fontSize: 12, color: '#e2e8f0', marginLeft: 4 }}>{kit.name}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            className="ui-pill"
+            style={{ padding: 6 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              cycleKit(side, -1);
+            }}
+          >
+            <ChevronLeft size={16} />
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: 12, height: 12, borderRadius: '50%', background: kit.shirt, border: '1px solid #fff' }} />
+            <span style={{ width: 12, height: 12, borderRadius: '50%', background: kit.shorts, border: '1px solid #fff' }} />
+            <span style={{ width: 12, height: 12, borderRadius: '50%', background: kit.socks, border: '1px solid #fff' }} />
+            <span style={{ fontSize: 12, color: '#facc15', fontWeight: 600, marginLeft: 4 }}>
+              Uniforme {kitIdx + 1}
+            </span>
           </div>
 
           <button
-            className="bp-btn bp-btn-green"
-            style={{ padding: '7px 16px', fontSize: 12 }}
+            className="ui-pill"
+            style={{ padding: 6 }}
             onClick={(e) => {
               e.stopPropagation();
-              audioManager.playMenuConfirm();
-              setScreen('LOADING');
+              cycleKit(side, 1);
             }}
           >
-            <Check size={15} />
-            <span>CONFIRMAR</span>
+            <ChevronRight size={16} />
           </button>
         </div>
       </div>
@@ -149,38 +120,49 @@ export const KitSelectScreen: React.FC = () => {
   };
 
   return (
-    <div className="ps2-backdrop" style={{ zIndex: 25 }}>
-      <div className="ps2-top-bar">
-        <span className="font-display" style={{ fontSize: 13, color: '#60a5fa' }}>CASA</span>
-        <h2 className="font-display" style={{ fontSize: 21, color: '#facc15' }}>
-          SELEÇÃO DE UNIFORMES 3D
+    <div className="ui-backdrop" style={{ zIndex: 25, padding: '18px 28px' }}>
+      <div style={{ textAlign: 'center' }}>
+        <h2 className="font-display" style={{ fontSize: 22, color: '#fff', letterSpacing: 1 }}>
+          UNIFORMES 3D
         </h2>
-        <span className="font-display" style={{ fontSize: 13, color: '#4ade80' }}>VISITANTE</span>
       </div>
 
-      {/* 2 Vertical Halves */}
       <div
         style={{
           flex: 1,
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
-          gap: 20,
-          padding: '16px 28px',
+          gap: 16,
           minHeight: 0,
+          margin: '8px 0',
         }}
       >
         {renderSide('home')}
         {renderSide('away')}
       </div>
 
-      <div className="ps2-footer-bar">
-        <div style={{ display: 'flex', gap: 22 }}>
-          <span><b style={{ color: '#facc15' }}>←→ / A D</b> Trocar Uniforme</span>
-          <span><b style={{ color: '#38bdf8' }}>TAB</b> Alternar Lado</span>
-          <span><b style={{ color: '#22c55e' }}>ENTER</b> Iniciar Partida</span>
-          <span><b style={{ color: '#ef4444' }}>ESC</b> Voltar</span>
-        </div>
-        <span style={{ color: '#94a3b8' }}>VESTIÁRIO 3D</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <button
+          className="ui-pill"
+          onClick={() => {
+            audioManager.playMenuClick();
+            setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
+          }}
+        >
+          <ArrowLeft size={14} />
+          <span>Voltar</span>
+        </button>
+
+        <button
+          className="ui-pill ui-pill-green"
+          onClick={() => {
+            audioManager.playMenuConfirm();
+            setScreen('LOADING');
+          }}
+        >
+          <Play size={14} />
+          <span>Iniciar Partida</span>
+        </button>
       </div>
     </div>
   );

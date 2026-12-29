@@ -24,99 +24,43 @@ export const TitleScreen: React.FC = () => {
   return (
     <div
       onClick={handleStart}
+      className="ui-backdrop"
       style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        overflow: 'hidden',
         zIndex: 25,
-        background:
-          'linear-gradient(180deg, rgba(2,10,28,0.62) 0%, rgba(2,10,28,0.18) 48%, rgba(2,8,22,0.86) 100%)',
-        display: 'flex',
-        flexDirection: 'column',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '46px 24px 20px',
+        padding: '56px 24px 28px',
         cursor: 'pointer',
       }}
     >
-      {/* Top-Center Giant Metallic Tilted Logo */}
-      <div style={{ textAlign: 'center', transform: 'skewX(-10deg)' }} className="animate-slide-up">
-        <div
-          style={{
-            display: 'inline-block',
-            padding: '5px 28px',
-            background: 'linear-gradient(90deg, #16a34a 0%, #facc15 50%, #16a34a 100%)',
-            color: '#020617',
-            fontWeight: 900,
-            fontSize: 13,
-            letterSpacing: 3,
-            border: '2px solid #fff',
-            marginBottom: 8,
-            boxShadow: '0 4px 16px rgba(0,0,0,0.7)',
-          }}
-        >
-          100% ATUALIZADO - FUTEBOL AMADOR
+      <div className="ui-fade-up" style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: 12, letterSpacing: 4, color: '#4ade80', fontWeight: 700 }}>
+          FUTEBOL AMADOR DE MATO GROSSO
         </div>
-
         <h1
           className="font-display"
           style={{
-            fontSize: 'clamp(3.6rem, 8.5vw, 6.4rem)',
-            lineHeight: 0.92,
-            background: 'linear-gradient(180deg, #ffffff 0%, #fef08a 35%, #facc15 65%, #b45309 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            filter: 'drop-shadow(0 8px 0 #020617) drop-shadow(0 14px 28px rgba(0,0,0,0.9))',
-            letterSpacing: 3,
+            fontSize: 'clamp(3.8rem, 9vw, 6.8rem)',
+            lineHeight: 0.9,
+            color: '#f8fafc',
+            textShadow: '0 6px 28px rgba(0, 0, 0, 0.75)',
+            marginTop: 6,
           }}
         >
-          SUPERBALL MT
+          SUPERBALL <span style={{ color: '#facc15' }}>MT</span>
         </h1>
-
-        <div
-          style={{
-            marginTop: 10,
-            height: 6,
-            width: '100%',
-            background: 'linear-gradient(90deg, transparent, #38bdf8, #facc15, #22c55e, transparent)',
-          }}
-        />
       </div>
 
-      {/* Bottom-Center Softly Blinking Start Text */}
-      <div style={{ textAlign: 'center', marginBottom: 24 }}>
-        <div
-          className="font-display animate-pulse-glow"
-          style={{
-            fontSize: 'clamp(1.35rem, 2.8vw, 2.1rem)',
-            color: '#facc15',
-            letterSpacing: 4,
-            padding: '10px 36px',
-            background: 'rgba(5, 18, 45, 0.78)',
-            borderTop: '2px solid #38bdf8',
-            borderBottom: '2px solid #facc15',
-            transform: 'skewX(-10deg)',
-          }}
+      <div className="ui-pulse">
+        <span
+          className="ui-pill ui-pill-primary font-display"
+          style={{ padding: '10px 36px', fontSize: 20, letterSpacing: 2 }}
         >
-          <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>
-            PRESSIONE START / ENTER
-          </span>
-        </div>
+          PRESSIONE START / ENTER
+        </span>
       </div>
 
-      {/* PS2 Copyright Footer */}
-      <div
-        className="font-ps2"
-        style={{
-          fontSize: 12,
-          color: '#cbd5e1',
-          letterSpacing: 1.5,
-          opacity: 0.9,
-        }}
-      >
-        © 2026 KODEI SISTEMAS - EDIÇÃO MATO GROSSO
+      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', letterSpacing: 1 }}>
+        © 2026 KODEI SISTEMAS
       </div>
     </div>
   );
