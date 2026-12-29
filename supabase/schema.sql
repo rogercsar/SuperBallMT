@@ -68,6 +68,11 @@ create table if not exists public.matches (
   played_at timestamptz default now()
 );
 
+-- Permissões para as roles anon e authenticated (obrigatório para chave publishable/anon)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
+
 -- Políticas abertas para leitura/escrita com chave publishable
 alter table public.profiles enable row level security;
 alter table public.teams enable row level security;
@@ -79,7 +84,7 @@ drop policy if exists "Allow all teams" on public.teams;
 drop policy if exists "Allow all tournaments" on public.tournaments;
 drop policy if exists "Allow all matches" on public.matches;
 
-create policy "Allow all profiles" on public.profiles for all using (true) with check (true);
-create policy "Allow all teams" on public.teams for all using (true) with check (true);
-create policy "Allow all tournaments" on public.tournaments for all using (true) with check (true);
-create policy "Allow all matches" on public.matches for all using (true) with check (true);
+create policy "Allow all profiles" on public.profiles for all to anon, authenticated using (true) with check (true);
+create policy "Allow all teams" on public.teams for all to anon, authenticated using (true) with check (true);
+create policy "Allow all tournaments" on public.tournaments for all to anon, authenticated using (true) with check (true);
+create policy "Allow all matches" on public.matches for all to anon, authenticated using (true) with check (true);
