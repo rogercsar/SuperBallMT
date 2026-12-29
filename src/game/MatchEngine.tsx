@@ -1522,6 +1522,7 @@ export const MatchEngine: React.FC = () => {
           (dribblerOwner === null || dribblerOwner.team !== p.team);
 
         if (gkHoldRef.current && gkHoldRef.current.idx === idx) {
+          p.gkDiveTimer = 0;
           gkHoldRef.current.timer -= dt;
           if (p.team === 'home' && (Math.abs(inX) > 0.1 || Math.abs(inZ) > 0.1)) {
             p.rotY = Math.atan2(inX, inZ);
@@ -1565,7 +1566,9 @@ export const MatchEngine: React.FC = () => {
             virtualInput.crossJustReleased = false;
             virtualInput.shootJustReleased = false;
             gkHoldRef.current = null;
-            executeKick(p, useLob ? 'lob_pass' : 'pass', 0.55 + Math.random() * 0.3);
+            aiKickCooldownRef.current = 0.75;
+            kickGraceTimerRef.current = 0.35;
+            executeKick(p, useLob ? 'lob_pass' : 'pass', 0.6 + Math.random() * 0.3);
           }
         } else {
           let targetX = THREE.MathUtils.clamp(ballPos.current.x * 0.62, -GOAL_HALF_W + 0.35, GOAL_HALF_W - 0.35);
@@ -1574,8 +1577,9 @@ export const MatchEngine: React.FC = () => {
           if (looseInBox) {
             targetX = THREE.MathUtils.clamp(ballPos.current.x, -20, 20);
             targetZ = ballPos.current.z;
-            if (p.pos.distanceTo(ballPos.current) < 1.45 && kickGraceTimerRef.current <= 0) {
+            if (p.pos.distanceTo(ballPos.current) < 1.45 && kickGraceTimerRef.current <= 0 && aiKickCooldownRef.current <= 0) {
               gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
+              p.gkDiveTimer = 0;
               dribblerIdxRef.current = idx;
               ballVel.current.set(0, 0, 0);
             }
@@ -1676,13 +1680,14 @@ export const MatchEngine: React.FC = () => {
       }
 
       // Goalkeeper active save hitbox (catches & holds shots, or parries rockets!)
-      if (p.isGK && aiKickCooldownRef.current <= 0 && !gkHoldRef.current) {
+      if (p.isGK && aiKickCooldownRef.current <= 0 && kickGraceTimerRef.current <= 0 && !gkHoldRef.current) {
         const gkDx = Math.abs(p.pos.x - ballPos.current.x);
         const gkDz = Math.abs(p.pos.z - ballPos.current.z);
         if (gkDx < 1.8 && gkDz < 1.5 && ballPos.current.y < 2.55) {
           lastTouchTeam.current = p.team;
           lastTouchName.current = p.data.name;
-          aiKickCooldownRef.current = 0.55;
+          aiKickCooldownRef.current = 0.65;
+          p.gkDiveTimer = 0;
           if (ballVel.current.length() < 28) {
             // Catch and hold the ball before distributing
             gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
@@ -1732,7 +1737,7 @@ export const MatchEngine: React.FC = () => {
       // Sync group transform (including GK dive, header jump, slide tackle, and dribble spin)
       const g = playerGroupRefs.current[idx];
       if (g) {
-        const diveArc = p.isGK && p.gkDiveTimer > 0 ? Math.sin((p.gkDiveTimer / 0.55) * Math.PI) * 0.72 : 0;
+        const diveArc = p.isGK && p.gkDiveTimer > 0 ? Math.sin((p.gkDiveTimer / 0.55) * Math.PI) * 0.28 : 0;
         const headerArc = p.headerTimer > 0 ? Math.sin((p.headerTimer / 0.42) * Math.PI) * 0.68 : 0;
         g.position.set(p.pos.x, diveArc + headerArc, p.pos.z);
         const skillSpin = p.dribbleSkillTimer > 0 ? (p.dribbleSkillTimer / 0.36) * Math.PI * 2 : 0;
