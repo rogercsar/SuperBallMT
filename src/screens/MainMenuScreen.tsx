@@ -23,9 +23,17 @@ export const MainMenuScreen: React.FC = () => {
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [usernameInput, setUsernameInput] = useState('');
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 860 || 'ontouchstart' in window : false
+  );
 
   useEffect(() => {
     syncTeamsToSupabase();
+    const onResize = () => {
+      setIsCompactViewport(window.innerWidth <= 860 || 'ontouchstart' in window);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   }, []);
 
   const entries: MenuEntry[] = [
@@ -135,24 +143,26 @@ export const MainMenuScreen: React.FC = () => {
   return (
     <div className="ps2-backdrop" style={{ zIndex: 25 }}>
       {/* Top Bar */}
-      <div className="ps2-top-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div className="ps2-top-bar" style={{ padding: '0 18px', height: 46 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span
             className="font-display"
             style={{
               background: 'linear-gradient(90deg, #facc15, #f97316)',
               color: '#020617',
-              padding: '3px 14px',
-              fontSize: 13,
+              padding: '2px 10px',
+              fontSize: 11,
               transform: 'skewX(-10deg)',
               textShadow: 'none',
             }}
           >
-            <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>WINNING MT 10</span>
+            <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>SUPERBALL MT</span>
           </span>
-          <h2 className="font-display" style={{ fontSize: 22, color: '#fff' }}>
-            MENU PRINCIPAL
-          </h2>
+          {!isCompactViewport && (
+            <h2 className="font-display" style={{ fontSize: 18, color: '#fff' }}>
+              MENU PRINCIPAL
+            </h2>
+          )}
         </div>
 
         <button
@@ -221,23 +231,24 @@ export const MainMenuScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Center Content: Left Vertical Parallelogram Menu + Right Dynamic Card */}
+      {/* Compact Center Content */}
       <div
         style={{
           flex: 1,
           display: 'grid',
-          gridTemplateColumns: '340px 1fr',
-          gap: 36,
-          padding: '24px 48px',
+          gridTemplateColumns: isCompactViewport ? 'minmax(240px, 340px)' : '290px 1fr',
+          justifyContent: 'center',
+          gap: 28,
+          padding: isCompactViewport ? '12px 20px' : '18px 40px',
           alignItems: 'center',
-          maxWidth: 1200,
+          maxWidth: 960,
           width: '100%',
           margin: '0 auto',
           minHeight: 0,
         }}
       >
-        {/* Left Vertical Menu */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* Compact Vertical Menu */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {entries.map((item, idx) => {
             const isActive = idx === focusedIdx;
             const Icon = item.Icon;
@@ -245,17 +256,18 @@ export const MainMenuScreen: React.FC = () => {
               <button
                 key={item.id}
                 className={`ps2-menu-btn ${isActive ? 'ps2-menu-btn-active' : ''}`}
+                style={{ padding: '9px 16px' }}
                 onMouseEnter={() => setFocusedIdx(idx)}
                 onClick={item.action}
               >
                 <span
                   className="font-display ps2-arrow-blink"
-                  style={{ width: 14, fontSize: 16, opacity: isActive ? 1 : 0 }}
+                  style={{ width: 12, fontSize: 14, opacity: isActive ? 1 : 0 }}
                 >
                   &gt;
                 </span>
-                <Icon size={20} />
-                <span className="font-display" style={{ fontSize: 18, letterSpacing: 1 }}>
+                <Icon size={17} />
+                <span className="font-display" style={{ fontSize: 15, letterSpacing: 1 }}>
                   {item.label}
                 </span>
               </button>
@@ -263,123 +275,87 @@ export const MainMenuScreen: React.FC = () => {
           })}
         </div>
 
-        {/* Right Dynamic Mode Card */}
-        <div
-          className="ps2-panel animate-slide-up"
-          style={{
-            padding: '32px 36px',
-            minHeight: 310,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            position: 'relative',
-            overflow: 'hidden',
-          }}
-        >
-          {/* Giant Translucent Silhouette Icon */}
+        {/* Right Compact Mode Card (hidden on mobile/compact viewports) */}
+        {!isCompactViewport && (
           <div
+            className="ps2-panel animate-slide-up"
             style={{
-              position: 'absolute',
-              right: -18,
-              bottom: -24,
-              opacity: 0.1,
-              color: '#38bdf8',
-              pointerEvents: 'none',
+              padding: '22px 26px',
+              minHeight: 210,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              position: 'relative',
+              overflow: 'hidden',
             }}
           >
-            <ActiveIcon size={220} />
-          </div>
+            <div
+              style={{
+                position: 'absolute',
+                right: -12,
+                bottom: -16,
+                opacity: 0.08,
+                color: '#38bdf8',
+                pointerEvents: 'none',
+              }}
+            >
+              <ActiveIcon size={150} />
+            </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <div>
               <span
                 className="font-display"
                 style={{
                   background: '#38bdf8',
                   color: '#020617',
-                  padding: '3px 12px',
-                  fontSize: 11,
-                  transform: 'skewX(-10deg)',
+                  padding: '2px 10px',
+                  fontSize: 10,
                   textShadow: 'none',
+                  display: 'inline-block',
+                  marginBottom: 10,
                 }}
               >
-                <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>
-                  {activeEntry.badge}
-                </span>
+                {activeEntry.badge}
               </span>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
-              <div
-                style={{
-                  width: 58,
-                  height: 58,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'linear-gradient(135deg, #facc15, #f97316)',
-                  color: '#020617',
-                  transform: 'skewX(-10deg)',
-                  flexShrink: 0,
-                }}
-              >
-                <div style={{ transform: 'skewX(10deg)' }}>
-                  <ActiveIcon size={30} />
-                </div>
-              </div>
-              <h3 className="font-display" style={{ fontSize: 28, color: '#facc15', lineHeight: 1.05 }}>
+              <h3 className="font-display" style={{ fontSize: 22, color: '#facc15', lineHeight: 1.1 }}>
                 {activeEntry.title}
               </h3>
+
+              <p style={{ fontSize: 13, color: '#e2e8f0', lineHeight: 1.5, marginTop: 8 }}>
+                {activeEntry.description}
+              </p>
             </div>
 
-            <p style={{ fontSize: 14, color: '#e2e8f0', lineHeight: 1.6, maxWidth: 520 }}>
-              {activeEntry.description}
-            </p>
+            {infoMsg && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: '6px 10px',
+                  background: 'rgba(250, 204, 21, 0.16)',
+                  border: '1px solid #facc15',
+                  fontSize: 11,
+                  color: '#fef08a',
+                }}
+              >
+                {infoMsg}
+              </div>
+            )}
           </div>
-
-          {infoMsg && (
-            <div
-              style={{
-                marginTop: 14,
-                padding: '8px 14px',
-                background: 'rgba(250, 204, 21, 0.16)',
-                border: '1px solid #facc15',
-                fontSize: 12,
-                color: '#fef08a',
-              }}
-            >
-              {infoMsg}
-            </div>
-          )}
-
-          <div
-            style={{
-              marginTop: 20,
-              paddingTop: 12,
-              borderTop: '1px solid rgba(56, 189, 248, 0.3)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 12,
-              color: '#94a3b8',
-            }}
-          >
-            <span>FUTEBOL AMADOR MATO-GROSSENSE</span>
-            <span className="font-display" style={{ color: '#22c55e', fontSize: 12 }}>
-              PRONTO PARA JOGAR
-            </span>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Fixed Console Footer Bar */}
-      <div className="ps2-footer-bar">
-        <div style={{ display: 'flex', gap: 22 }}>
-          <span><b style={{ color: '#facc15' }}>↑↓</b> Navegar</span>
-          <span><b style={{ color: '#22c55e' }}>ENTER</b> Confirmar</span>
-          <span><b style={{ color: '#ef4444' }}>ESC</b> Voltar</span>
+      {/* Console Footer Bar (Desktop only - hidden on mobile) */}
+      {!isCompactViewport && (
+        <div className="ps2-footer-bar">
+          <div style={{ display: 'flex', gap: 22 }}>
+            <span><b style={{ color: '#facc15' }}>↑↓</b> Navegar</span>
+            <span><b style={{ color: '#22c55e' }}>ENTER</b> Confirmar</span>
+            <span><b style={{ color: '#ef4444' }}>ESC</b> Voltar</span>
+          </div>
+          <span style={{ color: '#94a3b8' }}>© 2026 KODEI SISTEMAS</span>
         </div>
-        <span style={{ color: '#94a3b8' }}>© 2026 KODEI SISTEMAS</span>
-      </div>
+      )}
     </div>
   );
 };
