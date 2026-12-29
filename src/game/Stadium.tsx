@@ -1,0 +1,136 @@
+import React, { useMemo } from 'react';
+import * as THREE from 'three';
+import { HALF_L, HALF_W, PITCH_LENGTH, PITCH_WIDTH } from './Pitch';
+import { Crowd } from './Crowd';
+
+const MT_SPONSORS = [
+  { text: 'PEIXARIA DO PORTO', bg: '#0284c7', fg: '#ffffff' },
+  { text: 'GUARANÁ PANTANAL', bg: '#16a34a', fg: '#facc15' },
+  { text: 'AGRO MT FORTE', bg: '#facc15', fg: '#0f172a' },
+  { text: 'CHURRASCARIA CUIABANA', bg: '#dc2626', fg: '#ffffff' },
+  { text: 'SUPERMERCADO COXIPÓ', bg: '#7c3aed', fg: '#facc15' },
+  { text: 'COPA VÁRZEA MT', bg: '#0f172a', fg: '#facc15' },
+];
+
+function makeSponsorTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = fg;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 34px "Russo One", Impact, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const FloodlightTower: React.FC<{ x: number; z: number }> = ({ x, z }) => (
+  <group position={[x, 0, z]}>
+    <mesh position={[0, 14, 0]} castShadow>
+      <cylinderGeometry args={[0.4, 0.65, 28, 8]} />
+      <meshStandardMaterial color="#475569" metalness={0.6} roughness={0.4} />
+    </mesh>
+    <mesh position={[0, 28, 0]} lookAt-x={0}>
+      <boxGeometry args={[5.5, 2.8, 0.8]} />
+      <meshStandardMaterial color="#1e293b" />
+    </mesh>
+    <mesh position={[0, 28, z < 0 ? 0.45 : -0.45]}>
+      <planeGeometry args={[5.0, 2.3]} />
+      <meshBasicMaterial color="#fef9c3" />
+    </mesh>
+  </group>
+);
+
+export const Stadium: React.FC = () => {
+  const sponsorTextures = useMemo(
+    () => MT_SPONSORS.map((s) => makeSponsorTexture(s.text, s.bg, s.fg)),
+    []
+  );
+
+  const boardPositions = useMemo(() => {
+    const items: Array<{ x: number; z: number; rotY: number; texIdx: number }> = [];
+    // Sidelines
+    for (let i = 0; i < 8; i++) {
+      const z = -HALF_L + 7 + i * 12.2;
+      items.push({ x: -HALF_W - 4.2, z, rotY: Math.PI / 2, texIdx: i % sponsorTextures.length });
+      items.push({ x: HALF_W + 4.2, z, rotY: -Math.PI / 2, texIdx: (i + 2) % sponsorTextures.length });
+    }
+    // Endlines
+    for (let i = 0; i < 5; i++) {
+      const x = -HALF_W + 7 + i * 12.5;
+      items.push({ x, z: -HALF_L - 4.2, rotY: 0, texIdx: (i + 1) % sponsorTextures.length });
+      items.push({ x, z: HALF_L + 4.2, rotY: Math.PI, texIdx: (i + 3) % sponsorTextures.length });
+    }
+    return items;
+  }, [sponsorTextures.length]);
+
+  return (
+    <group>
+      {/* Stadium Concrete Ground */}
+      <mesh position={[0, -0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[140, 180]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.95} />
+      </mesh>
+
+      {/* Advertising Boards */}
+      {boardPositions.map((b, idx) => (
+        <mesh key={idx} position={[b.x, 0.75, b.z]} rotation={[0, b.rotY, 0]} castShadow>
+          <boxGeometry args={[10.5, 1.35, 0.25]} />
+          <meshStandardMaterial map={sponsorTextures[b.texIdx]} roughness={0.4} />
+        </mesh>
+      ))}
+
+      {/* East & West Grandstands */}
+      {[-1, 1].map((side) => (
+        <group key={`stand-ew-${side}`}>
+          {[0, 1, 2, 3].map((tier) => (
+            <mesh
+              key={tier}
+              position={[side * (HALF_W + 10.5 + tier * 2.1), 0.7 + tier * 1.3, 0]}
+              receiveShadow
+            >
+              <boxGeometry args={[2.2, 1.4 + tier * 2.6, PITCH_LENGTH + 14]} />
+              <meshStandardMaterial color={tier % 2 === 0 ? '#334155' : '#475569'} roughness={0.85} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
+      {/* North & South Grandstands */}
+      {[-1, 1].map((end) => (
+        <group key={`stand-ns-${end}`}>
+          {[0, 1, 2, 3].map((tier) => (
+            <mesh
+              key={tier}
+              position={[0, 0.7 + tier * 1.3, end * (HALF_L + 10.5 + tier * 2.1)]}
+              receiveShadow
+            >
+              <boxGeometry args={[PITCH_WIDTH + 14, 1.4 + tier * 2.6, 2.2]} />
+              <meshStandardMaterial color={tier % 2 === 0 ? '#334155' : '#475569'} roughness={0.85} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
+      {/* Floodlight Towers */}
+      <FloodlightTower x={-HALF_W - 14} z={-HALF_L - 14} />
+      <FloodlightTower x={HALF_W + 14} z={-HALF_L - 14} />
+      <FloodlightTower x={-HALF_W - 14} z={HALF_L + 14} />
+      <FloodlightTower x={HALF_W + 14} z={HALF_L + 14} />
+
+      {/* Animated Instanced 3D People Crowd */}
+      <Crowd />
+    </group>
+  );
+};

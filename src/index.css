@@ -1,0 +1,288 @@
+:root {
+  --ps2-navy: rgba(5, 18, 45, 0.84);
+  --ps2-navy-solid: #05122d;
+  --ps2-cyan: #38bdf8;
+  --ps2-gold: #facc15;
+  --ps2-orange: #f97316;
+  --ps2-green: #22c55e;
+  --ps2-red: #ef4444;
+  --font-display: 'Russo One', 'Teko', Impact, sans-serif;
+  --font-condensed: 'Teko', 'Russo One', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #020617;
+  color: #f8fafc;
+  font-family: var(--font-body);
+  user-select: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-style: italic;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+}
+
+.font-ps2 {
+  font-family: var(--font-display);
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-shadow: 2px 2px 0 #000, 0 0 10px rgba(0, 0, 0, 0.85);
+}
+
+/* PS2 Screen Overlay (lets 3D stadium shine through) */
+.ps2-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(2, 10, 28, 0.72) 0%, rgba(5, 18, 45, 0.48) 50%, rgba(2, 8, 22, 0.88) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* PS2 Metallic Translucent Panel */
+.ps2-panel {
+  background: linear-gradient(165deg, rgba(10, 30, 72, 0.86) 0%, rgba(5, 18, 45, 0.90) 60%, rgba(3, 10, 28, 0.94) 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 0 18px rgba(56, 189, 248, 0.12);
+  backdrop-filter: blur(6px);
+}
+
+/* PS2 Top Header Strip */
+.ps2-top-bar {
+  height: 50px;
+  padding: 0 28px;
+  background: linear-gradient(90deg, rgba(2, 10, 28, 0.95) 0%, rgba(12, 42, 98, 0.9) 45%, rgba(2, 10, 28, 0.95) 100%);
+  border-bottom: 2px solid #38bdf8;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+/* PS2 Fixed Console Footer Bar */
+.ps2-footer-bar {
+  height: 38px;
+  padding: 0 28px;
+  background: rgba(2, 6, 18, 0.92);
+  border-top: 1.5px solid rgba(250, 204, 21, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #e2e8f0;
+  flex-shrink: 0;
+}
+
+/* Skewed Parallelogram Menu Item (Winning Eleven 10 / Bomba Patch) */
+.ps2-menu-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 20px;
+  background: linear-gradient(90deg, rgba(8, 28, 68, 0.88) 0%, rgba(5, 18, 45, 0.75) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-left: 5px solid #38bdf8;
+  transform: skewX(-10deg);
+  color: #f8fafc;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+.ps2-menu-btn > * {
+  transform: skewX(10deg);
+}
+
+.ps2-menu-btn:hover,
+.ps2-menu-btn-active {
+  background: linear-gradient(90deg, #facc15 0%, #f97316 75%, #ea580c 100%);
+  border-color: #ffffff;
+  border-left-color: #ffffff;
+  color: #020617;
+  transform: skewX(-10deg) translateX(10px) scale(1.03);
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.55), 0 6px 16px rgba(0, 0, 0, 0.75);
+}
+
+.ps2-menu-btn-active .ps2-arrow-blink {
+  animation: ps2Blink 0.65s steps(2, start) infinite;
+}
+
+/* Action Button */
+.bp-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 20px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
+  border: 1.5px solid #38bdf8;
+  transform: skewX(-10deg);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  box-shadow: 0 4px 0 #020617, 0 6px 14px rgba(0, 0, 0, 0.6);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.bp-btn > * {
+  transform: skewX(10deg);
+}
+
+.bp-btn:hover:not(:disabled) {
+  transform: skewX(-10deg) scale(1.04);
+  border-color: #facc15;
+  color: #facc15;
+  box-shadow: 0 4px 0 #020617, 0 0 16px rgba(250, 204, 21, 0.45);
+}
+
+.bp-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.bp-btn-primary {
+  background: linear-gradient(180deg, #fde047 0%, #f97316 100%);
+  color: #020617;
+  border-color: #ffffff;
+  text-shadow: none;
+}
+
+.bp-btn-primary:hover:not(:disabled) {
+  color: #020617;
+  border-color: #ffffff;
+}
+
+.bp-btn-green {
+  background: linear-gradient(180deg, #4ade80 0%, #15803d 100%);
+  color: #ffffff;
+  border-color: #bbf7d0;
+}
+
+.bp-btn-red {
+  background: linear-gradient(180deg, #f87171 0%, #b91c1c 100%);
+  color: #ffffff;
+  border-color: #fecaca;
+}
+
+/* Custom Range Slider */
+input[type='range'].bp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: #020617;
+  border: 1px solid #38bdf8;
+  border-radius: 2px;
+  outline: none;
+}
+
+input[type='range'].bp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 18px;
+  background: linear-gradient(180deg, #facc15, #f97316);
+  border: 1.5px solid #ffffff;
+  cursor: pointer;
+}
+
+@keyframes ps2Blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    text-shadow: 0 0 12px rgba(250, 204, 21, 0.8), 2px 2px 0 #000;
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.03);
+    text-shadow: 0 0 24px rgba(250, 204, 21, 1), 2px 2px 0 #000;
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 1.3s ease-in-out infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 1.4s linear infinite;
+}
+
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slideInUp 0.2s ease-out forwards;
+}
+
+/* Slim internal scrollbars only */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(2, 6, 23, 0.8);
+}
+::-webkit-scrollbar-thumb {
+  background: #38bdf8;
+  border-radius: 2px;
+}

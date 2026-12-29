@@ -1,0 +1,161 @@
+import { create } from 'zustand';
+import { FormationId } from '../data/formations';
+import { SkyId } from '../data/skys';
+import { MT_TEAMS, PlayerData, getTeamById } from '../data/teams';
+import { UserProfile } from '../services/database';
+
+export type GameScreen =
+  | 'SPLASH'
+  | 'TITLE'
+  | 'MAIN_MENU'
+  | 'COPA_MT'
+  | 'OPTIONS'
+  | 'TEAM_SELECT'
+  | 'TEAM_MANAGEMENT'
+  | 'KIT_SELECT'
+  | 'LOADING'
+  | 'MATCH'
+  | 'TRAINING'
+  | 'PAUSE'
+  | 'POST_MATCH';
+
+export type GraphicsQuality = 'high' | 'medium' | 'low';
+export type DifficultyLevel = 'amador' | 'profissional' | 'varzea_braba';
+export type CameraMode = 'broadcast' | 'third_person' | 'first_person';
+export type MatchMode = '1P_CPU' | '1P_2P';
+
+export interface GameOptions {
+  masterVolume: number;
+  sfxVolume: number;
+  crowdVolume: number;
+  graphicsQuality: GraphicsQuality;
+  cameraMode: CameraMode;
+  skyId: SkyId;
+  matchDurationMinutes: 2 | 3 | 5;
+  difficulty: DifficultyLevel;
+  p1Scheme: 'wasd' | 'arrows';
+}
+
+interface GameState {
+  screen: GameScreen;
+  returnScreen: GameScreen;
+  matchMode: MatchMode;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeKitIndex: number;
+  awayKitIndex: number;
+  homeFormation: FormationId;
+  awayFormation: FormationId;
+  managingSide: 'home' | 'away';
+  squads: Record<string, PlayerData[]>;
+  options: GameOptions;
+  matchNonce: number;
+  currentProfile: UserProfile | null;
+  activeTournamentId: string | null;
+
+  setScreen: (screen: GameScreen, returnTo?: GameScreen) => void;
+  setMatchMode: (mode: MatchMode) => void;
+  setCurrentProfile: (profile: UserProfile | null) => void;
+  setActiveTournamentId: (id: string | null) => void;
+  setManagingSide: (side: 'home' | 'away') => void;
+  selectHomeTeam: (teamId: string) => void;
+  selectAwayTeam: (teamId: string) => void;
+  setHomeKit: (index: number) => void;
+  setAwayKit: (index: number) => void;
+  setFormation: (side: 'home' | 'away', formation: FormationId) => void;
+  swapPlayers: (teamId: string, indexA: number, indexB: number) => void;
+  updateOptions: (partial: Partial<GameOptions>) => void;
+  bumpMatchNonce: () => void;
+}
+
+const initialSquads: Record<string, PlayerData[]> = {};
+for (const t of MT_TEAMS) {
+  initialSquads[t.id] = t.players.map((p) => ({ ...p }));
+}
+
+export const useGameStore = create<GameState>((set, get) => ({
+  screen: 'SPLASH',
+  returnScreen: 'MAIN_MENU',
+  matchMode: '1P_CPU',
+  homeTeamId: 'coxipo',
+  awayTeamId: 'vg-united',
+  homeKitIndex: 0,
+  awayKitIndex: 0,
+  homeFormation: '4-3-3',
+  awayFormation: '4-4-2',
+  managingSide: 'home',
+  squads: initialSquads,
+  matchNonce: 0,
+  currentProfile: null,
+  activeTournamentId: null,
+  options: {
+    masterVolume: 0.7,
+    sfxVolume: 0.8,
+    crowdVolume: 0.6,
+    graphicsQuality: 'high',
+    cameraMode: 'broadcast',
+    skyId: 'golden-sunset',
+    matchDurationMinutes: 3,
+    difficulty: 'profissional',
+    p1Scheme: 'wasd',
+  },
+
+  setScreen: (screen, returnTo) =>
+    set((state) => ({
+      screen,
+      returnScreen: returnTo ?? state.returnScreen,
+    })),
+
+  setMatchMode: (matchMode) => set({ matchMode }),
+  setCurrentProfile: (currentProfile) => set({ currentProfile }),
+  setActiveTournamentId: (activeTournamentId) => set({ activeTournamentId }),
+
+  setManagingSide: (side) => set({ managingSide: side }),
+
+  selectHomeTeam: (teamId) => {
+    const team = getTeamById(teamId);
+    set({
+      homeTeamId: teamId,
+      homeFormation: team.defaultFormation,
+      homeKitIndex: 0,
+    });
+  },
+
+  selectAwayTeam: (teamId) => {
+    const team = getTeamById(teamId);
+    const sameTeam = teamId === get().homeTeamId;
+    set({
+      awayTeamId: teamId,
+      awayFormation: team.defaultFormation,
+      awayKitIndex: sameTeam ? 1 : 0,
+    });
+  },
+
+  setHomeKit: (index) => set({ homeKitIndex: index }),
+  setAwayKit: (index) => set({ awayKitIndex: index }),
+
+  setFormation: (side, formation) =>
+    set(side === 'home' ? { homeFormation: formation } : { awayFormation: formation }),
+
+  swapPlayers: (teamId, indexA, indexB) =>
+    set((state) => {
+      const current = [...(state.squads[teamId] ?? [])];
+      if (!current[indexA] || !current[indexB]) return state;
+      const temp = current[indexA];
+      current[indexA] = current[indexB];
+      current[indexB] = temp;
+      return {
+        squads: {
+          ...state.squads,
+          [teamId]: current,
+        },
+      };
+    }),
+
+  updateOptions: (partial) =>
+    set((state) => ({
+      options: { ...state.options, ...partial },
+    })),
+
+  bumpMatchNonce: () => set((state) => ({ matchNonce: state.matchNonce + 1 })),
+}));

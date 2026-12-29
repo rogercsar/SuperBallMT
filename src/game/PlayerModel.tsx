@@ -1,0 +1,425 @@
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useAnimations, useGLTF } from '@react-three/drei';
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {
+  CharacterAssetRole,
+  KitColors,
+  MODEL_PATHS,
+  UNIFORM_PATHS,
+  attachUniformGLBToMannequin,
+  useModelAvailability,
+} from './AssetLoader';
+
+export interface PlayerAnimState {
+  isMoving: boolean;
+  speedRatio: number;
+  isKicking: boolean;
+}
+
+export interface PlayerModelProps {
+  role?: CharacterAssetRole;
+  kit: KitColors;
+  pattern?: 'solid' | 'stripes' | 'hoops' | 'sash';
+  isMoving?: boolean;
+  speedRatio?: number;
+  isKicking?: boolean;
+  animStateRef?: React.MutableRefObject<PlayerAnimState>;
+  isControlled?: boolean;
+  hasBall?: boolean;
+  playerName?: string;
+  playerNumber?: number;
+  ringColor?: string;
+  scale?: number;
+}
+
+const nameTextureCache = new Map<string, THREE.CanvasTexture>();
+
+function getNameTexture(label: string, accent: string, highlighted: boolean): THREE.CanvasTexture {
+  const key = `v2|${label}|${accent}|${highlighted ? '1' : '0'}`;
+  const cached = nameTextureCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 56;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle sleek bar with accent underline
+  ctx.fillStyle = highlighted ? 'rgba(250, 204, 21, 0.92)' : 'rgba(2, 6, 23, 0.62)';
+  ctx.beginPath();
+  ctx.roundRect(14, 10, canvas.width - 28, canvas.height - 20, 8);
+  ctx.fill();
+
+  ctx.fillStyle = highlighted ? '#ffffff' : accent;
+  ctx.fillRect(22, canvas.height - 13, canvas.width - 44, 3);
+
+  ctx.font = 'italic 800 22px "Inter", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (!highlighted) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+    ctx.lineWidth = 4;
+    ctx.strokeText(label.slice(0, 16), canvas.width / 2, canvas.height / 2 - 1);
+  }
+  ctx.fillStyle = highlighted ? '#020617' : '#f8fafc';
+  ctx.fillText(label.slice(0, 16), canvas.width / 2, canvas.height / 2 - 1);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  nameTextureCache.set(key, tex);
+  return tex;
+}
+
+const NameTagSprite: React.FC<{
+  name: string;
+  number?: number;
+  accent: string;
+  highlighted: boolean;
+}> = ({ name, number, accent, highlighted }) => {
+  const label = number !== undefined ? `${number} ${name}` : name;
+  const texture = useMemo(
+    () => getNameTexture(label, accent, highlighted),
+    [label, accent, highlighted]
+  );
+
+  return (
+    <sprite position={[0, 2.15, 0]} scale={[1.65, 0.29, 1]}>
+      <spriteMaterial map={texture} transparent depthTest={false} />
+    </sprite>
+  );
+};
+
+const GLTFCharacter: React.FC<{
+  url: string;
+  kit: KitColors;
+  pattern: 'solid' | 'stripes' | 'hoops' | 'sash';
+  scale: number;
+  isMoving: boolean;
+  speedRatio: number;
+  animStateRef?: React.MutableRefObject<PlayerAnimState>;
+}> = ({ url, kit, pattern, scale, isMoving, speedRatio, animStateRef }) => {
+  const gltf = useGLTF(url);
+  const jerseyUrl =
+    pattern === 'stripes' || pattern === 'sash'
+      ? UNIFORM_PATHS['sports-jersey']
+      : UNIFORM_PATHS['t-shirt'];
+  const jerseyGltf = useGLTF(jerseyUrl);
+  const shortsGltf = useGLTF(UNIFORM_PATHS['athletic-shorts']);
+  const cleatGltf = useGLTF(UNIFORM_PATHS['football-cleat']);
+
+  const animGroupRef = useRef<THREE.Group>(null);
+  const currentActionRef = useRef<string>('');
+  const stopHoldRef = useRef<number>(0);
+
+  const clonedScene = useMemo(() => {
+    const clone = SkeletonUtils.clone(gltf.scene);
+    attachUniformGLBToMannequin(
+      clone,
+      jerseyGltf.scene,
+      shortsGltf.scene,
+      cleatGltf.scene,
+      kit
+    );
+    return clone;
+  }, [
+    gltf.scene,
+    jerseyGltf.scene,
+    shortsGltf.scene,
+    cleatGltf.scene,
+    kit.shirt,
+    kit.shirtSecondary,
+    kit.shorts,
+    kit.socks,
+    pattern,
+  ]);
+
+  const { actions, names } = useAnimations(gltf.animations, animGroupRef);
+
+  useEffect(() => {
+    const idleName = names.find((n) => n.toLowerCase().includes('idle')) ?? names[0];
+    if (idleName && actions[idleName]) {
+      actions[idleName]!.reset().fadeIn(0.15).play();
+      currentActionRef.current = idleName;
+    }
+    return () => {
+      Object.values(actions).forEach((a) => a?.stop());
+    };
+  }, [actions, names]);
+
+  useFrame((_, delta) => {
+    const rawMoving = animStateRef ? animStateRef.current.isMoving : isMoving;
+    const spd = animStateRef ? animStateRef.current.speedRatio : speedRatio;
+
+    // Debounce stop -> idle so 1-frame pauses don't restart the Run animation
+    if (rawMoving) {
+      stopHoldRef.current = 0.16;
+    } else {
+      stopHoldRef.current = Math.max(0, stopHoldRef.current - delta);
+    }
+    const moving = rawMoving || stopHoldRef.current > 0;
+
+    const runName =
+      names.find((n) => n.toLowerCase() === 'run') ??
+      names.find((n) => n.toLowerCase().includes('run')) ??
+      names.find((n) => n.toLowerCase().includes('walk'));
+    const idleName = names.find((n) => n.toLowerCase().includes('idle')) ?? names[0];
+
+    const target = moving && runName ? runName : idleName;
+    if (target && target !== currentActionRef.current && actions[target]) {
+      const prev = actions[currentActionRef.current];
+      const next = actions[target]!;
+      if (prev && prev !== next) {
+        prev.fadeOut(0.18);
+      }
+      next.enabled = true;
+      next.setEffectiveWeight(1);
+      next.fadeIn(0.18).play();
+      currentActionRef.current = target;
+    }
+
+    if (target && actions[target] && moving) {
+      actions[target]!.timeScale = Math.max(0.85, Math.min(1.6, spd));
+    }
+  });
+
+  return (
+    <group ref={animGroupRef} scale={scale}>
+      <primitive object={clonedScene} />
+    </group>
+  );
+};
+
+const ProceduralMannequin: React.FC<PlayerModelProps> = ({
+  kit,
+  pattern = 'solid',
+  isMoving = false,
+  speedRatio = 1,
+  isKicking = false,
+  animStateRef,
+  scale = 1,
+}) => {
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
+  const torsoRef = useRef<THREE.Group>(null);
+  const phaseRef = useRef(0);
+
+  const skin = kit.skinTone ?? '#d99b72';
+  const hair = kit.hairColor ?? '#1c1917';
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const moving = animStateRef ? animStateRef.current.isMoving : isMoving;
+    const spd = animStateRef ? animStateRef.current.speedRatio : speedRatio;
+    const kicking = animStateRef ? animStateRef.current.isKicking : isKicking;
+
+    if (moving) {
+      phaseRef.current += dt * (8 + spd * 7);
+    } else {
+      phaseRef.current += dt * 2;
+    }
+
+    const swing = moving ? Math.sin(phaseRef.current) * (0.45 + spd * 0.35) : 0;
+    const idleBob = moving ? Math.abs(Math.cos(phaseRef.current)) * 0.04 : Math.sin(phaseRef.current) * 0.012;
+
+    if (torsoRef.current) {
+      torsoRef.current.position.y = 1.02 + idleBob;
+      torsoRef.current.rotation.x = moving ? 0.12 : 0;
+    }
+    if (leftArmRef.current) leftArmRef.current.rotation.x = -swing * 0.85;
+    if (rightArmRef.current) rightArmRef.current.rotation.x = swing * 0.85;
+    if (leftLegRef.current) leftLegRef.current.rotation.x = swing;
+    if (rightLegRef.current) rightLegRef.current.rotation.x = kicking ? -0.95 : -swing;
+  });
+
+  return (
+    <group scale={scale}>
+      <group ref={torsoRef} position={[0, 1.02, 0]}>
+        <mesh castShadow receiveShadow position={[0, 0.16, 0]}>
+          <boxGeometry args={[0.42, 0.52, 0.24]} />
+          <meshStandardMaterial color={kit.shirt} roughness={0.55} />
+        </mesh>
+
+        {pattern === 'stripes' && (
+          <>
+            <mesh position={[-0.1, 0.16, 0]} castShadow>
+              <boxGeometry args={[0.07, 0.525, 0.246]} />
+              <meshStandardMaterial color={kit.shirtSecondary} roughness={0.55} />
+            </mesh>
+            <mesh position={[0.1, 0.16, 0]} castShadow>
+              <boxGeometry args={[0.07, 0.525, 0.246]} />
+              <meshStandardMaterial color={kit.shirtSecondary} roughness={0.55} />
+            </mesh>
+          </>
+        )}
+        {pattern === 'hoops' && (
+          <mesh position={[0, 0.18, 0]} castShadow>
+            <boxGeometry args={[0.426, 0.14, 0.246]} />
+            <meshStandardMaterial color={kit.shirtSecondary} roughness={0.55} />
+          </mesh>
+        )}
+        {pattern === 'sash' && (
+          <mesh position={[0, 0.16, 0]} rotation={[0, 0, -0.55]} castShadow>
+            <boxGeometry args={[0.1, 0.56, 0.248]} />
+            <meshStandardMaterial color={kit.shirtSecondary} roughness={0.55} />
+          </mesh>
+        )}
+
+        <mesh position={[0, 0.45, 0]} castShadow>
+          <cylinderGeometry args={[0.06, 0.07, 0.08, 10]} />
+          <meshStandardMaterial color={skin} roughness={0.6} />
+        </mesh>
+
+        <group position={[0, 0.62, 0]}>
+          <mesh castShadow>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color={skin} roughness={0.6} />
+          </mesh>
+          <mesh position={[0, 0.05, -0.02]} castShadow>
+            <sphereGeometry args={[0.154, 14, 14, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color={hair} roughness={0.8} />
+          </mesh>
+        </group>
+
+        <group ref={leftArmRef} position={[-0.27, 0.36, 0]}>
+          <mesh position={[0, -0.07, 0]} castShadow>
+            <boxGeometry args={[0.12, 0.18, 0.13]} />
+            <meshStandardMaterial color={kit.shirt} roughness={0.55} />
+          </mesh>
+          <mesh position={[0, -0.27, 0]} castShadow>
+            <cylinderGeometry args={[0.045, 0.04, 0.26, 10]} />
+            <meshStandardMaterial color={skin} roughness={0.6} />
+          </mesh>
+        </group>
+
+        <group ref={rightArmRef} position={[0.27, 0.36, 0]}>
+          <mesh position={[0, -0.07, 0]} castShadow>
+            <boxGeometry args={[0.12, 0.18, 0.13]} />
+            <meshStandardMaterial color={kit.shirt} roughness={0.55} />
+          </mesh>
+          <mesh position={[0, -0.27, 0]} castShadow>
+            <cylinderGeometry args={[0.045, 0.04, 0.26, 10]} />
+            <meshStandardMaterial color={skin} roughness={0.6} />
+          </mesh>
+        </group>
+      </group>
+
+      <mesh position={[0, 0.82, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.38, 0.22, 0.23]} />
+        <meshStandardMaterial color={kit.shorts} roughness={0.6} />
+      </mesh>
+
+      <group ref={leftLegRef} position={[-0.11, 0.74, 0]}>
+        <mesh position={[0, -0.1, 0]} castShadow>
+          <cylinderGeometry args={[0.08, 0.075, 0.22, 10]} />
+          <meshStandardMaterial color={kit.shorts} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.27, 0]} castShadow>
+          <cylinderGeometry args={[0.065, 0.058, 0.16, 10]} />
+          <meshStandardMaterial color={skin} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.49, 0]} castShadow>
+          <cylinderGeometry args={[0.056, 0.048, 0.3, 10]} />
+          <meshStandardMaterial color={kit.socks} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.68, 0.04]} castShadow>
+          <boxGeometry args={[0.1, 0.08, 0.2]} />
+          <meshStandardMaterial color="#0f172a" roughness={0.4} />
+        </mesh>
+      </group>
+
+      <group ref={rightLegRef} position={[0.11, 0.74, 0]}>
+        <mesh position={[0, -0.1, 0]} castShadow>
+          <cylinderGeometry args={[0.08, 0.075, 0.22, 10]} />
+          <meshStandardMaterial color={kit.shorts} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.27, 0]} castShadow>
+          <cylinderGeometry args={[0.065, 0.058, 0.16, 10]} />
+          <meshStandardMaterial color={skin} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.49, 0]} castShadow>
+          <cylinderGeometry args={[0.056, 0.048, 0.3, 10]} />
+          <meshStandardMaterial color={kit.socks} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.68, 0.04]} castShadow>
+          <boxGeometry args={[0.1, 0.08, 0.2]} />
+          <meshStandardMaterial color="#0f172a" roughness={0.4} />
+        </mesh>
+      </group>
+    </group>
+  );
+};
+
+export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
+  const {
+    role = 'player',
+    kit,
+    pattern = 'solid',
+    isMoving = false,
+    speedRatio = 1,
+    animStateRef,
+    isControlled = false,
+    hasBall = false,
+    playerName,
+    playerNumber,
+    ringColor = '#facc15',
+    scale = 1,
+  } = props;
+
+  const hasGLTF = useModelAvailability(role);
+  const url = MODEL_PATHS[role];
+
+  return (
+    <group>
+      {hasGLTF ? (
+        <Suspense fallback={<ProceduralMannequin {...props} />}>
+          <GLTFCharacter
+            url={url}
+            kit={kit}
+            pattern={pattern}
+            scale={scale}
+            isMoving={isMoving}
+            speedRatio={speedRatio}
+            animStateRef={animStateRef}
+          />
+        </Suspense>
+      ) : (
+        <ProceduralMannequin {...props} />
+      )}
+
+      {playerName && (
+        <NameTagSprite
+          name={playerName}
+          number={playerNumber}
+          accent={kit.shirt}
+          highlighted={isControlled || hasBall}
+        />
+      )}
+
+      {(isControlled || hasBall) && (
+        <group position={[0, 0.03, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.52, 0.68, 28]} />
+            <meshBasicMaterial
+              color={isControlled ? ringColor : '#22c55e'}
+              transparent
+              opacity={0.92}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          {isControlled && (
+            <mesh position={[0, 2.82, 0]} rotation={[Math.PI, 0, 0]}>
+              <coneGeometry args={[0.14, 0.26, 4]} />
+              <meshBasicMaterial color={ringColor} />
+            </mesh>
+          )}
+        </group>
+      )}
+    </group>
+  );
+};

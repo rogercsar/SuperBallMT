@@ -1,0 +1,288 @@
+import React, { Suspense, useMemo } from 'react';
+import { useGLTF } from '@react-three/drei';
+import * as THREE from 'three';
+import { FOOTBALL_PATHS } from './AssetLoader';
+
+export const PITCH_WIDTH = 64;
+export const PITCH_LENGTH = 100;
+export const HALF_W = PITCH_WIDTH / 2;
+export const HALF_L = PITCH_LENGTH / 2;
+export const GOAL_WIDTH = 7.32;
+export const GOAL_HALF_W = GOAL_WIDTH / 2;
+export const GOAL_HEIGHT = 2.44;
+export const GOAL_DEPTH = 2.2;
+
+const LINE_Y = 0.02;
+const LINE_THICK = 0.16;
+
+function createPitchTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d')!;
+
+  const stripes = 14;
+  const stripeH = canvas.height / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#1e8c3a' : '#25a346';
+    ctx.fillRect(0, i * stripeH, canvas.width, stripeH + 1);
+  }
+
+  // Subtle turf grain
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+  for (let i = 0; i < 4000; i++) {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * canvas.height;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const GoalStructure: React.FC<{ zPos: number; flip?: boolean }> = ({ zPos, flip = false }) => {
+  const dir = flip ? -1 : 1;
+  const backZ = zPos + dir * GOAL_DEPTH;
+
+  return (
+    <group>
+      {/* Left Post */}
+      <mesh position={[-GOAL_HALF_W, GOAL_HEIGHT / 2, zPos]} castShadow>
+        <cylinderGeometry args={[0.08, 0.08, GOAL_HEIGHT, 12]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
+      </mesh>
+      {/* Right Post */}
+      <mesh position={[GOAL_HALF_W, GOAL_HEIGHT / 2, zPos]} castShadow>
+        <cylinderGeometry args={[0.08, 0.08, GOAL_HEIGHT, 12]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
+      </mesh>
+      {/* Crossbar */}
+      <mesh position={[0, GOAL_HEIGHT, zPos]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.08, 0.08, GOAL_WIDTH + 0.16, 12]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
+      </mesh>
+
+      {/* Back Support Poles */}
+      <mesh position={[-GOAL_HALF_W, GOAL_HEIGHT / 2, backZ]} castShadow>
+        <cylinderGeometry args={[0.05, 0.05, GOAL_HEIGHT, 8]} />
+        <meshStandardMaterial color="#cbd5e1" />
+      </mesh>
+      <mesh position={[GOAL_HALF_W, GOAL_HEIGHT / 2, backZ]} castShadow>
+        <cylinderGeometry args={[0.05, 0.05, GOAL_HEIGHT, 8]} />
+        <meshStandardMaterial color="#cbd5e1" />
+      </mesh>
+
+      {/* Net Back */}
+      <mesh position={[0, GOAL_HEIGHT / 2, backZ]}>
+        <planeGeometry args={[GOAL_WIDTH, GOAL_HEIGHT, 14, 6]} />
+        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Net Top */}
+      <mesh position={[0, GOAL_HEIGHT, zPos + dir * (GOAL_DEPTH / 2)]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[GOAL_WIDTH, GOAL_DEPTH, 14, 4]} />
+        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Net Left */}
+      <mesh position={[-GOAL_HALF_W, GOAL_HEIGHT / 2, zPos + dir * (GOAL_DEPTH / 2)]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[GOAL_DEPTH, GOAL_HEIGHT, 4, 6]} />
+        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Net Right */}
+      <mesh position={[GOAL_HALF_W, GOAL_HEIGHT / 2, zPos + dir * (GOAL_DEPTH / 2)]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[GOAL_DEPTH, GOAL_HEIGHT, 4, 6]} />
+        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  );
+};
+
+const GLTFGoal: React.FC<{ zPos: number; flip?: boolean }> = ({ zPos, flip = false }) => {
+  const gltf = useGLTF(FOOTBALL_PATHS.goal);
+  const cloned = useMemo(() => {
+    const c = gltf.scene.clone(true);
+    c.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        (o as THREE.Mesh).castShadow = true;
+      }
+    });
+    return c;
+  }, [gltf.scene]);
+
+  return (
+    <primitive
+      object={cloned}
+      position={[0, 0, zPos]}
+      rotation={[0, flip ? Math.PI : 0, 0]}
+    />
+  );
+};
+
+const GoalWrapper: React.FC<{ zPos: number; flip?: boolean }> = (props) => (
+  <Suspense fallback={<GoalStructure {...props} />}>
+    <GLTFGoal {...props} />
+  </Suspense>
+);
+
+const SubstitutionBoardProp: React.FC = () => {
+  const gltf = useGLTF(FOOTBALL_PATHS.substitutionBoard);
+  const cloned = useMemo(() => {
+    const c = gltf.scene.clone(true);
+    c.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        (o as THREE.Mesh).castShadow = true;
+      }
+    });
+    return c;
+  }, [gltf.scene]);
+
+  return (
+    <group position={[-HALF_W - 2.1, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+      {/* Small touchline table stand */}
+      <mesh position={[0, 0.45, 0]} castShadow>
+        <boxGeometry args={[0.9, 0.9, 0.35]} />
+        <meshStandardMaterial color="#1e293b" />
+      </mesh>
+      <primitive object={cloned} position={[0, 0.9, 0]} scale={[1.25, 1.25, 1.25]} />
+    </group>
+  );
+};
+
+const CornerFlag: React.FC<{ x: number; z: number }> = ({ x, z }) => (
+  <group position={[x, 0, z]}>
+    <mesh position={[0, 0.85, 0]} castShadow>
+      <cylinderGeometry args={[0.035, 0.035, 1.7, 8]} />
+      <meshStandardMaterial color="#facc15" />
+    </mesh>
+    <mesh position={[0.26, 1.52, 0]}>
+      <boxGeometry args={[0.52, 0.34, 0.025]} />
+      <meshStandardMaterial color="#ef4444" emissive="#7f1d1d" emissiveIntensity={0.3} />
+    </mesh>
+  </group>
+);
+
+export const Pitch: React.FC = () => {
+  const grassTexture = useMemo(() => createPitchTexture(), []);
+
+  const lineMat = useMemo(
+    () => <meshBasicMaterial color="#f8fafc" side={THREE.DoubleSide} />,
+    []
+  );
+
+  const renderPenaltyArea = (side: -1 | 1) => {
+    const goalZ = side * HALF_L;
+    const boxZ = goalZ - side * 16.5;
+    const sixZ = goalZ - side * 5.5;
+    const spotZ = goalZ - side * 11;
+
+    return (
+      <group key={side}>
+        {/* 18-yard box */}
+        <mesh position={[0, LINE_Y, boxZ]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[40.32, LINE_THICK]} />
+          {lineMat}
+        </mesh>
+        <mesh position={[-20.16, LINE_Y, (goalZ + boxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[LINE_THICK, 16.5]} />
+          {lineMat}
+        </mesh>
+        <mesh position={[20.16, LINE_Y, (goalZ + boxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[LINE_THICK, 16.5]} />
+          {lineMat}
+        </mesh>
+
+        {/* 6-yard box */}
+        <mesh position={[0, LINE_Y, sixZ]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[18.32, LINE_THICK]} />
+          {lineMat}
+        </mesh>
+        <mesh position={[-9.16, LINE_Y, (goalZ + sixZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[LINE_THICK, 5.5]} />
+          {lineMat}
+        </mesh>
+        <mesh position={[9.16, LINE_Y, (goalZ + sixZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[LINE_THICK, 5.5]} />
+          {lineMat}
+        </mesh>
+
+        {/* Penalty spot */}
+        <mesh position={[0, LINE_Y, spotZ]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.22, 16]} />
+          {lineMat}
+        </mesh>
+      </group>
+    );
+  };
+
+  return (
+    <group>
+      {/* Surrounding Grass Apron */}
+      <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[PITCH_WIDTH + 16, PITCH_LENGTH + 16]} />
+        <meshStandardMaterial color="#166534" roughness={0.95} />
+      </mesh>
+
+      {/* Main Regulation Pitch */}
+      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[PITCH_WIDTH, PITCH_LENGTH]} />
+        <meshStandardMaterial map={grassTexture} roughness={0.85} />
+      </mesh>
+
+      {/* Touchlines */}
+      <mesh position={[-HALF_W, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[LINE_THICK, PITCH_LENGTH + LINE_THICK]} />
+        {lineMat}
+      </mesh>
+      <mesh position={[HALF_W, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[LINE_THICK, PITCH_LENGTH + LINE_THICK]} />
+        {lineMat}
+      </mesh>
+
+      {/* Goal lines */}
+      <mesh position={[0, LINE_Y, -HALF_L]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[PITCH_WIDTH, LINE_THICK]} />
+        {lineMat}
+      </mesh>
+      <mesh position={[0, LINE_Y, HALF_L]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[PITCH_WIDTH, LINE_THICK]} />
+        {lineMat}
+      </mesh>
+
+      {/* Halfway line */}
+      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[PITCH_WIDTH, LINE_THICK]} />
+        {lineMat}
+      </mesh>
+
+      {/* Center Circle & Spot */}
+      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[9.0, 9.16, 48]} />
+        {lineMat}
+      </mesh>
+      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.28, 16]} />
+        {lineMat}
+      </mesh>
+
+      {renderPenaltyArea(-1)}
+      {renderPenaltyArea(1)}
+
+      {/* Goals (net extends toward -Z by default, so flip +HALF_L goal) */}
+      <GoalWrapper zPos={-HALF_L} />
+      <GoalWrapper zPos={HALF_L} flip />
+
+      {/* Touchline Substitution Board */}
+      <Suspense fallback={null}>
+        <SubstitutionBoardProp />
+      </Suspense>
+
+      {/* Corner Flags */}
+      <CornerFlag x={-HALF_W} z={-HALF_L} />
+      <CornerFlag x={HALF_W} z={-HALF_L} />
+      <CornerFlag x={-HALF_W} z={HALF_L} />
+      <CornerFlag x={HALF_W} z={HALF_L} />
+    </group>
+  );
+};
