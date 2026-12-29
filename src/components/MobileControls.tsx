@@ -140,19 +140,11 @@ export const MobileControls: React.FC = () => {
           touchAction: 'none',
         }}
       >
-        {/* △ Top: Passe Longo / Cruzamento */}
+        {/* △ Top: Trocar Jogador */}
         <button
           onPointerDown={(e) => {
             e.preventDefault();
-            virtualInput.crossHeld = true;
-          }}
-          onPointerUp={() => {
-            virtualInput.crossHeld = false;
-            virtualInput.crossJustReleased = true;
-          }}
-          onPointerCancel={() => {
-            virtualInput.crossHeld = false;
-            virtualInput.crossJustReleased = true;
+            virtualInput.switchJustPressed = true;
           }}
           style={{
             ...ps2BtnStyle('#22c55e', '#4ade80'),
@@ -195,11 +187,19 @@ export const MobileControls: React.FC = () => {
           <span style={{ fontSize: 22, lineHeight: 1 }}>□</span>
         </button>
 
-        {/* ○ Right: Trocar Jogador */}
+        {/* ○ Right: Cruzamento / Passe Longo */}
         <button
           onPointerDown={(e) => {
             e.preventDefault();
-            virtualInput.switchJustPressed = true;
+            virtualInput.crossHeld = true;
+          }}
+          onPointerUp={() => {
+            virtualInput.crossHeld = false;
+            virtualInput.crossJustReleased = true;
+          }}
+          onPointerCancel={() => {
+            virtualInput.crossHeld = false;
+            virtualInput.crossJustReleased = true;
           }}
           style={{
             ...ps2BtnStyle('#ef4444', '#f87171'),

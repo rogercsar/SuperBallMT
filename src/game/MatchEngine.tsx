@@ -1581,12 +1581,14 @@ export const MatchEngine: React.FC = () => {
     radarTickRef.current += dt;
     if (radarTickRef.current > 0.065) {
       radarTickRef.current = 0;
-      const dots: RadarDot[] = playersRef.current.map((p) => ({
-        x: p.pos.x / HALF_W,
-        z: p.pos.z / HALF_L,
-        team: p.team,
-        isControlled: p.team === 'home' && p.index === controlledIdxRef.current,
-      }));
+      const dots: RadarDot[] = playersRef.current
+        .filter((p) => !(isTraining && ((p.team === 'away' && !p.isGK) || (p.team === 'home' && p.index < 8))))
+        .map((p) => ({
+          x: p.pos.x / HALF_W,
+          z: p.pos.z / HALF_L,
+          team: p.team,
+          isControlled: p.team === 'home' && p.index === controlledIdxRef.current,
+        }));
       dots.push({
         x: ballPos.current.x / HALF_W,
         z: ballPos.current.z / HALF_L,

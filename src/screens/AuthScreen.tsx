@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LogIn, UserPlus, Eye, EyeOff, KeyRound, Zap } from 'lucide-react';
+import { LogIn, UserPlus, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { MT_TEAMS } from '../data/teams';
 import { loginUser, registerUser, resetUserPassword } from '../services/database';
 import { audioManager } from '../components/AudioManager';
@@ -52,7 +52,6 @@ export const AuthScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const [hasSavedAccess, setHasSavedAccess] = useState(false);
   const [favoriteTeamId, setFavoriteTeamId] = useState(MT_TEAMS[0].id);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -64,7 +63,6 @@ export const AuthScreen: React.FC = () => {
       setIdentifier(saved.identifier);
       setPassword(saved.password);
       setRememberMe(true);
-      setHasSavedAccess(true);
     }
   }, []);
 
@@ -243,18 +241,6 @@ export const AuthScreen: React.FC = () => {
 
           {mode === 'login' && (
             <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {hasSavedAccess && identifier && password && (
-                <button
-                  type="button"
-                  className="ui-pill ui-pill-primary"
-                  disabled={loading}
-                  onClick={() => performLogin(identifier, password)}
-                  style={{ width: '100%' }}
-                >
-                  <Zap size={14} />
-                  <span>Acesso rápido: {identifier}</span>
-                </button>
-              )}
               <input
                 type="text"
                 placeholder="Apelido ou e-mail"
@@ -285,7 +271,6 @@ export const AuthScreen: React.FC = () => {
                       setRememberMe(next);
                       if (!next) {
                         clearCredentials();
-                        setHasSavedAccess(false);
                       }
                     }}
                     style={{ accentColor: '#facc15', width: 14, height: 14, cursor: 'pointer' }}
