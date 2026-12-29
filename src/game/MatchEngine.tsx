@@ -1523,12 +1523,49 @@ export const MatchEngine: React.FC = () => {
 
         if (gkHoldRef.current && gkHoldRef.current.idx === idx) {
           gkHoldRef.current.timer -= dt;
-          p.rotY = p.team === 'home' ? 0 : Math.PI;
-          ballPos.current.set(p.pos.x, 0.95, p.pos.z + (p.team === 'home' ? 0.5 : -0.5));
+          if (p.team === 'home' && (Math.abs(inX) > 0.1 || Math.abs(inZ) > 0.1)) {
+            p.rotY = Math.atan2(inX, inZ);
+          } else if (gkHoldRef.current.timer > (p.team === 'home' ? 4.3 : 2.0)) {
+            p.rotY = p.team === 'home' ? 0 : Math.PI;
+          }
+          ballPos.current.set(
+            p.pos.x + Math.sin(p.rotY) * 0.55,
+            0.95,
+            p.pos.z + Math.cos(p.rotY) * 0.55
+          );
           ballVel.current.set(0, 0, 0);
-          if (gkHoldRef.current.timer <= 0) {
+
+          const manualDistribute =
+            p.team === 'home' &&
+            (keys['Space'] ||
+              keys['KeyX'] ||
+              keys['KeyG'] ||
+              keys['KeyF'] ||
+              keys['KeyZ'] ||
+              keys['ShiftLeft'] ||
+              keys['KeyK'] ||
+              virtualInput.passJustReleased ||
+              virtualInput.lobPassJustReleased ||
+              virtualInput.crossJustReleased ||
+              virtualInput.shootJustReleased);
+
+          if (manualDistribute || gkHoldRef.current.timer <= 0) {
+            const useLob =
+              keys['KeyG'] ||
+              keys['KeyF'] ||
+              keys['KeyZ'] ||
+              keys['ShiftLeft'] ||
+              keys['KeyK'] ||
+              virtualInput.lobPassJustReleased ||
+              virtualInput.crossJustReleased ||
+              virtualInput.shootJustReleased ||
+              (!manualDistribute && Math.random() < 0.5);
+            virtualInput.passJustReleased = false;
+            virtualInput.lobPassJustReleased = false;
+            virtualInput.crossJustReleased = false;
+            virtualInput.shootJustReleased = false;
             gkHoldRef.current = null;
-            executeKick(p, Math.random() < 0.5 ? 'pass' : 'lob_pass', 0.45 + Math.random() * 0.4);
+            executeKick(p, useLob ? 'lob_pass' : 'pass', 0.55 + Math.random() * 0.3);
           }
         } else {
           let targetX = THREE.MathUtils.clamp(ballPos.current.x * 0.62, -GOAL_HALF_W + 0.35, GOAL_HALF_W - 0.35);
@@ -1538,7 +1575,7 @@ export const MatchEngine: React.FC = () => {
             targetX = THREE.MathUtils.clamp(ballPos.current.x, -20, 20);
             targetZ = ballPos.current.z;
             if (p.pos.distanceTo(ballPos.current) < 1.45 && kickGraceTimerRef.current <= 0) {
-              gkHoldRef.current = { idx, team: p.team, timer: 0.72 };
+              gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
               dribblerIdxRef.current = idx;
               ballVel.current.set(0, 0, 0);
             }
@@ -1638,21 +1675,30 @@ export const MatchEngine: React.FC = () => {
         currentBallOwnerIdx = idx;
       }
 
-      // Goalkeeper active save hitbox (catches/deflects high and fast shots!)
-      if (p.isGK && aiKickCooldownRef.current <= 0) {
+      // Goalkeeper active save hitbox (catches & holds shots, or parries rockets!)
+      if (p.isGK && aiKickCooldownRef.current <= 0 && !gkHoldRef.current) {
         const gkDx = Math.abs(p.pos.x - ballPos.current.x);
         const gkDz = Math.abs(p.pos.z - ballPos.current.z);
         if (gkDx < 1.8 && gkDz < 1.5 && ballPos.current.y < 2.55) {
-          dribblerIdxRef.current = null;
-          kickGraceTimerRef.current = 0.25;
-          aiKickCooldownRef.current = 0.55;
           lastTouchTeam.current = p.team;
           lastTouchName.current = p.data.name;
-          const clearDirZ = p.team === 'home' ? 1 : -1;
-          const sideClear = (ballPos.current.x >= 0 ? 1 : -1) * (4 + Math.random() * 6);
-          ballSpinRef.current = 0;
-          ballVel.current.set(sideClear, 5.5, clearDirZ * 20);
-          audioManager.playKick(0.8);
+          aiKickCooldownRef.current = 0.55;
+          if (ballVel.current.length() < 28) {
+            // Catch and hold the ball before distributing
+            gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
+            dribblerIdxRef.current = idx;
+            ballVel.current.set(0, 0, 0);
+            audioManager.playKick(0.35);
+          } else {
+            // Parry extreme rocket shot
+            dribblerIdxRef.current = null;
+            kickGraceTimerRef.current = 0.25;
+            const clearDirZ = p.team === 'home' ? 1 : -1;
+            const sideClear = (ballPos.current.x >= 0 ? 1 : -1) * (4 + Math.random() * 6);
+            ballSpinRef.current = 0;
+            ballVel.current.set(sideClear, 5.5, clearDirZ * 20);
+            audioManager.playKick(0.8);
+          }
         }
       }
 
