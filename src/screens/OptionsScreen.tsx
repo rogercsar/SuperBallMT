@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Volume2, Sliders, Gamepad2 } from 'lucide-react';
+import { Volume2, Sliders, Gamepad2, Radio, Play, Square } from 'lucide-react';
+import { RADIO_STATIONS } from '../data/radios';
 import { SKY_OPTIONS } from '../data/skys';
 import { audioManager } from '../components/AudioManager';
 import { CameraMode, DifficultyLevel, GraphicsQuality, useGameStore } from '../store/gameStore';
@@ -123,10 +124,117 @@ export const OptionsScreen: React.FC = () => {
 
         <div className="ps2-panel" style={{ flex: 1, padding: 22, overflowY: 'auto' }}>
           {tab === 'audio' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {renderSlider('VOLUME GERAL (MASTER)', options.masterVolume, (v) => updateOptions({ masterVolume: v }))}
-              {renderSlider('EFEITOS SONOROS (CHUTE / APITO)', options.sfxVolume, (v) => updateOptions({ sfxVolume: v }))}
-              {renderSlider('TORCIDA NO ESTÁDIO', options.crowdVolume, (v) => updateOptions({ crowdVolume: v }))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                {renderSlider('VOLUME GERAL (MASTER)', options.masterVolume, (v) => {
+                  updateOptions({ masterVolume: v });
+                  audioManager.syncRadioVolume();
+                })}
+                {renderSlider('VOLUME DA MÚSICA / RÁDIO', options.musicVolume, (v) => {
+                  updateOptions({ musicVolume: v });
+                  audioManager.syncRadioVolume();
+                })}
+                {renderSlider('EFEITOS (CHUTE / APITO)', options.sfxVolume, (v) => updateOptions({ sfxVolume: v }))}
+                {renderSlider('TORCIDA NO ESTÁDIO', options.crowdVolume, (v) => updateOptions({ crowdVolume: v }))}
+              </div>
+
+              {/* Online Radio Section */}
+              <div
+                style={{
+                  padding: '14px 18px',
+                  background: 'rgba(2, 10, 28, 0.78)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Radio size={18} color="#facc15" />
+                    <span className="font-display" style={{ fontSize: 15, color: '#facc15' }}>
+                      RÁDIOS ONLINE (ESTILOS DIVERSOS)
+                    </span>
+                  </div>
+
+                  <button
+                    className={`bp-btn ${options.radioEnabled ? 'bp-btn-red' : 'bp-btn-green'}`}
+                    style={{ padding: '5px 14px', fontSize: 11 }}
+                    onClick={() => {
+                      if (options.radioEnabled) {
+                        audioManager.stopRadio();
+                        updateOptions({ radioEnabled: false });
+                      } else {
+                        const station =
+                          RADIO_STATIONS.find((r) => r.id === options.selectedRadioId) ?? RADIO_STATIONS[0];
+                        const url =
+                          options.selectedRadioId === 'custom' && options.customRadioUrl
+                            ? options.customRadioUrl
+                            : station.url;
+                        audioManager.playRadio(url);
+                        updateOptions({ radioEnabled: true });
+                      }
+                    }}
+                  >
+                    {options.radioEnabled ? <Square size={12} /> : <Play size={12} />}
+                    <span>{options.radioEnabled ? 'PARAR RÁDIO' : 'TOCAR RÁDIO'}</span>
+                  </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                  {RADIO_STATIONS.map((r) => {
+                    const active = options.selectedRadioId === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        className={`bp-btn ${active ? 'bp-btn-primary' : ''}`}
+                        style={{ padding: '7px 8px', fontSize: 11, flexDirection: 'column', gap: 2 }}
+                        onClick={() => {
+                          audioManager.playMenuClick();
+                          updateOptions({ selectedRadioId: r.id, radioEnabled: true });
+                          audioManager.playRadio(r.url);
+                        }}
+                      >
+                        <span>{r.name}</span>
+                        <span style={{ fontSize: 9, opacity: 0.8 }}>{r.style}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Radio Stream URL */}
+                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                  <input
+                    type="url"
+                    placeholder="Cole o link de outra rádio online (https://... .mp3 / stream)"
+                    value={options.customRadioUrl}
+                    onChange={(e) => updateOptions({ customRadioUrl: e.target.value })}
+                    style={{
+                      flex: 1,
+                      padding: '8px 12px',
+                      background: '#020617',
+                      border: '1px solid #38bdf8',
+                      color: '#fff',
+                      fontSize: 12,
+                      outline: 'none',
+                    }}
+                  />
+                  <button
+                    className="bp-btn bp-btn-green"
+                    style={{ padding: '7px 14px', fontSize: 11 }}
+                    disabled={!options.customRadioUrl.trim()}
+                    onClick={() => {
+                      const url = options.customRadioUrl.trim();
+                      if (!url) return;
+                      updateOptions({ selectedRadioId: 'custom', radioEnabled: true });
+                      audioManager.playRadio(url);
+                    }}
+                  >
+                    <Play size={13} />
+                    <span>TOCAR LINK</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

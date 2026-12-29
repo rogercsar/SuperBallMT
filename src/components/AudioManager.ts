@@ -2,6 +2,34 @@ import { useGameStore } from '../store/gameStore';
 
 class AudioManager {
   private ctx: AudioContext | null = null;
+  private radioAudio: HTMLAudioElement | null = null;
+  private currentRadioUrl = '';
+
+  playRadio(url: string) {
+    if (typeof window === 'undefined' || !url) return;
+    if (!this.radioAudio) {
+      this.radioAudio = new Audio();
+      this.radioAudio.crossOrigin = 'anonymous';
+    }
+    if (this.currentRadioUrl !== url) {
+      this.radioAudio.src = url;
+      this.currentRadioUrl = url;
+    }
+    this.syncRadioVolume();
+    this.radioAudio.play().catch(() => {});
+  }
+
+  stopRadio() {
+    if (this.radioAudio) {
+      this.radioAudio.pause();
+    }
+  }
+
+  syncRadioVolume() {
+    if (!this.radioAudio) return;
+    const { masterVolume, musicVolume } = useGameStore.getState().options;
+    this.radioAudio.volume = Math.min(1, Math.max(0, masterVolume * musicVolume));
+  }
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;

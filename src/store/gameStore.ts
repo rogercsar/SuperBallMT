@@ -30,6 +30,10 @@ export interface GameOptions {
   masterVolume: number;
   sfxVolume: number;
   crowdVolume: number;
+  musicVolume: number;
+  radioEnabled: boolean;
+  selectedRadioId: string;
+  customRadioUrl: string;
   graphicsQuality: GraphicsQuality;
   cameraMode: CameraMode;
   skyId: SkyId;
@@ -95,6 +99,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     masterVolume: 0.7,
     sfxVolume: 0.8,
     crowdVolume: 0.6,
+    musicVolume: 0.5,
+    radioEnabled: false,
+    selectedRadioId: 'beatblender',
+    customRadioUrl: '',
     graphicsQuality: 'high',
     cameraMode: 'broadcast',
     skyId: 'golden-sunset',
