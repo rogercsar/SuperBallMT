@@ -1,16 +1,9 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
+import { getStadiumTheme } from '../data/stadiums';
+import { useGameStore } from '../store/gameStore';
 import { HALF_L, HALF_W, PITCH_LENGTH, PITCH_WIDTH } from './Pitch';
 import { Crowd } from './Crowd';
-
-const MT_SPONSORS = [
-  { text: 'PEIXARIA DO PORTO', bg: '#0284c7', fg: '#ffffff' },
-  { text: 'GUARANÁ PANTANAL', bg: '#16a34a', fg: '#facc15' },
-  { text: 'AGRO MT FORTE', bg: '#facc15', fg: '#0f172a' },
-  { text: 'CHURRASCARIA CUIABANA', bg: '#dc2626', fg: '#ffffff' },
-  { text: 'SUPERMERCADO COXIPÓ', bg: '#7c3aed', fg: '#facc15' },
-  { text: 'COPA VÁRZEA MT', bg: '#0f172a', fg: '#facc15' },
-];
 
 function makeSponsorTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -35,13 +28,17 @@ function makeSponsorTexture(text: string, bg: string, fg: string): THREE.CanvasT
   return tex;
 }
 
-const FloodlightTower: React.FC<{ x: number; z: number }> = ({ x, z }) => (
+const FloodlightTower: React.FC<{ x: number; z: number; towerColor: string }> = ({
+  x,
+  z,
+  towerColor,
+}) => (
   <group position={[x, 0, z]}>
     <mesh position={[0, 14, 0]} castShadow>
       <cylinderGeometry args={[0.4, 0.65, 28, 8]} />
-      <meshStandardMaterial color="#475569" metalness={0.6} roughness={0.4} />
+      <meshStandardMaterial color={towerColor} metalness={0.6} roughness={0.4} />
     </mesh>
-    <mesh position={[0, 28, 0]} lookAt-x={0}>
+    <mesh position={[0, 28, 0]}>
       <boxGeometry args={[5.5, 2.8, 0.8]} />
       <meshStandardMaterial color="#1e293b" />
     </mesh>
@@ -53,20 +50,21 @@ const FloodlightTower: React.FC<{ x: number; z: number }> = ({ x, z }) => (
 );
 
 export const Stadium: React.FC = () => {
+  const selectedStadium = useGameStore((s) => s.options.selectedStadium);
+  const theme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
+
   const sponsorTextures = useMemo(
-    () => MT_SPONSORS.map((s) => makeSponsorTexture(s.text, s.bg, s.fg)),
-    []
+    () => theme.sponsors.map((s) => makeSponsorTexture(s.text, s.bg, s.fg)),
+    [theme]
   );
 
   const boardPositions = useMemo(() => {
     const items: Array<{ x: number; z: number; rotY: number; texIdx: number }> = [];
-    // Sidelines
     for (let i = 0; i < 8; i++) {
       const z = -HALF_L + 7 + i * 12.2;
       items.push({ x: -HALF_W - 4.2, z, rotY: Math.PI / 2, texIdx: i % sponsorTextures.length });
       items.push({ x: HALF_W + 4.2, z, rotY: -Math.PI / 2, texIdx: (i + 2) % sponsorTextures.length });
     }
-    // Endlines
     for (let i = 0; i < 5; i++) {
       const x = -HALF_W + 7 + i * 12.5;
       items.push({ x, z: -HALF_L - 4.2, rotY: 0, texIdx: (i + 1) % sponsorTextures.length });
@@ -80,12 +78,12 @@ export const Stadium: React.FC = () => {
       {/* Stadium Concrete Ground */}
       <mesh position={[0, -0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[140, 180]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.95} />
+        <meshStandardMaterial color={theme.groundColor} roughness={0.95} />
       </mesh>
 
       {/* Advertising Boards */}
       {boardPositions.map((b, idx) => (
-        <mesh key={idx} position={[b.x, 0.75, b.z]} rotation={[0, b.rotY, 0]} castShadow>
+        <mesh key={`${theme.id}-${idx}`} position={[b.x, 0.75, b.z]} rotation={[0, b.rotY, 0]} castShadow>
           <boxGeometry args={[10.5, 1.35, 0.25]} />
           <meshStandardMaterial map={sponsorTextures[b.texIdx]} roughness={0.4} />
         </mesh>
@@ -101,7 +99,10 @@ export const Stadium: React.FC = () => {
               receiveShadow
             >
               <boxGeometry args={[2.2, 1.4 + tier * 2.6, PITCH_LENGTH + 14]} />
-              <meshStandardMaterial color={tier % 2 === 0 ? '#334155' : '#475569'} roughness={0.85} />
+              <meshStandardMaterial
+                color={tier % 2 === 0 ? theme.standEvenColor : theme.standOddColor}
+                roughness={0.85}
+              />
             </mesh>
           ))}
         </group>
@@ -117,17 +118,20 @@ export const Stadium: React.FC = () => {
               receiveShadow
             >
               <boxGeometry args={[PITCH_WIDTH + 14, 1.4 + tier * 2.6, 2.2]} />
-              <meshStandardMaterial color={tier % 2 === 0 ? '#334155' : '#475569'} roughness={0.85} />
+              <meshStandardMaterial
+                color={tier % 2 === 0 ? theme.standEvenColor : theme.standOddColor}
+                roughness={0.85}
+              />
             </mesh>
           ))}
         </group>
       ))}
 
       {/* Floodlight Towers */}
-      <FloodlightTower x={-HALF_W - 14} z={-HALF_L - 14} />
-      <FloodlightTower x={HALF_W + 14} z={-HALF_L - 14} />
-      <FloodlightTower x={-HALF_W - 14} z={HALF_L + 14} />
-      <FloodlightTower x={HALF_W + 14} z={HALF_L + 14} />
+      <FloodlightTower x={-HALF_W - 14} z={-HALF_L - 14} towerColor={theme.towerColor} />
+      <FloodlightTower x={HALF_W + 14} z={-HALF_L - 14} towerColor={theme.towerColor} />
+      <FloodlightTower x={-HALF_W - 14} z={HALF_L + 14} towerColor={theme.towerColor} />
+      <FloodlightTower x={HALF_W + 14} z={HALF_L + 14} towerColor={theme.towerColor} />
 
       {/* Animated Instanced 3D People Crowd */}
       <Crowd />

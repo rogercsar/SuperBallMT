@@ -2,6 +2,7 @@ import React, { Suspense, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { TurfType, useGameStore } from '../store/gameStore';
+import { getStadiumTheme } from '../data/stadiums';
 import { FOOTBALL_PATHS } from './AssetLoader';
 
 export const PITCH_WIDTH = 64;
@@ -82,7 +83,12 @@ function createPitchTexture(turfType: TurfType): THREE.CanvasTexture {
   return tex;
 }
 
-const GoalStructure: React.FC<{ zPos: number; flip?: boolean }> = ({ zPos, flip = false }) => {
+const GoalStructure: React.FC<{
+  zPos: number;
+  flip?: boolean;
+  postColor?: string;
+  netColor?: string;
+}> = ({ zPos, flip = false, postColor = '#f8fafc', netColor = '#e2e8f0' }) => {
   const dir = flip ? -1 : 1;
   const backZ = zPos + dir * GOAL_DEPTH;
 
@@ -91,17 +97,17 @@ const GoalStructure: React.FC<{ zPos: number; flip?: boolean }> = ({ zPos, flip 
       {/* Left Post */}
       <mesh position={[-GOAL_HALF_W, GOAL_HEIGHT / 2, zPos]} castShadow>
         <cylinderGeometry args={[0.08, 0.08, GOAL_HEIGHT, 12]} />
-        <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
+        <meshStandardMaterial color={postColor} roughness={0.3} metalness={0.2} />
       </mesh>
       {/* Right Post */}
       <mesh position={[GOAL_HALF_W, GOAL_HEIGHT / 2, zPos]} castShadow>
         <cylinderGeometry args={[0.08, 0.08, GOAL_HEIGHT, 12]} />
-        <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
+        <meshStandardMaterial color={postColor} roughness={0.3} metalness={0.2} />
       </mesh>
       {/* Crossbar */}
       <mesh position={[0, GOAL_HEIGHT, zPos]} rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[0.08, 0.08, GOAL_WIDTH + 0.16, 12]} />
-        <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
+        <meshStandardMaterial color={postColor} roughness={0.3} metalness={0.2} />
       </mesh>
 
       {/* Back Support Poles */}
@@ -117,38 +123,54 @@ const GoalStructure: React.FC<{ zPos: number; flip?: boolean }> = ({ zPos, flip 
       {/* Net Back */}
       <mesh position={[0, GOAL_HEIGHT / 2, backZ]}>
         <planeGeometry args={[GOAL_WIDTH, GOAL_HEIGHT, 14, 6]} />
-        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={netColor} wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
       </mesh>
       {/* Net Top */}
       <mesh position={[0, GOAL_HEIGHT, zPos + dir * (GOAL_DEPTH / 2)]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[GOAL_WIDTH, GOAL_DEPTH, 14, 4]} />
-        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={netColor} wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
       </mesh>
       {/* Net Left */}
       <mesh position={[-GOAL_HALF_W, GOAL_HEIGHT / 2, zPos + dir * (GOAL_DEPTH / 2)]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[GOAL_DEPTH, GOAL_HEIGHT, 4, 6]} />
-        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={netColor} wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
       </mesh>
       {/* Net Right */}
       <mesh position={[GOAL_HALF_W, GOAL_HEIGHT / 2, zPos + dir * (GOAL_DEPTH / 2)]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[GOAL_DEPTH, GOAL_HEIGHT, 4, 6]} />
-        <meshBasicMaterial color="#e2e8f0" wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={netColor} wireframe transparent opacity={0.45} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );
 };
 
-const GLTFGoal: React.FC<{ zPos: number; flip?: boolean }> = ({ zPos, flip = false }) => {
+const GLTFGoal: React.FC<{
+  zPos: number;
+  flip?: boolean;
+  postColor?: string;
+  netColor?: string;
+}> = ({ zPos, flip = false, postColor = '#f8fafc', netColor = '#e2e8f0' }) => {
   const gltf = useGLTF(FOOTBALL_PATHS.goal);
   const cloned = useMemo(() => {
     const c = gltf.scene.clone(true);
+    const pCol = new THREE.Color(postColor);
+    const nCol = new THREE.Color(netColor);
     c.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
-        (o as THREE.Mesh).castShadow = true;
+        const mesh = o as THREE.Mesh;
+        mesh.castShadow = true;
+        if (mesh.material) {
+          const mat = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
+          const isNet = /net|rede/i.test(mesh.name) || mat.transparent || mat.wireframe;
+          if (mat.color) {
+            mat.color.lerp(isNet ? nCol : pCol, 0.55);
+          }
+          mesh.material = mat;
+        }
       }
     });
     return c;
-  }, [gltf.scene]);
+  }, [gltf.scene, postColor, netColor]);
 
   return (
     <primitive
@@ -159,7 +181,12 @@ const GLTFGoal: React.FC<{ zPos: number; flip?: boolean }> = ({ zPos, flip = fal
   );
 };
 
-const GoalWrapper: React.FC<{ zPos: number; flip?: boolean }> = (props) => (
+const GoalWrapper: React.FC<{
+  zPos: number;
+  flip?: boolean;
+  postColor?: string;
+  netColor?: string;
+}> = (props) => (
   <Suspense fallback={<GoalStructure {...props} />}>
     <GLTFGoal {...props} />
   </Suspense>
@@ -189,21 +216,28 @@ const SubstitutionBoardProp: React.FC = () => {
   );
 };
 
-const CornerFlag: React.FC<{ x: number; z: number }> = ({ x, z }) => (
+const CornerFlag: React.FC<{
+  x: number;
+  z: number;
+  flagColor: string;
+  poleColor: string;
+}> = ({ x, z, flagColor, poleColor }) => (
   <group position={[x, 0, z]}>
     <mesh position={[0, 0.85, 0]} castShadow>
       <cylinderGeometry args={[0.035, 0.035, 1.7, 8]} />
-      <meshStandardMaterial color="#facc15" />
+      <meshStandardMaterial color={poleColor} />
     </mesh>
     <mesh position={[0.26, 1.52, 0]}>
       <boxGeometry args={[0.52, 0.34, 0.025]} />
-      <meshStandardMaterial color="#ef4444" emissive="#7f1d1d" emissiveIntensity={0.3} />
+      <meshStandardMaterial color={flagColor} emissive={flagColor} emissiveIntensity={0.22} />
     </mesh>
   </group>
 );
 
 export const Pitch: React.FC = () => {
   const turfType = useGameStore((s) => s.options.turfType);
+  const selectedStadium = useGameStore((s) => s.options.selectedStadium);
+  const stadiumTheme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
   const grassTexture = useMemo(() => createPitchTexture(turfType), [turfType]);
 
   const lineMat = useMemo(
@@ -310,8 +344,17 @@ export const Pitch: React.FC = () => {
       {renderPenaltyArea(1)}
 
       {/* Goals (net extends toward -Z by default, so flip +HALF_L goal) */}
-      <GoalWrapper zPos={-HALF_L} />
-      <GoalWrapper zPos={HALF_L} flip />
+      <GoalWrapper
+        zPos={-HALF_L}
+        postColor={stadiumTheme.goalPostColor}
+        netColor={stadiumTheme.goalNetColor}
+      />
+      <GoalWrapper
+        zPos={HALF_L}
+        flip
+        postColor={stadiumTheme.goalPostColor}
+        netColor={stadiumTheme.goalNetColor}
+      />
 
       {/* Touchline Substitution Board */}
       <Suspense fallback={null}>
@@ -319,10 +362,10 @@ export const Pitch: React.FC = () => {
       </Suspense>
 
       {/* Corner Flags */}
-      <CornerFlag x={-HALF_W} z={-HALF_L} />
-      <CornerFlag x={HALF_W} z={-HALF_L} />
-      <CornerFlag x={-HALF_W} z={HALF_L} />
-      <CornerFlag x={HALF_W} z={HALF_L} />
+      <CornerFlag x={-HALF_W} z={-HALF_L} flagColor={stadiumTheme.flagColor} poleColor={stadiumTheme.poleColor} />
+      <CornerFlag x={HALF_W} z={-HALF_L} flagColor={stadiumTheme.flagColor} poleColor={stadiumTheme.poleColor} />
+      <CornerFlag x={-HALF_W} z={HALF_L} flagColor={stadiumTheme.flagColor} poleColor={stadiumTheme.poleColor} />
+      <CornerFlag x={HALF_W} z={HALF_L} flagColor={stadiumTheme.flagColor} poleColor={stadiumTheme.poleColor} />
     </group>
   );
 };
