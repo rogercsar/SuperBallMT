@@ -7,6 +7,8 @@ create extension if not exists "uuid-ossp";
 create table if not exists public.profiles (
   id uuid primary key default uuid_generate_v4(),
   username text unique not null,
+  full_name text,
+  birth_date date,
   email text unique,
   password_hash text,
   favorite_team_id text default 'coxipo',
@@ -18,6 +20,8 @@ create table if not exists public.profiles (
 );
 
 -- Garante que colunas novas existam caso a tabela já tenha sido criada antes
+alter table public.profiles add column if not exists full_name text;
+alter table public.profiles add column if not exists birth_date date;
 alter table public.profiles add column if not exists email text unique;
 alter table public.profiles add column if not exists password_hash text;
 

@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase';
 export interface UserProfile {
   id: string;
   username: string;
+  full_name?: string;
+  birth_date?: string;
   favorite_team_id: string;
   wins: number;
   draws: number;
@@ -36,14 +38,18 @@ async function hashPassword(password: string): Promise<string> {
 
 export async function registerUser(params: {
   username: string;
+  fullName: string;
+  birthDate: string;
   email: string;
   password: string;
   favoriteTeamId: string;
 }): Promise<{ profile?: UserProfile; error?: string }> {
   const username = params.username.trim();
+  const fullName = params.fullName.trim();
+  const birthDate = params.birthDate.trim();
   const email = params.email.trim().toLowerCase();
-  if (!username || !email || !params.password) {
-    return { error: 'Preencha apelido, e-mail e senha.' };
+  if (!username || !fullName || !birthDate || !email || !params.password) {
+    return { error: 'Preencha nome completo, data de nascimento, apelido, e-mail e senha.' };
   }
   const passwordHash = await hashPassword(params.password);
 
@@ -62,6 +68,8 @@ export async function registerUser(params: {
       .from('profiles')
       .insert({
         username,
+        full_name: fullName,
+        birth_date: birthDate,
         email,
         password_hash: passwordHash,
         favorite_team_id: params.favoriteTeamId,
@@ -78,6 +86,8 @@ export async function registerUser(params: {
       profile: {
         id: `local-${username.toLowerCase()}`,
         username,
+        full_name: fullName,
+        birth_date: birthDate,
         favorite_team_id: params.favoriteTeamId,
         wins: 0,
         draws: 0,

@@ -13,6 +13,8 @@ export const AuthScreen: React.FC = () => {
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [birthDate, setBirthDate] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,7 +49,14 @@ export const AuthScreen: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
-    const res = await registerUser({ username, email, password, favoriteTeamId });
+    const res = await registerUser({
+      username,
+      fullName,
+      birthDate,
+      email,
+      password,
+      favoriteTeamId,
+    });
     setLoading(false);
 
     if (res.error || !res.profile) {
@@ -287,20 +296,51 @@ export const AuthScreen: React.FC = () => {
           )}
 
           {mode === 'register' && (
-            <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               <div>
                 <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
-                  APELIDO (USERNAME)
+                  NOME COMPLETO
                 </div>
                 <input
                   type="text"
-                  placeholder="Ex: Cuiabano10"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
+                  placeholder="Seu nome completo"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  autoComplete="name"
                   style={inputStyle}
                   required
                 />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
+                    APELIDO (USERNAME)
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Ex: Cuiabano10"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    autoComplete="username"
+                    style={inputStyle}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
+                    DATA DE NASCIMENTO
+                  </div>
+                  <input
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    autoComplete="bday"
+                    style={{ ...inputStyle, colorScheme: 'dark' }}
+                    required
+                  />
+                </div>
               </div>
 
               <div>
