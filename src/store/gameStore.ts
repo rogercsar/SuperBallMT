@@ -115,7 +115,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     crowdVolume: 0.6,
     musicVolume: 0.5,
     radioEnabled: false,
-    selectedRadioId: 'tropical',
+    selectedRadioId: 'eletronica',
     customRadioUrl: '',
     graphicsQuality: detectedDevice.recommendedQuality,
     cameraMode: 'broadcast',

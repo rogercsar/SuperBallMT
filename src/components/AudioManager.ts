@@ -153,18 +153,23 @@ class AudioManager {
     if (this.introAudio && !this.introAudio.paused) {
       this.introAudio.pause();
     }
-    if (!this.radioAudio) {
-      this.radioAudio = new Audio();
-      this.radioAudio.preload = 'none';
+    if (this.radioAudio && this.currentRadioUrl === url && !this.radioAudio.error) {
+      this.syncRadioVolume();
+      this.radioAudio.play().catch((err) => {
+        console.warn('Radio playback failed:', err);
+      });
+      return;
     }
-    if (this.currentRadioUrl !== url) {
+    if (this.radioAudio) {
       this.radioAudio.pause();
-      this.radioAudio.src = url;
-      this.radioAudio.load();
-      this.currentRadioUrl = url;
+      this.radioAudio.removeAttribute('src');
+      this.radioAudio = null;
     }
+    const audio = new Audio(url);
+    this.radioAudio = audio;
+    this.currentRadioUrl = url;
     this.syncRadioVolume();
-    this.radioAudio.play().catch((err) => {
+    audio.play().catch((err) => {
       console.warn('Radio playback failed:', err);
     });
   }
