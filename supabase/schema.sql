@@ -7,6 +7,8 @@ create extension if not exists "uuid-ossp";
 create table if not exists public.profiles (
   id uuid primary key default uuid_generate_v4(),
   username text unique not null,
+  email text unique,
+  password_hash text,
   favorite_team_id text default 'coxipo',
   wins integer default 0,
   draws integer default 0,

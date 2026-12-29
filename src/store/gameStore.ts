@@ -6,6 +6,7 @@ import { UserProfile } from '../services/database';
 
 export type GameScreen =
   | 'SPLASH'
+  | 'AUTH'
   | 'TITLE'
   | 'MAIN_MENU'
   | 'COPA_MT'
@@ -23,6 +24,7 @@ export type GraphicsQuality = 'high' | 'medium' | 'low';
 export type DifficultyLevel = 'amador' | 'profissional' | 'varzea_braba';
 export type CameraMode = 'broadcast' | 'third_person' | 'first_person';
 export type MatchMode = '1P_CPU' | '1P_2P';
+export type TouchControlsMode = 'auto' | 'on' | 'off';
 
 export interface GameOptions {
   masterVolume: number;
@@ -34,6 +36,7 @@ export interface GameOptions {
   matchDurationMinutes: 2 | 3 | 5;
   difficulty: DifficultyLevel;
   p1Scheme: 'wasd' | 'arrows';
+  touchControlsMode: TouchControlsMode;
 }
 
 interface GameState {
@@ -98,6 +101,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     matchDurationMinutes: 3,
     difficulty: 'profissional',
     p1Scheme: 'wasd',
+    touchControlsMode: 'auto',
   },
 
   setScreen: (screen, returnTo) =>

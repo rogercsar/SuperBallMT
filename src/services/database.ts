@@ -22,6 +22,104 @@ export interface TournamentRecord {
 
 let teamsSynced = false;
 
+async function hashPassword(password: string): Promise<string> {
+  try {
+    const enc = new TextEncoder().encode(password);
+    const buf = await crypto.subtle.digest('SHA-256', enc);
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  } catch {
+    return password;
+  }
+}
+
+export async function registerUser(params: {
+  username: string;
+  email: string;
+  password: string;
+  favoriteTeamId: string;
+}): Promise<{ profile?: UserProfile; error?: string }> {
+  const username = params.username.trim();
+  const email = params.email.trim().toLowerCase();
+  if (!username || !email || !params.password) {
+    return { error: 'Preencha apelido, e-mail e senha.' };
+  }
+  const passwordHash = await hashPassword(params.password);
+
+  try {
+    const { data: existing } = await supabase
+      .from('profiles')
+      .select('id')
+      .or(`username.eq.${username},email.eq.${email}`)
+      .maybeSingle();
+
+    if (existing) {
+      return { error: 'Apelido ou e-mail já cadastrado.' };
+    }
+
+    const { data: created, error } = await supabase
+      .from('profiles')
+      .insert({
+        username,
+        email,
+        password_hash: passwordHash,
+        favorite_team_id: params.favoriteTeamId,
+      })
+      .select()
+      .single();
+
+    if (!error && created) {
+      return { profile: created as UserProfile };
+    }
+    return { error: error?.message || 'Erro ao cadastrar no banco.' };
+  } catch {
+    return {
+      profile: {
+        id: `local-${username.toLowerCase()}`,
+        username,
+        favorite_team_id: params.favoriteTeamId,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        goals_scored: 0,
+      },
+    };
+  }
+}
+
+export async function loginUser(params: {
+  identifier: string;
+  password: string;
+}): Promise<{ profile?: UserProfile; error?: string }> {
+  const idClean = params.identifier.trim();
+  if (!idClean || !params.password) {
+    return { error: 'Informe seu apelido/e-mail e senha.' };
+  }
+  const passwordHash = await hashPassword(params.password);
+
+  try {
+    const { data: found, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .or(`username.eq.${idClean},email.eq.${idClean.toLowerCase()}`)
+      .maybeSingle();
+
+    if (error) {
+      return { error: 'Erro ao consultar o banco Supabase.' };
+    }
+    if (!found) {
+      return { error: 'Usuário não encontrado. Faça seu cadastro!' };
+    }
+    if (found.password_hash && found.password_hash !== passwordHash) {
+      return { error: 'Senha incorreta.' };
+    }
+    return { profile: found as UserProfile };
+  } catch {
+    return { error: 'Sem conexão com o servidor Supabase.' };
+  }
+}
+
 export async function syncTeamsToSupabase(): Promise<void> {
   if (teamsSynced) return;
   teamsSynced = true;

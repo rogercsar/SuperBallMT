@@ -3,6 +3,7 @@ import { PersistentCanvas } from './game/PersistentCanvas';
 import { useGameStore } from './store/gameStore';
 import { HUD } from './components/HUD';
 import { SplashScreen } from './screens/SplashScreen';
+import { AuthScreen } from './screens/AuthScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { MainMenuScreen } from './screens/MainMenuScreen';
 import { CopaMTScreen } from './screens/CopaMTScreen';
@@ -22,6 +23,7 @@ export const App: React.FC = () => {
       <PersistentCanvas />
 
       {screen === 'SPLASH' && <SplashScreen />}
+      {screen === 'AUTH' && <AuthScreen />}
       {screen === 'TITLE' && <TitleScreen />}
       {screen === 'MAIN_MENU' && <MainMenuScreen />}
       {screen === 'COPA_MT' && <CopaMTScreen />}

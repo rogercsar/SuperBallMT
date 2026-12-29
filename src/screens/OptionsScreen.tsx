@@ -242,6 +242,33 @@ export const OptionsScreen: React.FC = () => {
           {tab === 'controls' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.35)' }}>
+                <span className="font-display" style={{ fontSize: 13, color: '#22c55e' }}>
+                  CONTROLE VIRTUAL MOBILE (PS2 PAD):
+                </span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {(
+                    [
+                      { id: 'auto', label: 'AUTO' },
+                      { id: 'on', label: 'SEMPRE' },
+                      { id: 'off', label: 'OCULTO' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      className={`bp-btn ${options.touchControlsMode === m.id ? 'bp-btn-primary' : ''}`}
+                      style={{ padding: '5px 10px', fontSize: 11 }}
+                      onClick={() => {
+                        audioManager.playMenuClick();
+                        updateOptions({ touchControlsMode: m.id });
+                      }}
+                    >
+                      <span>{m.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.35)' }}>
                 <span className="font-display" style={{ fontSize: 14, color: '#facc15' }}>
                   ESQUEMA DO JOGADOR 1 (EM 1P vs 2P):
                 </span>

@@ -1,18 +1,27 @@
 import React from 'react';
-import { Camera } from 'lucide-react';
+import { Camera, Gamepad, Pause } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { useGameStore } from '../store/gameStore';
 import { useMatchStore } from '../store/matchStore';
+import { MobileControls } from './MobileControls';
 import { Radar } from './Radar';
 
 export const HUD: React.FC = () => {
   const screen = useGameStore((s) => s.screen);
+  const setScreen = useGameStore((s) => s.setScreen);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
   const homeKitIndex = useGameStore((s) => s.homeKitIndex);
   const awayKitIndex = useGameStore((s) => s.awayKitIndex);
   const cameraMode = useGameStore((s) => s.options.cameraMode);
+  const touchControlsMode = useGameStore((s) => s.options.touchControlsMode);
   const updateOptions = useGameStore((s) => s.updateOptions);
+
+  const isTouchDevice =
+    typeof window !== 'undefined' &&
+    ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  const showTouchPad =
+    touchControlsMode === 'on' || (touchControlsMode === 'auto' && isTouchDevice);
 
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
@@ -116,38 +125,85 @@ export const HUD: React.FC = () => {
         <div style={{ width: 6, background: awayKit.shirt }} />
       </div>
 
-      {/* Top-Right Sleek Camera Toggle Pill */}
-      <button
-        onClick={() => {
-          const next =
-            cameraMode === 'broadcast'
-              ? 'third_person'
-              : cameraMode === 'third_person'
-              ? 'first_person'
-              : 'broadcast';
-          updateOptions({ cameraMode: next });
-        }}
+      {/* Top-Right Sleek Camera, Pad & Pause Controls */}
+      <div
         style={{
           position: 'absolute',
           top: 16,
           right: 20,
+          display: 'flex',
+          gap: 8,
           pointerEvents: 'auto',
-          background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
-          border: '1.5px solid rgba(56, 189, 248, 0.75)',
-          color: '#facc15',
-          padding: '6px 14px',
-          transform: 'skewX(-12deg)',
-          cursor: 'pointer',
-          boxShadow: '0 4px 14px rgba(0,0,0,0.65)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, transform: 'skewX(12deg)' }}>
-          <Camera size={14} color="#38bdf8" />
-          <span className="font-display" style={{ fontSize: 12 }}>
-            {camLabel} [C]
-          </span>
-        </div>
-      </button>
+        <button
+          onClick={() => {
+            const next = showTouchPad ? 'off' : 'on';
+            updateOptions({ touchControlsMode: next });
+          }}
+          style={{
+            background: showTouchPad
+              ? 'linear-gradient(180deg, #facc15, #f97316)'
+              : 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
+            border: '1.5px solid rgba(56, 189, 248, 0.75)',
+            color: showTouchPad ? '#020617' : '#e2e8f0',
+            padding: '6px 10px',
+            transform: 'skewX(-12deg)',
+            cursor: 'pointer',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, transform: 'skewX(12deg)' }}>
+            <Gamepad size={14} />
+            <span className="font-display" style={{ fontSize: 11, textShadow: showTouchPad ? 'none' : undefined }}>
+              PAD
+            </span>
+          </div>
+        </button>
+
+        <button
+          onClick={() => {
+            const next =
+              cameraMode === 'broadcast'
+                ? 'third_person'
+                : cameraMode === 'third_person'
+                ? 'first_person'
+                : 'broadcast';
+            updateOptions({ cameraMode: next });
+          }}
+          style={{
+            background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
+            border: '1.5px solid rgba(56, 189, 248, 0.75)',
+            color: '#facc15',
+            padding: '6px 12px',
+            transform: 'skewX(-12deg)',
+            cursor: 'pointer',
+            boxShadow: '0 4px 14px rgba(0,0,0,0.65)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, transform: 'skewX(12deg)' }}>
+            <Camera size={14} color="#38bdf8" />
+            <span className="font-display" style={{ fontSize: 11 }}>
+              {camLabel} [C]
+            </span>
+          </div>
+        </button>
+
+        <button
+          onClick={() => setScreen(screen === 'TRAINING' ? 'MAIN_MENU' : 'PAUSE')}
+          style={{
+            background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
+            border: '1.5px solid rgba(250, 204, 21, 0.75)',
+            color: '#fff',
+            padding: '6px 10px',
+            transform: 'skewX(-12deg)',
+            cursor: 'pointer',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', transform: 'skewX(12deg)' }}>
+            <Pause size={14} />
+          </div>
+        </button>
+      </div>
 
       {/* Goal Celebration Overlay */}
       {goalBanner?.active && (
@@ -195,12 +251,11 @@ export const HUD: React.FC = () => {
         </div>
       )}
 
-      {/* Bottom-Left: Polished Player Card + Stamina + Sensitive Power Bar */}
+      {/* Bottom-Left (or Top-Left below scoreboard when Mobile Pad is visible) */}
       <div
         style={{
           position: 'absolute',
-          bottom: 18,
-          left: 20,
+          ...(showTouchPad ? { top: 60, left: 20 } : { bottom: 18, left: 20 }),
           background: 'linear-gradient(165deg, rgba(12, 42, 98, 0.92), rgba(5, 18, 45, 0.96))',
           border: `1.5px solid ${activeColor}`,
           padding: '8px 16px',
@@ -283,6 +338,8 @@ export const HUD: React.FC = () => {
       >
         <Radar homeColor={homeKit.shirt} awayColor={awayKit.shirt} />
       </div>
+
+      {showTouchPad && <MobileControls />}
     </div>
   );
 };

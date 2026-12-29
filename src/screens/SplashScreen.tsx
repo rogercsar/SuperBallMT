@@ -15,7 +15,7 @@ export const SplashScreen: React.FC = () => {
       if (!active) return;
       setFading(true);
       await new Promise((r) => setTimeout(r, 320));
-      if (active) setScreen('TITLE');
+      if (active) setScreen('AUTH');
     };
 
     run();

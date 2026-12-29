@@ -10,6 +10,7 @@ import { BALL_RADIUS, BallMesh } from './Ball';
 import { HALF_L, HALF_W, GOAL_HALF_W, GOAL_HEIGHT } from './Pitch';
 import { PlayerAnimState, PlayerModel } from './PlayerModel';
 import { Officials } from './Referee';
+import { virtualInput } from './virtualInput';
 
 interface SimPlayer {
   index: number;
@@ -748,6 +749,74 @@ export const MatchEngine: React.FC = () => {
       if (keys['ArrowDown']) rawUpDown -= 1;
       if (keys['ArrowRight']) rawLeftRight += 1;
       if (keys['ArrowLeft']) rawLeftRight -= 1;
+    }
+
+    // Merge Mobile Virtual Analog Stick (walking vs outer-edge sprint)
+    if (Math.abs(virtualInput.moveX) > 0.05 || Math.abs(virtualInput.moveY) > 0.05) {
+      rawLeftRight += virtualInput.moveX;
+      rawUpDown += virtualInput.moveY;
+    }
+    if (virtualInput.sprint) {
+      sprint = true;
+    }
+
+    // Process Mobile PS2 Pad Buttons
+    if (virtualInput.switchJustPressed) {
+      virtualInput.switchJustPressed = false;
+      switchPlayer();
+    }
+    if (virtualInput.dribbleJustPressed) {
+      virtualInput.dribbleJustPressed = false;
+      const ctrl = playersRef.current[controlledIdxRef.current];
+      if (ctrl && ctrl.dribbleSkillTimer <= 0) {
+        ctrl.dribbleSkillTimer = 0.36;
+        stealCooldownRef.current = 0.45;
+      }
+    }
+    if (virtualInput.oneTwoJustPressed) {
+      virtualInput.oneTwoJustPressed = false;
+      const ctrl = playersRef.current[controlledIdxRef.current];
+      if (ctrl) executeKick(ctrl, 'one_two', 0.55);
+    }
+
+    if ((virtualInput.passHeld || virtualInput.shootHeld || virtualInput.crossHeld) && !chargeRef.current.active) {
+      const type = virtualInput.shootHeld ? 'shoot' : virtualInput.crossHeld ? 'cross' : 'pass';
+      const ctrl = playersRef.current[controlledIdxRef.current];
+      const curDribbler =
+        dribblerIdxRef.current !== null ? playersRef.current[dribblerIdxRef.current] : null;
+      const nearBall =
+        dribblerIdxRef.current === controlledIdxRef.current ||
+        (ctrl &&
+          Math.hypot(ctrl.pos.x - ballPos.current.x, ctrl.pos.z - ballPos.current.z) < 6.5 &&
+          (!curDribbler || curDribbler.team === 'home'));
+
+      if (type === 'shoot' && !nearBall && ctrl && ctrl.slideTimer <= 0) {
+        ctrl.slideTimer = 0.42;
+      } else {
+        chargeRef.current = { active: true, type, power: 0.08 };
+      }
+    }
+
+    if (virtualInput.passJustReleased || virtualInput.shootJustReleased || virtualInput.crossJustReleased) {
+      const relType = virtualInput.shootJustReleased
+        ? 'shoot'
+        : virtualInput.crossJustReleased
+        ? 'cross'
+        : 'pass';
+      virtualInput.passJustReleased = false;
+      virtualInput.shootJustReleased = false;
+      virtualInput.crossJustReleased = false;
+      if (chargeRef.current.active && chargeRef.current.type === relType) {
+        const p = playersRef.current[controlledIdxRef.current];
+        if (p) {
+          const fired = executeKick(p, relType, chargeRef.current.power);
+          if (!fired && Math.hypot(p.pos.x - ballPos.current.x, p.pos.z - ballPos.current.z) < 12) {
+            pendingKickRef.current = { type: relType, power: chargeRef.current.power, timer: 1.4 };
+          }
+        }
+        chargeRef.current.active = false;
+        store.setKickPower(0);
+      }
     }
 
     let p2UpDown = 0;
