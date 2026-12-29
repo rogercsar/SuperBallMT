@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowLeft, ArrowRight, Wifi } from 'lucide-react';
 import { SKY_OPTIONS, getSkyById } from '../data/skys';
 import { MT_TEAMS, TeamData, getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
+import { P2PLobbyModal } from '../components/P2PLobbyModal';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
@@ -27,6 +28,7 @@ export const TeamSelectScreen: React.FC = () => {
   const updateOptions = useGameStore((s) => s.updateOptions);
 
   const [activeSide, setActiveSide] = useState<'home' | 'away'>('home');
+  const [showP2PLobby, setShowP2PLobby] = useState(false);
   const currentSky = getSkyById(skyId);
 
   const homeTeam = getTeamById(homeTeamId);
@@ -165,6 +167,18 @@ export const TeamSelectScreen: React.FC = () => {
           >
             1P vs 2P
           </button>
+          <button
+            className="ui-pill ui-pill-green"
+            style={{ padding: '5px 12px', fontSize: 11 }}
+            onClick={() => {
+              audioManager.playMenuClick();
+              setMatchMode('1P_2P');
+              setShowP2PLobby(true);
+            }}
+          >
+            <Wifi size={12} />
+            <span>Online P2P</span>
+          </button>
         </div>
 
         <h2 className="font-display" style={{ fontSize: 22, color: '#fff', letterSpacing: 1 }}>
@@ -278,6 +292,7 @@ export const TeamSelectScreen: React.FC = () => {
           </button>
         </div>
       </div>
+      {showP2PLobby && <P2PLobbyModal onClose={() => setShowP2PLobby(false)} />}
     </div>
   );
 };

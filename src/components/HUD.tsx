@@ -1,6 +1,7 @@
 import React from 'react';
-import { Camera, Gamepad, Pause } from 'lucide-react';
+import { Camera, Gamepad, Mic, MicOff, Pause } from 'lucide-react';
 import { getTeamById } from '../data/teams';
+import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { useGameStore } from '../store/gameStore';
 import { useMatchStore } from '../store/matchStore';
 import { MobileControls } from './MobileControls';
@@ -60,6 +61,9 @@ export const HUD: React.FC = () => {
       : cameraMode === 'third_person'
       ? '3ª'
       : '1ª';
+
+  const p2pStatus = useP2PStore((s) => s.connectionStatus);
+  const micEnabled = useP2PStore((s) => s.micEnabled);
 
   const halfLabel =
     half === 'PEN'
@@ -181,6 +185,17 @@ export const HUD: React.FC = () => {
               <span>{camLabel} [C]</span>
             </button>
           </>
+        )}
+
+        {p2pStatus === 'connected' && (
+          <button
+            className={`ui-pill ${micEnabled ? 'ui-pill-green' : 'ui-pill-red'}`}
+            style={{ padding: '5px 10px', fontSize: 11 }}
+            onClick={() => p2pManager.toggleMic()}
+          >
+            {micEnabled ? <Mic size={13} /> : <MicOff size={13} />}
+            <span>P2P</span>
+          </button>
         )}
 
         <button

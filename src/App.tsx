@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { PersistentCanvas } from './game/PersistentCanvas';
 import { useGameStore } from './store/gameStore';
 import { audioManager } from './components/AudioManager';
+import { p2pManager, useP2PStore } from './services/p2pManager';
 import { HUD } from './components/HUD';
 import { SplashScreen } from './screens/SplashScreen';
 import { AuthScreen } from './screens/AuthScreen';
@@ -19,10 +20,22 @@ import { PostMatchScreen } from './screens/PostMatchScreen';
 
 export const App: React.FC = () => {
   const screen = useGameStore((s) => s.screen);
+  const currentProfile = useGameStore((s) => s.currentProfile);
+  const incomingInvite = useP2PStore((s) => s.incomingInvite);
 
   useEffect(() => {
     audioManager.syncScreenAudio(screen);
   }, [screen]);
+
+  useEffect(() => {
+    if (currentProfile?.id && currentProfile?.username) {
+      p2pManager.connectLobby(
+        currentProfile.id,
+        currentProfile.username,
+        currentProfile.favorite_team_id || 'coxipo'
+      );
+    }
+  }, [currentProfile?.id, currentProfile?.username, currentProfile?.favorite_team_id]);
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
@@ -42,6 +55,50 @@ export const App: React.FC = () => {
       {(screen === 'MATCH' || screen === 'TRAINING') && <HUD />}
       {screen === 'PAUSE' && <PauseScreen />}
       {screen === 'POST_MATCH' && <PostMatchScreen />}
+
+      {incomingInvite && screen !== 'MATCH' && (
+        <div
+          className="ui-fade-up"
+          style={{
+            position: 'fixed',
+            top: 16,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 60,
+            background: 'rgba(2, 6, 23, 0.9)',
+            border: '1px solid rgba(250, 204, 21, 0.7)',
+            borderRadius: 9999,
+            padding: '8px 18px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <span style={{ fontSize: 12, color: '#fff', fontWeight: 600 }}>
+            Desafio P2P de <b style={{ color: '#facc15' }}>{incomingInvite.fromName}</b>
+          </span>
+          <button
+            className="ui-pill ui-pill-green"
+            style={{ padding: '4px 12px', fontSize: 11 }}
+            onClick={() => {
+              audioManager.playMenuConfirm();
+              p2pManager.acceptInvite(incomingInvite);
+            }}
+          >
+            Aceitar
+          </button>
+          <button
+            className="ui-pill ui-pill-red"
+            style={{ padding: '4px 12px', fontSize: 11 }}
+            onClick={() => {
+              audioManager.playMenuClick();
+              p2pManager.declineInvite(incomingInvite);
+            }}
+          >
+            Recusar
+          </button>
+        </div>
+      )}
     </div>
   );
 };

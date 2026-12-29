@@ -6,6 +6,7 @@ import { getTeamById, PlayerData } from '../data/teams';
 import { useGameStore } from '../store/gameStore';
 import { RadarDot, useMatchStore } from '../store/matchStore';
 import { audioManager } from '../components/AudioManager';
+import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { BALL_RADIUS, BallMesh } from './Ball';
 import { HALF_L, HALF_W, GOAL_HALF_W, GOAL_HEIGHT } from './Pitch';
 import { PlayerAnimState, PlayerModel } from './PlayerModel';
@@ -117,6 +118,7 @@ export const MatchEngine: React.FC = () => {
   } | null>(null);
   const gkHoldRef = useRef<{ idx: number; team: 'home' | 'away'; timer: number } | null>(null);
   const autoSwitchCooldownRef = useRef<number>(0);
+  const p2pSyncTickRef = useRef<number>(0);
   const p2ChargeRef = useRef<{ active: boolean; type: 'pass' | 'shoot' | 'cross'; power: number }>({
     active: false,
     type: 'pass',
@@ -1331,7 +1333,77 @@ export const MatchEngine: React.FC = () => {
     let p2UpDown = 0;
     let p2LeftRight = 0;
     let p2Sprint = Boolean(keys['ShiftRight']);
-    if (is2P) {
+    const p2pState = useP2PStore.getState();
+    const isP2PConnected = p2pState.connectionStatus === 'connected' && !isTraining;
+
+    if (isP2PConnected && p2pState.role === 'guest') {
+      let kickType: 'pass' | 'shoot' | 'cross' | 'lob_pass' | 'switch' | undefined;
+      if (virtualInput.switchJustPressed) {
+        virtualInput.switchJustPressed = false;
+        kickType = 'switch';
+      } else if (virtualInput.shootJustReleased) {
+        virtualInput.shootJustReleased = false;
+        kickType = 'shoot';
+      } else if (virtualInput.crossJustReleased) {
+        virtualInput.crossJustReleased = false;
+        kickType = 'cross';
+      } else if (virtualInput.lobPassJustReleased) {
+        virtualInput.lobPassJustReleased = false;
+        kickType = 'lob_pass';
+      } else if (virtualInput.passJustReleased) {
+        virtualInput.passJustReleased = false;
+        kickType = 'pass';
+      }
+
+      p2pManager.sendGuestInput({
+        t: 'in',
+        u: rawUpDown,
+        l: rawLeftRight,
+        s: sprint,
+        k: kickType,
+        p: 0.7,
+      });
+
+      const hs = p2pManager.latestHostState;
+      if (hs) {
+        ballPos.current.set(hs.b[0], hs.b[1], hs.b[2]);
+        if (ballRef.current) ballRef.current.position.copy(ballPos.current);
+        store.setElapsedSeconds(hs.es, hs.h);
+        if (hs.hs !== store.homeScore || hs.as !== store.awayScore) {
+          useMatchStore.setState({ homeScore: hs.hs, awayScore: hs.as });
+        }
+        hs.p.forEach((pd, i) => {
+          const pl = playersRef.current[i];
+          if (!pl) return;
+          pl.pos.set(pd[0], 0, pd[1]);
+          pl.rotY = pd[2];
+          pl.animState.current.isMoving = pd[3] === 1;
+          const g = playerGroupRefs.current[i];
+          if (g) {
+            g.position.set(pd[0], 0, pd[1]);
+            g.rotation.y = pd[2];
+          }
+        });
+      }
+      return;
+    }
+
+    if (isP2PConnected && p2pState.role === 'host') {
+      const gi = p2pManager.latestGuestInput;
+      p2UpDown = gi.u;
+      p2LeftRight = gi.l;
+      p2Sprint = gi.s;
+      if (p2pManager.pendingGuestKick) {
+        const gk = p2pManager.pendingGuestKick;
+        p2pManager.pendingGuestKick = null;
+        if (gk.type === 'switch') {
+          switchPlayerForTeam('away');
+        } else {
+          const p2 = playersRef.current[11 + controlledAwayIdxRef.current];
+          if (p2) executeKick(p2, gk.type, gk.power);
+        }
+      }
+    } else if (is2P) {
       if (p1Scheme === 'wasd') {
         if (keys['ArrowUp']) p2UpDown += 1;
         if (keys['ArrowDown']) p2UpDown -= 1;
@@ -1932,6 +2004,33 @@ export const MatchEngine: React.FC = () => {
         team: 'ball',
       });
       store.setRadarDots(dots);
+    }
+
+    // Host broadcasts P2P state at ~30Hz
+    if (isP2PConnected && p2pState.role === 'host') {
+      p2pSyncTickRef.current += dt;
+      if (p2pSyncTickRef.current > 0.033) {
+        p2pSyncTickRef.current = 0;
+        const mState = useMatchStore.getState();
+        p2pManager.sendHostState({
+          t: 'st',
+          b: [
+            Number(ballPos.current.x.toFixed(2)),
+            Number(ballPos.current.y.toFixed(2)),
+            Number(ballPos.current.z.toFixed(2)),
+          ],
+          hs: mState.homeScore,
+          as: mState.awayScore,
+          es: Math.floor(mState.elapsedSeconds),
+          h: mState.half,
+          p: playersRef.current.map((pl) => [
+            Number(pl.pos.x.toFixed(2)),
+            Number(pl.pos.z.toFixed(2)),
+            Number(pl.rotY.toFixed(2)),
+            pl.isMoving ? 1 : 0,
+          ]),
+        });
+      }
     }
   });
 
