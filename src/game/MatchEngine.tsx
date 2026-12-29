@@ -116,6 +116,7 @@ export const MatchEngine: React.FC = () => {
     timer: number;
   } | null>(null);
   const gkHoldRef = useRef<{ idx: number; team: 'home' | 'away'; timer: number } | null>(null);
+  const autoSwitchCooldownRef = useRef<number>(0);
   const p2ChargeRef = useRef<{ active: boolean; type: 'pass' | 'shoot' | 'cross'; power: number }>({
     active: false,
     type: 'pass',
@@ -282,6 +283,7 @@ export const MatchEngine: React.FC = () => {
     }
     curRef.current = bestIdx;
     setFn(bestIdx);
+    if (team === 'home') autoSwitchCooldownRef.current = 0.65;
   };
   const switchPlayer = () => switchPlayerForTeam('home');
 
@@ -1267,6 +1269,10 @@ export const MatchEngine: React.FC = () => {
     const dribblerOwner = dribblerIdxRef.current !== null ? playersRef.current[dribblerIdxRef.current] : null;
     const homeHasBall = dribblerOwner?.team === 'home';
 
+    if (autoSwitchCooldownRef.current > 0) {
+      autoSwitchCooldownRef.current = Math.max(0, autoSwitchCooldownRef.current - dt);
+    }
+
     playersRef.current.forEach((p, idx) => {
       if (p.isGK) return;
       if (isTraining && (p.team === 'away' || p.index < 8)) return;
@@ -1274,8 +1280,6 @@ export const MatchEngine: React.FC = () => {
       if (
         p.team === 'home' &&
         p.index !== controlledIdxRef.current &&
-        !homeHasBall &&
-        controlledDistToBall > 5.5 &&
         d < closestHomeDist
       ) {
         closestHomeDist = d;
@@ -1286,6 +1290,30 @@ export const MatchEngine: React.FC = () => {
         closestAwayAI = idx;
       }
     });
+
+    // Troca automática para o jogador mais próximo da bola (ou recebedor do passe)
+    if (!chargeRef.current.active && autoSwitchCooldownRef.current <= 0) {
+      if (
+        dribblerOwner &&
+        dribblerOwner.team === 'home' &&
+        !dribblerOwner.isGK &&
+        dribblerOwner.index !== controlledIdxRef.current
+      ) {
+        controlledIdxRef.current = dribblerOwner.index;
+        setControlledIdxState(dribblerOwner.index);
+        autoSwitchCooldownRef.current = 0.35;
+      } else if (
+        dribblerIdxRef.current !== controlledIdxRef.current &&
+        closestHomeAI !== -1 &&
+        controlledDistToBall > 3.0 &&
+        closestHomeDist + 1.8 < controlledDistToBall
+      ) {
+        const nextIdx = playersRef.current[closestHomeAI].index;
+        controlledIdxRef.current = nextIdx;
+        setControlledIdxState(nextIdx);
+        autoSwitchCooldownRef.current = 0.45;
+      }
+    }
 
     const diffMult =
       options.difficulty === 'varzea_braba' ? 1.12 : options.difficulty === 'profissional' ? 0.96 : 0.78;
@@ -1425,7 +1453,9 @@ export const MatchEngine: React.FC = () => {
         }
       } else {
         // Outfield AI: either chase ball if closest on team, or hold tactical formation shifted toward ball
-        const isChaser = idx === closestAwayAI || (idx === closestHomeAI && closestHomeDist < 12);
+        const isChaser =
+          idx === closestAwayAI ||
+          (!homeHasBall && controlledDistToBall > 5.5 && idx === closestHomeAI && closestHomeDist < 12);
         if (isChaser) {
           const dx = ballPos.current.x - p.pos.x;
           const dz = ballPos.current.z - p.pos.z;
