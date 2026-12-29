@@ -61,17 +61,17 @@ export const HUD: React.FC = () => {
 
   return (
     <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 20 }}>
-      {/* Top-Left Polished TV Broadcast Scoreboard */}
+      {/* Top-Left Compact TV Broadcast Scoreboard */}
       <div
         style={{
           position: 'absolute',
-          top: 16,
-          left: 20,
+          top: 12,
+          left: 16,
           display: 'flex',
           alignItems: 'stretch',
           transform: 'skewX(-12deg)',
           border: '1.5px solid rgba(56, 189, 248, 0.85)',
-          boxShadow: '0 6px 20px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.25)',
+          boxShadow: '0 4px 14px rgba(0,0,0,0.8)',
           background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.94), rgba(5, 18, 45, 0.96))',
           overflow: 'hidden',
         }}
@@ -79,23 +79,22 @@ export const HUD: React.FC = () => {
         {/* Clock / Half */}
         <div
           style={{
-            padding: '5px 12px',
+            padding: '3px 8px',
             background: screen === 'TRAINING' ? 'linear-gradient(180deg, #f97316, #c2410c)' : 'linear-gradient(180deg, #22c55e, #15803d)',
             display: 'flex',
             alignItems: 'center',
-            gap: 6,
-            borderRight: '1.5px solid rgba(255,255,255,0.35)',
+            borderRight: '1px solid rgba(255,255,255,0.35)',
           }}
         >
-          <span className="font-display" style={{ fontSize: 15, color: '#fff', transform: 'skewX(12deg)' }}>
+          <span className="font-display" style={{ fontSize: 11, color: '#fff', transform: 'skewX(12deg)' }}>
             {screen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
           </span>
         </div>
 
         {/* Home Strip + Short */}
-        <div style={{ width: 6, background: homeKit.shirt }} />
-        <div style={{ padding: '5px 12px', display: 'flex', alignItems: 'center' }}>
-          <span className="font-display" style={{ fontSize: 16, color: '#fff', transform: 'skewX(12deg)' }}>
+        <div style={{ width: 4, background: homeKit.shirt }} />
+        <div style={{ padding: '3px 8px', display: 'flex', alignItems: 'center' }}>
+          <span className="font-display" style={{ fontSize: 12, color: '#fff', transform: 'skewX(12deg)' }}>
             {homeTeam.shortName}
           </span>
         </div>
@@ -103,7 +102,7 @@ export const HUD: React.FC = () => {
         {/* Score */}
         <div
           style={{
-            padding: '5px 14px',
+            padding: '3px 9px',
             background: '#020617',
             borderLeft: '1px solid rgba(255,255,255,0.18)',
             borderRight: '1px solid rgba(255,255,255,0.18)',
@@ -111,82 +110,81 @@ export const HUD: React.FC = () => {
             alignItems: 'center',
           }}
         >
-          <span className="font-display" style={{ fontSize: 20, color: '#facc15', letterSpacing: 2, transform: 'skewX(12deg)' }}>
+          <span className="font-display" style={{ fontSize: 14, color: '#facc15', letterSpacing: 1, transform: 'skewX(12deg)' }}>
             {homeScore} - {awayScore}
           </span>
         </div>
 
         {/* Away Short + Strip */}
-        <div style={{ padding: '5px 12px', display: 'flex', alignItems: 'center' }}>
-          <span className="font-display" style={{ fontSize: 16, color: '#fff', transform: 'skewX(12deg)' }}>
+        <div style={{ padding: '3px 8px', display: 'flex', alignItems: 'center' }}>
+          <span className="font-display" style={{ fontSize: 12, color: '#fff', transform: 'skewX(12deg)' }}>
             {awayTeam.shortName}
           </span>
         </div>
-        <div style={{ width: 6, background: awayKit.shirt }} />
+        <div style={{ width: 4, background: awayKit.shirt }} />
       </div>
 
-      {/* Top-Right Sleek Camera, Pad & Pause Controls */}
+      {/* Top-Right: Desktop shows Camera/Pad/Pause; Mobile shows only Pause next to Player Card */}
       <div
         style={{
           position: 'absolute',
-          top: 16,
-          right: 20,
+          top: 12,
+          right: 16,
           display: 'flex',
           gap: 8,
+          alignItems: 'flex-start',
           pointerEvents: 'auto',
         }}
       >
-        <button
-          onClick={() => {
-            const next = showTouchPad ? 'off' : 'on';
-            updateOptions({ touchControlsMode: next });
-          }}
-          style={{
-            background: showTouchPad
-              ? 'linear-gradient(180deg, #facc15, #f97316)'
-              : 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
-            border: '1.5px solid rgba(56, 189, 248, 0.75)',
-            color: showTouchPad ? '#020617' : '#e2e8f0',
-            padding: '6px 10px',
-            transform: 'skewX(-12deg)',
-            cursor: 'pointer',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, transform: 'skewX(12deg)' }}>
-            <Gamepad size={14} />
-            <span className="font-display" style={{ fontSize: 11, textShadow: showTouchPad ? 'none' : undefined }}>
-              PAD
-            </span>
-          </div>
-        </button>
+        {!showTouchPad && (
+          <>
+            <button
+              onClick={() => {
+                updateOptions({ touchControlsMode: 'on' });
+              }}
+              style={{
+                background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
+                border: '1.5px solid rgba(56, 189, 248, 0.75)',
+                color: '#e2e8f0',
+                padding: '5px 10px',
+                transform: 'skewX(-12deg)',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, transform: 'skewX(12deg)' }}>
+                <Gamepad size={13} />
+                <span className="font-display" style={{ fontSize: 10 }}>PAD</span>
+              </div>
+            </button>
 
-        <button
-          onClick={() => {
-            const next =
-              cameraMode === 'broadcast'
-                ? 'third_person'
-                : cameraMode === 'third_person'
-                ? 'first_person'
-                : 'broadcast';
-            updateOptions({ cameraMode: next });
-          }}
-          style={{
-            background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
-            border: '1.5px solid rgba(56, 189, 248, 0.75)',
-            color: '#facc15',
-            padding: '6px 12px',
-            transform: 'skewX(-12deg)',
-            cursor: 'pointer',
-            boxShadow: '0 4px 14px rgba(0,0,0,0.65)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, transform: 'skewX(12deg)' }}>
-            <Camera size={14} color="#38bdf8" />
-            <span className="font-display" style={{ fontSize: 11 }}>
-              {camLabel} [C]
-            </span>
-          </div>
-        </button>
+            <button
+              onClick={() => {
+                const next =
+                  cameraMode === 'broadcast'
+                    ? 'third_person'
+                    : cameraMode === 'third_person'
+                    ? 'first_person'
+                    : 'broadcast';
+                updateOptions({ cameraMode: next });
+              }}
+              style={{
+                background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
+                border: '1.5px solid rgba(56, 189, 248, 0.75)',
+                color: '#facc15',
+                padding: '5px 10px',
+                transform: 'skewX(-12deg)',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, transform: 'skewX(12deg)' }}>
+                <Camera size={13} color="#38bdf8" />
+                <span className="font-display" style={{ fontSize: 10 }}>
+                  {camLabel} [C]
+                </span>
+              </div>
+            </button>
+          </>
+        )}
 
         <button
           onClick={() => setScreen(screen === 'TRAINING' ? 'MAIN_MENU' : 'PAUSE')}
@@ -194,13 +192,13 @@ export const HUD: React.FC = () => {
             background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
             border: '1.5px solid rgba(250, 204, 21, 0.75)',
             color: '#fff',
-            padding: '6px 10px',
+            padding: '5px 9px',
             transform: 'skewX(-12deg)',
             cursor: 'pointer',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', transform: 'skewX(12deg)' }}>
-            <Pause size={14} />
+            <Pause size={13} />
           </div>
         </button>
       </div>
@@ -251,15 +249,15 @@ export const HUD: React.FC = () => {
         </div>
       )}
 
-      {/* Bottom-Left (or Top-Left below scoreboard when Mobile Pad is visible) */}
+      {/* Player Card: Top-Right on Mobile (where Camera/Pad used to be), Bottom-Left on Desktop */}
       <div
         style={{
           position: 'absolute',
-          ...(showTouchPad ? { top: 60, left: 20 } : { bottom: 18, left: 20 }),
+          ...(showTouchPad ? { top: 12, right: 56 } : { bottom: 18, left: 20 }),
           background: 'linear-gradient(165deg, rgba(12, 42, 98, 0.92), rgba(5, 18, 45, 0.96))',
           border: `1.5px solid ${activeColor}`,
-          padding: '8px 16px',
-          minWidth: 230,
+          padding: showTouchPad ? '5px 12px' : '8px 16px',
+          minWidth: showTouchPad ? 175 : 230,
           transform: 'skewX(-12deg)',
           boxShadow: '0 6px 18px rgba(0,0,0,0.75)',
         }}
