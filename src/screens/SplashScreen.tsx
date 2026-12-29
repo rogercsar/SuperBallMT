@@ -24,13 +24,9 @@ export const SplashScreen: React.FC = () => {
 
   return (
     <div
+      className="ui-backdrop"
       style={{
-        position: 'fixed',
-        inset: 0,
         zIndex: 40,
-        background: '#000',
-        display: 'flex',
-        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         opacity: fading ? 0 : 1,
@@ -38,11 +34,19 @@ export const SplashScreen: React.FC = () => {
       }}
     >
       <div className="ui-fade-up" style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 12, letterSpacing: 4, color: '#94a3b8', fontWeight: 600 }}>
-          KODEI SISTEMAS
+        <div style={{ fontSize: 12, letterSpacing: 4, color: '#4ade80', fontWeight: 700 }}>
+          KODEI SISTEMAS • MATO GROSSO
         </div>
-        <h1 className="font-display" style={{ fontSize: 'clamp(2.8rem, 6vw, 4.4rem)', color: '#facc15', marginTop: 4 }}>
-          SUPERBALL MT
+        <h1
+          className="font-display"
+          style={{
+            fontSize: 'clamp(3rem, 7vw, 4.8rem)',
+            color: '#facc15',
+            textShadow: '0 6px 28px rgba(0, 0, 0, 0.8)',
+            marginTop: 6,
+          }}
+        >
+          SUPERBALL <span style={{ color: '#fff' }}>MT</span>
         </h1>
       </div>
 
@@ -51,7 +55,7 @@ export const SplashScreen: React.FC = () => {
           <circle cx="12" cy="12" r="10" />
           <polygon points="12,7 16,10 14.5,15 9.5,15 8,10" fill="#facc15" />
         </svg>
-        <span style={{ fontSize: 12, color: '#94a3b8', letterSpacing: 2, fontWeight: 600 }}>
+        <span style={{ fontSize: 12, color: '#e2e8f0', letterSpacing: 2, fontWeight: 600 }}>
           CARREGANDO...
         </span>
       </div>
