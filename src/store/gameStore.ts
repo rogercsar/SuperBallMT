@@ -25,6 +25,8 @@ export type DifficultyLevel = 'amador' | 'profissional' | 'varzea_braba';
 export type CameraMode = 'broadcast' | 'third_person' | 'first_person';
 export type MatchMode = '1P_CPU' | '1P_2P';
 export type TouchControlsMode = 'auto' | 'on' | 'off';
+export type TurfType = 'classic' | 'striped' | 'checkered' | 'worn';
+export type MatchFormat = 'single' | 'two_legs';
 
 export interface GameOptions {
   masterVolume: number;
@@ -37,7 +39,11 @@ export interface GameOptions {
   graphicsQuality: GraphicsQuality;
   cameraMode: CameraMode;
   skyId: SkyId;
-  matchDurationMinutes: 2 | 3 | 5;
+  matchDurationMinutes: 2 | 3 | 5 | 10;
+  maxSubstitutions: 3 | 5 | 99;
+  turfType: TurfType;
+  selectedStadium: string;
+  matchFormat: MatchFormat;
   difficulty: DifficultyLevel;
   p1Scheme: 'wasd' | 'arrows';
   touchControlsMode: TouchControlsMode;
@@ -107,6 +113,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     cameraMode: 'broadcast',
     skyId: 'golden-sunset',
     matchDurationMinutes: 3,
+    maxSubstitutions: 5,
+    turfType: 'classic',
+    selectedStadium: 'Arena Pantanal Raiz',
+    matchFormat: 'single',
     difficulty: 'profissional',
     p1Scheme: 'wasd',
     touchControlsMode: 'auto',

@@ -287,7 +287,7 @@ export const OptionsScreen: React.FC = () => {
                   DURAÇÃO DA PARTIDA
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  {([2, 3, 5] as const).map((mins) => (
+                  {([2, 3, 5, 10] as const).map((mins) => (
                     <button
                       key={mins}
                       className={`bp-btn ${options.matchDurationMinutes === mins ? 'bp-btn-primary' : ''}`}

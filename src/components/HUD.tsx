@@ -5,6 +5,7 @@ import { useGameStore } from '../store/gameStore';
 import { useMatchStore } from '../store/matchStore';
 import { MobileControls } from './MobileControls';
 import { Radar } from './Radar';
+import { TeamCrest } from './TeamCrest';
 
 export const HUD: React.FC = () => {
   const screen = useGameStore((s) => s.screen);
@@ -203,27 +204,57 @@ export const HUD: React.FC = () => {
         </button>
       </div>
 
-      {/* Goal Celebration Overlay */}
+      {/* Upgraded Goal Celebration Overlay */}
       {goalBanner?.active && (
         <div
           className="animate-slide-up"
           style={{
             position: 'absolute',
-            top: '24%',
+            top: '20%',
             left: '50%',
             transform: 'translateX(-50%) skewX(-12deg)',
-            background: 'linear-gradient(90deg, #ca8a04, #facc15, #22c55e)',
-            padding: '14px 48px',
-            border: '3px solid #ffffff',
-            boxShadow: '0 14px 44px rgba(0,0,0,0.85)',
-            textAlign: 'center',
+            background: `linear-gradient(120deg, #05122d 0%, ${
+              goalBanner.team === 'home' ? homeKit.shirt : awayKit.shirt
+            } 55%, #05122d 100%)`,
+            padding: '14px 36px',
+            border: '2.5px solid #facc15',
+            boxShadow: '0 16px 48px rgba(0,0,0,0.9), 0 0 30px rgba(250,204,21,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 20,
           }}
         >
-          <div className="font-display animate-pulse-glow" style={{ fontSize: 48, color: '#020617', lineHeight: 1, textShadow: 'none' }}>
-            GOOOOOOL!
+          <div style={{ transform: 'skewX(12deg)' }}>
+            <TeamCrest team={goalBanner.team === 'home' ? homeTeam : awayTeam} size={62} />
           </div>
-          <div className="font-display" style={{ fontSize: 18, color: '#05122d', marginTop: 4, textShadow: 'none' }}>
-            {goalBanner.teamName} — {goalBanner.scorerName}
+          <div style={{ transform: 'skewX(12deg)', textAlign: 'left' }}>
+            <div
+              className="font-display animate-pulse-glow"
+              style={{
+                fontSize: 'clamp(28px, 5vw, 44px)',
+                color: '#facc15',
+                lineHeight: 0.95,
+                letterSpacing: 2,
+              }}
+            >
+              GOOOOOOL!
+            </div>
+            <div className="font-display" style={{ fontSize: 15, color: '#ffffff', marginTop: 4 }}>
+              {goalBanner.teamName} • <span style={{ color: '#facc15' }}>{goalBanner.scorerName}</span>
+            </div>
+            <div
+              className="font-display"
+              style={{
+                marginTop: 4,
+                fontSize: 13,
+                color: '#cbd5e1',
+                background: 'rgba(2,6,23,0.75)',
+                display: 'inline-block',
+                padding: '2px 10px',
+              }}
+            >
+              {homeTeam.shortName} {homeScore} x {awayScore} {awayTeam.shortName}
+            </div>
           </div>
         </div>
       )}

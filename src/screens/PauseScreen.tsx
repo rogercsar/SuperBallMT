@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Play, RotateCcw, Users, Settings, LogOut } from 'lucide-react';
 import { getTeamById } from '../data/teams';
+import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 import { useMatchStore } from '../store/matchStore';
@@ -16,15 +18,23 @@ export const PauseScreen: React.FC = () => {
 
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
+  const elapsedSeconds = useMatchStore((s) => s.elapsedSeconds);
+  const half = useMatchStore((s) => s.half);
 
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
+
+  const mins = Math.floor(elapsedSeconds / 60);
+  const secs = Math.floor(elapsedSeconds % 60);
+  const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
   const [focusedIdx, setFocusedIdx] = useState(0);
 
   const items = [
     {
       label: activePlayScreen === 'TRAINING' ? 'CONTINUAR TREINO' : 'CONTINUAR PARTIDA',
+      Icon: Play,
+      highlight: true,
       action: () => {
         audioManager.playMenuConfirm();
         setScreen(activePlayScreen);
@@ -32,6 +42,7 @@ export const PauseScreen: React.FC = () => {
     },
     {
       label: 'FORMAÇÃO / ESCALAÇÃO',
+      Icon: Users,
       action: () => {
         audioManager.playMenuClick();
         setManagingSide('home');
@@ -40,6 +51,7 @@ export const PauseScreen: React.FC = () => {
     },
     {
       label: activePlayScreen === 'TRAINING' ? 'REINICIAR TREINO' : 'REINICIAR PARTIDA',
+      Icon: RotateCcw,
       action: () => {
         audioManager.playMenuClick();
         bumpMatchNonce();
@@ -48,6 +60,7 @@ export const PauseScreen: React.FC = () => {
     },
     {
       label: 'OPÇÕES',
+      Icon: Settings,
       action: () => {
         audioManager.playMenuClick();
         setScreen('OPTIONS', 'PAUSE');
@@ -55,6 +68,7 @@ export const PauseScreen: React.FC = () => {
     },
     {
       label: 'SAIR PARA O MENU',
+      Icon: LogOut,
       action: () => {
         audioManager.playMenuClick();
         setScreen('MAIN_MENU');
@@ -94,48 +108,101 @@ export const PauseScreen: React.FC = () => {
         height: '100vh',
         overflow: 'hidden',
         zIndex: 30,
-        background: 'rgba(2, 6, 20, 0.72)',
-        backdropFilter: 'blur(2px)',
+        background: 'radial-gradient(circle at center, rgba(5,18,45,0.72), rgba(2,6,18,0.88))',
+        backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        padding: 16,
       }}
     >
-      {/* Classic PS2 Vertical Center Box */}
       <div
         className="ps2-panel animate-slide-up"
         style={{
-          width: 'min(390px, 90vw)',
-          padding: '24px 28px',
+          width: 'min(420px, 94vw)',
+          padding: '20px 24px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 12,
+          gap: 14,
+          borderColor: 'rgba(250, 204, 21, 0.7)',
         }}
       >
-        <div style={{ textAlign: 'center', borderBottom: '1px solid rgba(56,189,248,0.4)', paddingBottom: 12 }}>
-          <h2 className="font-display" style={{ fontSize: 30, color: '#facc15', letterSpacing: 2 }}>
-            PAUSA
-          </h2>
-          <div className="font-display" style={{ fontSize: 16, color: '#fff', marginTop: 4 }}>
-            {homeTeam.shortName} <span style={{ color: '#facc15' }}>{homeScore} x {awayScore}</span> {awayTeam.shortName}
+        {/* Top Pause Header + Crests & Live Score */}
+        <div
+          style={{
+            borderBottom: '1.5px solid rgba(56,189,248,0.4)',
+            paddingBottom: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <div
+            style={{
+              background: 'linear-gradient(90deg, #ca8a04, #facc15, #f97316)',
+              color: '#020617',
+              padding: '3px 22px',
+              transform: 'skewX(-12deg)',
+              fontSize: 13,
+              fontWeight: 900,
+            }}
+          >
+            <span className="font-display" style={{ display: 'inline-block', transform: 'skewX(12deg)', textShadow: 'none' }}>
+              JOGO PAUSADO • {activePlayScreen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <TeamCrest team={homeTeam} size={36} />
+              <span className="font-display" style={{ fontSize: 15, color: '#fff' }}>{homeTeam.shortName}</span>
+            </div>
+
+            <div
+              className="font-display"
+              style={{
+                background: '#020617',
+                border: '1.5px solid #38bdf8',
+                padding: '4px 14px',
+                fontSize: 22,
+                color: '#facc15',
+                transform: 'skewX(-10deg)',
+              }}
+            >
+              <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>
+                {homeScore} x {awayScore}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="font-display" style={{ fontSize: 15, color: '#fff' }}>{awayTeam.shortName}</span>
+              <TeamCrest team={awayTeam} size={36} />
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 4 }}>
+        {/* Vertical Skewed Buttons */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {items.map((item, idx) => {
             const isFocused = focusedIdx === idx;
+            const Icon = item.Icon;
             return (
               <button
                 key={item.label}
                 className={`ps2-menu-btn ${isFocused ? 'ps2-menu-btn-active' : ''}`}
-                style={{ padding: '10px 16px' }}
+                style={{
+                  padding: '9px 14px',
+                  borderLeftColor: item.highlight && !isFocused ? '#22c55e' : undefined,
+                }}
                 onMouseEnter={() => setFocusedIdx(idx)}
                 onClick={item.action}
               >
                 <span className="font-display ps2-arrow-blink" style={{ width: 12, opacity: isFocused ? 1 : 0 }}>
                   &gt;
                 </span>
-                <span className="font-display" style={{ fontSize: 15 }}>
+                <Icon size={16} />
+                <span className="font-display" style={{ fontSize: 14 }}>
                   {item.label}
                 </span>
               </button>

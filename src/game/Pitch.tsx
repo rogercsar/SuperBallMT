@@ -1,6 +1,7 @@
 import React, { Suspense, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { TurfType, useGameStore } from '../store/gameStore';
 import { FOOTBALL_PATHS } from './AssetLoader';
 
 export const PITCH_WIDTH = 64;
@@ -15,17 +16,55 @@ export const GOAL_DEPTH = 2.2;
 const LINE_Y = 0.02;
 const LINE_THICK = 0.16;
 
-function createPitchTexture(): THREE.CanvasTexture {
+function createPitchTexture(turfType: TurfType): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 1024;
   const ctx = canvas.getContext('2d')!;
 
-  const stripes = 14;
-  const stripeH = canvas.height / stripes;
-  for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#1e8c3a' : '#25a346';
-    ctx.fillRect(0, i * stripeH, canvas.width, stripeH + 1);
+  if (turfType === 'checkered') {
+    const cols = 8;
+    const rows = 14;
+    const cw = canvas.width / cols;
+    const rh = canvas.height / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#1e8c3a' : '#28aa49';
+        ctx.fillRect(c * cw, r * rh, cw + 1, rh + 1);
+      }
+    }
+  } else if (turfType === 'worn') {
+    const stripes = 12;
+    const stripeH = canvas.height / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#3f6212' : '#4d7c0f';
+      ctx.fillRect(0, i * stripeH, canvas.width, stripeH + 1);
+    }
+    // Sandy/terrão patches in center & goal mouths
+    ctx.fillStyle = 'rgba(161, 98, 7, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(canvas.width / 2, canvas.height / 2, 70, 90, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(canvas.width / 2, 65, 95, 55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(canvas.width / 2, canvas.height - 65, 95, 55, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const stripes = turfType === 'striped' ? 20 : 14;
+    const stripeH = canvas.height / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle =
+        turfType === 'striped'
+          ? i % 2 === 0
+            ? '#15803d'
+            : '#22c55e'
+          : i % 2 === 0
+          ? '#1e8c3a'
+          : '#25a346';
+      ctx.fillRect(0, i * stripeH, canvas.width, stripeH + 1);
+    }
   }
 
   // Subtle turf grain
@@ -164,7 +203,8 @@ const CornerFlag: React.FC<{ x: number; z: number }> = ({ x, z }) => (
 );
 
 export const Pitch: React.FC = () => {
-  const grassTexture = useMemo(() => createPitchTexture(), []);
+  const turfType = useGameStore((s) => s.options.turfType);
+  const grassTexture = useMemo(() => createPitchTexture(turfType), [turfType]);
 
   const lineMat = useMemo(
     () => <meshBasicMaterial color="#f8fafc" side={THREE.DoubleSide} />,

@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Play, Users, LayoutGrid, Shirt, CloudSun, ArrowRightLeft } from 'lucide-react';
 import { FORMATION_LIST, FORMATIONS } from '../data/formations';
 import { SKY_OPTIONS } from '../data/skys';
-import { PlayerPosition, getTeamById } from '../data/teams';
+import { MT_TEAMS, PlayerPosition, getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
-import { useGameStore } from '../store/gameStore';
+import { MatchFormat, TurfType, useGameStore } from '../store/gameStore';
 
 type StrategyTab = 'escalacao' | 'formacao' | 'estadio';
 
@@ -19,6 +19,7 @@ const POS_COLORS: Record<PlayerPosition, string> = {
 export const TeamManagementScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
   const returnScreen = useGameStore((s) => s.returnScreen);
+  const matchMode = useGameStore((s) => s.matchMode);
   const managingSide = useGameStore((s) => s.managingSide);
   const setManagingSide = useGameStore((s) => s.setManagingSide);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
@@ -39,9 +40,10 @@ export const TeamManagementScreen: React.FC = () => {
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
 
-  const teamId = managingSide === 'home' ? homeTeamId : awayTeamId;
+  const effectiveSide = matchMode === '1P_CPU' ? 'home' : managingSide;
+  const teamId = effectiveSide === 'home' ? homeTeamId : awayTeamId;
   const team = getTeamById(teamId);
-  const formationId = managingSide === 'home' ? homeFormation : awayFormation;
+  const formationId = effectiveSide === 'home' ? homeFormation : awayFormation;
   const formation = FORMATIONS[formationId];
   const squad = squads[teamId] ?? team.players;
 
@@ -85,7 +87,7 @@ export const TeamManagementScreen: React.FC = () => {
     },
     {
       id: 'estadio',
-      label: 'ESTÁDIO / CLIMA',
+      label: 'CONFIG. PARTIDA',
       Icon: CloudSun,
       action: () => {
         audioManager.playMenuClick();
@@ -194,34 +196,36 @@ export const TeamManagementScreen: React.FC = () => {
             );
           })}
 
-          {/* Team Switcher inside Strategy */}
-          <div className="ps2-panel" style={{ marginTop: 'auto', padding: 10 }}>
-            <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 800, marginBottom: 6 }}>
-              EDITANDO EQUIPE:
+          {/* Only show team switcher in 1P_2P mode; in 1P_CPU edit only player's own team */}
+          {matchMode === '1P_2P' && (
+            <div className="ps2-panel" style={{ marginTop: 'auto', padding: 10 }}>
+              <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 800, marginBottom: 6 }}>
+                EDITANDO EQUIPE:
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  className={`bp-btn ${managingSide === 'home' ? 'bp-btn-primary' : ''}`}
+                  style={{ flex: 1, padding: '6px 4px', fontSize: 11 }}
+                  onClick={() => {
+                    setSelectedSlotIdx(null);
+                    setManagingSide('home');
+                  }}
+                >
+                  <span>{homeTeam.shortName}</span>
+                </button>
+                <button
+                  className={`bp-btn ${managingSide === 'away' ? 'bp-btn-primary' : ''}`}
+                  style={{ flex: 1, padding: '6px 4px', fontSize: 11 }}
+                  onClick={() => {
+                    setSelectedSlotIdx(null);
+                    setManagingSide('away');
+                  }}
+                >
+                  <span>{awayTeam.shortName}</span>
+                </button>
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                className={`bp-btn ${managingSide === 'home' ? 'bp-btn-primary' : ''}`}
-                style={{ flex: 1, padding: '6px 4px', fontSize: 11 }}
-                onClick={() => {
-                  setSelectedSlotIdx(null);
-                  setManagingSide('home');
-                }}
-              >
-                <span>{homeTeam.shortName}</span>
-              </button>
-              <button
-                className={`bp-btn ${managingSide === 'away' ? 'bp-btn-primary' : ''}`}
-                style={{ flex: 1, padding: '6px 4px', fontSize: 11 }}
-                onClick={() => {
-                  setSelectedSlotIdx(null);
-                  setManagingSide('away');
-                }}
-              >
-                <span>{awayTeam.shortName}</span>
-              </button>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Center/Right Area */}
@@ -356,7 +360,7 @@ export const TeamManagementScreen: React.FC = () => {
                     style={{ width: '100%', justifyContent: 'space-between', fontSize: 14 }}
                     onClick={() => {
                       audioManager.playMenuClick();
-                      setFormation(managingSide, f.id);
+                      setFormation(effectiveSide, f.id);
                     }}
                   >
                     <span>{f.id}</span>
@@ -434,27 +438,157 @@ export const TeamManagementScreen: React.FC = () => {
           )}
 
           {tab === 'estadio' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 12 }}>
-              <div className="font-display" style={{ fontSize: 18, color: '#facc15' }}>
-                ESTÁDIO DA PARTIDA: {homeTeam.stadium} ({homeTeam.city})
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto', paddingRight: 4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                {/* Tempo de Partida */}
+                <div style={{ padding: 10, background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                  <div className="font-display" style={{ fontSize: 11, color: '#facc15', marginBottom: 6 }}>
+                    TEMPO DE PARTIDA
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {([2, 3, 5, 10] as const).map((m) => (
+                      <button
+                        key={m}
+                        className={`bp-btn ${options.matchDurationMinutes === m ? 'bp-btn-primary' : ''}`}
+                        style={{ flex: 1, padding: '5px 4px', fontSize: 11 }}
+                        onClick={() => {
+                          audioManager.playMenuClick();
+                          updateOptions({ matchDurationMinutes: m });
+                        }}
+                      >
+                        <span>{m}'</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Substituições */}
+                <div style={{ padding: 10, background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                  <div className="font-display" style={{ fontSize: 11, color: '#22c55e', marginBottom: 6 }}>
+                    SUBSTITUIÇÕES
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {(
+                      [
+                        { v: 3, label: '3' },
+                        { v: 5, label: '5' },
+                        { v: 99, label: 'ILIM.' },
+                      ] as const
+                    ).map((s) => (
+                      <button
+                        key={s.v}
+                        className={`bp-btn ${options.maxSubstitutions === s.v ? 'bp-btn-primary' : ''}`}
+                        style={{ flex: 1, padding: '5px 4px', fontSize: 11 }}
+                        onClick={() => {
+                          audioManager.playMenuClick();
+                          updateOptions({ maxSubstitutions: s.v });
+                        }}
+                      >
+                        <span>{s.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Formato (Ida / Ida e Volta) */}
+                <div style={{ padding: 10, background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                  <div className="font-display" style={{ fontSize: 11, color: '#38bdf8', marginBottom: 6 }}>
+                    FORMATO DO JOGO
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {(
+                      [
+                        { id: 'single', label: 'SOMENTE IDA' },
+                        { id: 'two_legs', label: 'IDA E VOLTA' },
+                      ] as { id: MatchFormat; label: string }[]
+                    ).map((fmt) => (
+                      <button
+                        key={fmt.id}
+                        className={`bp-btn ${options.matchFormat === fmt.id ? 'bp-btn-primary' : ''}`}
+                        style={{ flex: 1, padding: '5px 4px', fontSize: 10 }}
+                        onClick={() => {
+                          audioManager.playMenuClick();
+                          updateOptions({ matchFormat: fmt.id });
+                        }}
+                      >
+                        <span>{fmt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>
-                SELECIONE O CÉU / HORÁRIO DO JOGO:
+
+              {/* Tipo de Gramado */}
+              <div style={{ padding: 10, background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                <div className="font-display" style={{ fontSize: 11, color: '#4ade80', marginBottom: 6 }}>
+                  TIPO DE GRAMADO
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                  {(
+                    [
+                      { id: 'classic', label: 'Verde Clássico' },
+                      { id: 'striped', label: 'Listrado Forte' },
+                      { id: 'checkered', label: 'Quadriculado' },
+                      { id: 'worn', label: 'Terrão / Desgastado' },
+                    ] as { id: TurfType; label: string }[]
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      className={`bp-btn ${options.turfType === t.id ? 'bp-btn-primary' : ''}`}
+                      style={{ padding: '6px 6px', fontSize: 11 }}
+                      onClick={() => {
+                        audioManager.playMenuClick();
+                        updateOptions({ turfType: t.id });
+                      }}
+                    >
+                      <span>{t.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-                {SKY_OPTIONS.map((sky) => (
-                  <button
-                    key={sky.id}
-                    className={`bp-btn ${options.skyId === sky.id ? 'bp-btn-primary' : ''}`}
-                    style={{ fontSize: 12, padding: '10px 12px' }}
-                    onClick={() => {
-                      audioManager.playMenuClick();
-                      updateOptions({ skyId: sky.id });
-                    }}
-                  >
-                    <span>{sky.label}</span>
-                  </button>
-                ))}
+
+              {/* Estádio */}
+              <div style={{ padding: 10, background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                <div className="font-display" style={{ fontSize: 11, color: '#facc15', marginBottom: 6 }}>
+                  ESTÁDIO: {options.selectedStadium}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                  {MT_TEAMS.map((t) => (
+                    <button
+                      key={t.id}
+                      className={`bp-btn ${options.selectedStadium === t.stadium ? 'bp-btn-primary' : ''}`}
+                      style={{ padding: '5px 6px', fontSize: 10 }}
+                      onClick={() => {
+                        audioManager.playMenuClick();
+                        updateOptions({ selectedStadium: t.stadium });
+                      }}
+                    >
+                      <span>{t.stadium}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Céu / Clima */}
+              <div style={{ padding: 10, background: 'rgba(2,10,28,0.72)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                <div className="font-display" style={{ fontSize: 11, color: '#38bdf8', marginBottom: 6 }}>
+                  CÉU / CLIMA DO JOGO
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                  {SKY_OPTIONS.map((sky) => (
+                    <button
+                      key={sky.id}
+                      className={`bp-btn ${options.skyId === sky.id ? 'bp-btn-primary' : ''}`}
+                      style={{ fontSize: 10, padding: '6px 8px' }}
+                      onClick={() => {
+                        audioManager.playMenuClick();
+                        updateOptions({ skyId: sky.id });
+                      }}
+                    >
+                      <span>{sky.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
