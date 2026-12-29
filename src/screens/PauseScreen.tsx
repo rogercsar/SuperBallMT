@@ -6,10 +6,13 @@ import { useMatchStore } from '../store/matchStore';
 
 export const PauseScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
+  const returnScreen = useGameStore((s) => s.returnScreen);
   const setManagingSide = useGameStore((s) => s.setManagingSide);
   const bumpMatchNonce = useGameStore((s) => s.bumpMatchNonce);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
+
+  const activePlayScreen = returnScreen === 'TRAINING' ? 'TRAINING' : 'MATCH';
 
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
@@ -21,10 +24,10 @@ export const PauseScreen: React.FC = () => {
 
   const items = [
     {
-      label: 'CONTINUAR PARTIDA',
+      label: activePlayScreen === 'TRAINING' ? 'CONTINUAR TREINO' : 'CONTINUAR PARTIDA',
       action: () => {
         audioManager.playMenuConfirm();
-        setScreen('MATCH');
+        setScreen(activePlayScreen);
       },
     },
     {
@@ -36,11 +39,11 @@ export const PauseScreen: React.FC = () => {
       },
     },
     {
-      label: 'REINICIAR PARTIDA',
+      label: activePlayScreen === 'TRAINING' ? 'REINICIAR TREINO' : 'REINICIAR PARTIDA',
       action: () => {
         audioManager.playMenuClick();
         bumpMatchNonce();
-        setScreen('MATCH');
+        setScreen(activePlayScreen);
       },
     },
     {
@@ -75,7 +78,7 @@ export const PauseScreen: React.FC = () => {
       } else if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();
         audioManager.playMenuConfirm();
-        setScreen('MATCH');
+        setScreen(activePlayScreen);
       }
     };
     window.addEventListener('keydown', onKeyDown);

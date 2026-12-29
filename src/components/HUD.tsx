@@ -187,7 +187,7 @@ export const HUD: React.FC = () => {
         )}
 
         <button
-          onClick={() => setScreen(screen === 'TRAINING' ? 'MAIN_MENU' : 'PAUSE')}
+          onClick={() => setScreen('PAUSE', screen === 'TRAINING' ? 'TRAINING' : 'MATCH')}
           style={{
             background: 'linear-gradient(180deg, rgba(12, 42, 98, 0.9), rgba(5, 18, 45, 0.94))',
             border: '1.5px solid rgba(250, 204, 21, 0.75)',

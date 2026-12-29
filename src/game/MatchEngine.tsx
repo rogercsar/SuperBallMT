@@ -38,6 +38,7 @@ interface SimPlayer {
 export const MatchEngine: React.FC = () => {
   const { camera } = useThree();
   const screen = useGameStore((s) => s.screen);
+  const returnScreen = useGameStore((s) => s.returnScreen);
   const setScreen = useGameStore((s) => s.setScreen);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
@@ -49,7 +50,7 @@ export const MatchEngine: React.FC = () => {
   const options = useGameStore((s) => s.options);
   const matchNonce = useGameStore((s) => s.matchNonce);
 
-  const isTraining = screen === 'TRAINING';
+  const isTraining = screen === 'TRAINING' || (screen === 'PAUSE' && returnScreen === 'TRAINING');
   const isPaused = screen !== 'MATCH' && screen !== 'TRAINING';
 
   const homeTeam = useMemo(() => getTeamById(homeTeamId), [homeTeamId]);
@@ -309,60 +310,84 @@ export const MatchEngine: React.FC = () => {
         setControlledIdxState((bestTarget as SimPlayer).index);
       }
     } else if (type === 'cross') {
-      // Cruzamento forte para a área ou lançamento longo em direção ao ataque (+Z para casa, -Z para fora)
+      // Cruzamento curvo na área (pelas pontas) ou lançamento longo em profundidade para o atacante
       const attackDirZ = player.team === 'home' ? 1 : -1;
-      const inAttackingHalf = player.team === 'home' ? player.pos.z > -5 : player.pos.z < 5;
+      const inAttackingWing =
+        Math.abs(player.pos.x) > 8 &&
+        (player.team === 'home' ? player.pos.z > 4 : player.pos.z < -4);
+
+      // Find furthest open teammate ahead to lead the pass/cross onto
+      let bestForwardMate: SimPlayer | null = null;
+      let bestForwardScore = -Infinity;
+      playersRef.current.forEach((mate) => {
+        if (mate.team !== player.team || mate.isGK || mate.index === player.index) return;
+        const ahead = (mate.pos.z - player.pos.z) * attackDirZ;
+        if (ahead > 2 || inAttackingWing) {
+          const score = ahead + (inAttackingWing ? (10 - Math.abs(mate.pos.x)) * 2 : 0);
+          if (score > bestForwardScore) {
+            bestForwardScore = score;
+            bestForwardMate = mate;
+          }
+        }
+      });
+
       const boxZ = player.team === 'home' ? HALF_L - 9 : -HALF_L + 9;
+      let targetPoint = new THREE.Vector3(
+        inAttackingWing ? 0 : THREE.MathUtils.clamp(player.pos.x * 0.4, -14, 14),
+        0,
+        inAttackingWing ? boxZ : THREE.MathUtils.clamp(player.pos.z + attackDirZ * 26, -HALF_L + 6, HALF_L - 6)
+      );
 
-      let dir = new THREE.Vector3(Math.sin(player.rotY) * 0.45, 0, attackDirZ).normalize();
-      let speed = 18 + power * 15;
-
-      if (inAttackingHalf && Math.abs(player.pos.x) > 8) {
-        // Cruzamento direto na área (para cabeceio do centroavante!)
-        const crossTarget = new THREE.Vector3(0, 0, boxZ);
-        const toBox = crossTarget.sub(ballPos.current).setY(0);
-        speed = THREE.MathUtils.clamp(toBox.length() * (0.72 + power * 0.42), 16, 32);
-        dir = toBox.normalize();
+      if (bestForwardMate) {
+        const mate = bestForwardMate as SimPlayer;
+        targetPoint = new THREE.Vector3(
+          mate.pos.x * (inAttackingWing ? 0.5 : 0.9),
+          0,
+          THREE.MathUtils.clamp(mate.pos.z + attackDirZ * 4.5, -HALF_L + 5, HALF_L - 5)
+        );
       }
+
+      const toTarget = targetPoint.sub(ballPos.current).setY(0);
+      const dist = Math.max(4, toTarget.length());
+      const dir = toTarget.normalize();
+      const speed = THREE.MathUtils.clamp(dist * (0.68 + power * 0.35), 16, 33);
+
       player.rotY = Math.atan2(dir.x, dir.z);
-      ballSpinRef.current = Math.sign(player.pos.x) * -(1.8 + power * 2.5);
-      ballVel.current.set(dir.x * speed, 6.2 + power * 5.8, dir.z * speed);
+      ballSpinRef.current = inAttackingWing ? Math.sign(player.pos.x) * -(2.4 + power * 2.8) : 0;
+      ballVel.current.set(dir.x * speed, 6.4 + power * 5.6, dir.z * speed);
     } else {
-      // Aimed & curved shot ALWAYS toward opponent goal (+Z for home, -Z for away), regardless of facing!
+      // Premium Aimed & Curved Shot with player shooting stat multiplier
       const targetZ = player.team === 'home' ? HALF_L : -HALF_L;
       const aimSide =
         player.team === 'home' && player.index === controlledIdxRef.current
           ? THREE.MathUtils.clamp(aimInputRef.current.aimSide, -1, 1)
           : (Math.random() - 0.5) * 1.6;
 
-      // Aim directly for corners (-GOAL_HALF_W+0.35 to +GOAL_HALF_W-0.35)
-      const aimX = aimSide * (GOAL_HALF_W - 0.35);
-      // Height from power: low driven (<0.35), mid (0.35-0.7), top corner / gaveta (>0.7)
+      const aimX = aimSide * (GOAL_HALF_W - 0.32);
       const targetY =
         power < 0.35
           ? 0.28
           : power < 0.7
           ? 0.95 + (power - 0.35) * 2.2
-          : Math.min(GOAL_HEIGHT - 0.25, 1.75 + (power - 0.7) * 1.5);
+          : Math.min(GOAL_HEIGHT - 0.22, 1.75 + (power - 0.7) * 1.6);
 
       const dx = aimX - ballPos.current.x;
       const dz = targetZ - ballPos.current.z;
       const horizDist = Math.max(2, Math.hypot(dx, dz));
-      const speed = 15 + power * 21;
+      const shotStatMult = 0.88 + (player.data.shooting / 100) * 0.24;
+      const speed = (16 + power * 22) * shotStatMult;
       const flightTime = horizDist / speed;
 
-      // Ballistic Y velocity so shot actually hits targetY (gaveta / rasteiro) at the goal line!
       const g = 22;
       const yVel = THREE.MathUtils.clamp(
         (targetY - ballPos.current.y + 0.5 * g * flightTime * flightTime) / flightTime,
         0.4,
-        13.5
+        14.0
       );
 
-      // Turn player toward the shot direction
       player.rotY = Math.atan2(dx, dz);
 
-      ballSpinRef.current = THREE.MathUtils.clamp(-aimSide * (2.5 + power * 3.0), -5.0, 5.0);
+      ballSpinRef.current = THREE.MathUtils.clamp(-aimSide * (3.2 + power * 3.6), -5.8, 5.8);
       ballVel.current.set((dx / horizDist) * speed, yVel, (dz / horizDist) * speed);
       useMatchStore.getState().addShot(player.team);
     }
@@ -373,10 +398,12 @@ export const MatchEngine: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') {
-        const current = useGameStore.getState().screen;
-        if (current === 'MATCH') setScreen('PAUSE');
-        else if (current === 'PAUSE') setScreen('MATCH');
-        else if (current === 'TRAINING') setScreen('MAIN_MENU');
+        const state = useGameStore.getState();
+        if (state.screen === 'MATCH') setScreen('PAUSE', 'MATCH');
+        else if (state.screen === 'TRAINING') setScreen('PAUSE', 'TRAINING');
+        else if (state.screen === 'PAUSE') {
+          setScreen(state.returnScreen === 'TRAINING' ? 'TRAINING' : 'MATCH');
+        }
         return;
       }
       const curScreen = useGameStore.getState().screen;

@@ -461,14 +461,45 @@ export const TeamManagementScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Console Footer */}
-      <div className="ps2-footer-bar">
-        <div style={{ display: 'flex', gap: 22 }}>
-          <span><b style={{ color: '#facc15' }}>↑↓</b> Menu</span>
-          <span><b style={{ color: '#22c55e' }}>ENTER</b> Selecionar</span>
-          <span><b style={{ color: '#ef4444' }}>ESC</b> Voltar</span>
+      {/* Touch-Friendly Console Footer */}
+      <div className="ps2-footer-bar" style={{ height: 46, padding: '0 18px' }}>
+        <button
+          className="bp-btn"
+          style={{ padding: '5px 14px', fontSize: 11 }}
+          onClick={() => {
+            audioManager.playMenuClick();
+            if (isFromPause) setScreen('PAUSE');
+            else if (returnScreen === 'MAIN_MENU') setScreen('MAIN_MENU');
+            else setScreen('TEAM_SELECT');
+          }}
+        >
+          <span>VOLTAR</span>
+        </button>
+
+        <div style={{ display: 'flex', gap: 10 }}>
+          {!isFromPause && (
+            <button
+              className="bp-btn"
+              style={{ padding: '5px 14px', fontSize: 11 }}
+              onClick={() => {
+                audioManager.playMenuClick();
+                setScreen('KIT_SELECT');
+              }}
+            >
+              <span>UNIFORMES</span>
+            </button>
+          )}
+          <button
+            className="bp-btn bp-btn-green"
+            style={{ padding: '5px 18px', fontSize: 12 }}
+            onClick={() => {
+              audioManager.playMenuConfirm();
+              setScreen(isFromPause ? 'MATCH' : 'LOADING');
+            }}
+          >
+            <span>{isFromPause ? 'VOLTAR AO JOGO' : 'INICIAR PARTIDA'}</span>
+          </button>
         </div>
-        <span style={{ color: '#94a3b8' }}>PRÉ-JOGO • WINNING MT 10</span>
       </div>
     </div>
   );

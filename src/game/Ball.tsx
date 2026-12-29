@@ -1,5 +1,5 @@
 import React, { Suspense, useMemo } from 'react';
-import { useGLTF } from '@react-three/drei';
+import { Trail, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { FOOTBALL_PATHS } from './AssetLoader';
 
@@ -38,7 +38,6 @@ const GLTFSoccerBall: React.FC = () => {
     return c;
   }, [gltf.scene]);
 
-  // soccer-ball.glb radius is 0.109m with y=0 at bottom -> scale to BALL_RADIUS and center at y=0
   const s = BALL_RADIUS / 0.109;
   return <primitive object={cloned} position={[0, -BALL_RADIUS, 0]} scale={[s, s, s]} />;
 };
@@ -55,11 +54,18 @@ const ProceduralBall: React.FC = () => {
 
 export const BallMesh = React.forwardRef<THREE.Group>((_, ref) => {
   return (
-    <group ref={ref} position={[0, BALL_RADIUS, 0]}>
-      <Suspense fallback={<ProceduralBall />}>
-        <GLTFSoccerBall />
-      </Suspense>
-    </group>
+    <Trail
+      width={0.45}
+      length={5}
+      color="#fef08a"
+      attenuation={(t) => t * t}
+    >
+      <group ref={ref} position={[0, BALL_RADIUS, 0]}>
+        <Suspense fallback={<ProceduralBall />}>
+          <GLTFSoccerBall />
+        </Suspense>
+      </group>
+    </Trail>
   );
 });
 
