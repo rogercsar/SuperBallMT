@@ -1,4 +1,4 @@
--- Superball MT - Supabase Database Schema
+-- Superball MT - Supabase Database Schema (Idempotente)
 -- Execute este script no SQL Editor do seu projeto Supabase
 
 create extension if not exists "uuid-ossp";
@@ -16,6 +16,10 @@ create table if not exists public.profiles (
   goals_scored integer default 0,
   created_at timestamptz default now()
 );
+
+-- Garante que colunas novas existam caso a tabela já tenha sido criada antes
+alter table public.profiles add column if not exists email text unique;
+alter table public.profiles add column if not exists password_hash text;
 
 -- 2. Times de Mato Grosso
 create table if not exists public.teams (
@@ -60,11 +64,16 @@ create table if not exists public.matches (
   played_at timestamptz default now()
 );
 
--- Políticas abertas para leitura/escrita com chave publishable (ajuste conforme autenticação)
+-- Políticas abertas para leitura/escrita com chave publishable
 alter table public.profiles enable row level security;
 alter table public.teams enable row level security;
 alter table public.tournaments enable row level security;
 alter table public.matches enable row level security;
+
+drop policy if exists "Allow all profiles" on public.profiles;
+drop policy if exists "Allow all teams" on public.teams;
+drop policy if exists "Allow all tournaments" on public.tournaments;
+drop policy if exists "Allow all matches" on public.matches;
 
 create policy "Allow all profiles" on public.profiles for all using (true) with check (true);
 create policy "Allow all teams" on public.teams for all using (true) with check (true);
