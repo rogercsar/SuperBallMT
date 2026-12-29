@@ -4,6 +4,7 @@ import { SKY_OPTIONS, getSkyById } from '../data/skys';
 import { MT_TEAMS, TeamData, getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { P2PLobbyModal } from '../components/P2PLobbyModal';
+import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
@@ -29,18 +30,36 @@ export const TeamSelectScreen: React.FC = () => {
 
   const [activeSide, setActiveSide] = useState<'home' | 'away'>('home');
   const [showP2PLobby, setShowP2PLobby] = useState(false);
+  const p2pStatus = useP2PStore((s) => s.connectionStatus);
+  const p2pRole = useP2PStore((s) => s.role);
+  const isP2P = p2pStatus === 'connected';
   const currentSky = getSkyById(skyId);
+
+  useEffect(() => {
+    if (isP2P) {
+      setShowP2PLobby(false);
+      setActiveSide(p2pRole === 'guest' ? 'away' : 'home');
+    }
+  }, [isP2P, p2pRole]);
 
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
 
   const cycleTeam = (side: 'home' | 'away', dir: -1 | 1) => {
+    if (isP2P && ((p2pRole === 'host' && side !== 'home') || (p2pRole === 'guest' && side !== 'away'))) {
+      return;
+    }
     audioManager.playMenuClick();
     const curId = side === 'home' ? homeTeamId : awayTeamId;
     const idx = MT_TEAMS.findIndex((t) => t.id === curId);
     const next = MT_TEAMS[(idx + dir + MT_TEAMS.length) % MT_TEAMS.length];
-    if (side === 'home') selectHomeTeam(next.id);
-    else selectAwayTeam(next.id);
+    if (side === 'home') {
+      selectHomeTeam(next.id);
+      if (isP2P) p2pManager.sendPrepUpdate('home', { teamId: next.id });
+    } else {
+      selectAwayTeam(next.id);
+      if (isP2P) p2pManager.sendPrepUpdate('away', { teamId: next.id });
+    }
   };
 
   useEffect(() => {

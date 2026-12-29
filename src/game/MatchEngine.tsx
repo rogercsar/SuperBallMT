@@ -1417,16 +1417,35 @@ export const MatchEngine: React.FC = () => {
       }
     }
 
-    // Basic Gamepad API support
-    const gp = navigator.getGamepads?.()[0];
-    if (gp) {
-      if (Math.abs(gp.axes[0]) > 0.2) rawLeftRight += gp.axes[0];
-      if (Math.abs(gp.axes[1]) > 0.2) rawUpDown -= gp.axes[1];
+    // USB / Bluetooth Gamepad API support
+    const gameOpts = useGameStore.getState().options;
+    const gp = gameOpts.inputDevice !== 'keyboard' ? navigator.getGamepads?.()[0] : null;
+    if (gp && gp.connected) {
+      const dz = gameOpts.gamepadDeadzone ?? 0.18;
+      if (Math.abs(gp.axes[0]) > dz) rawLeftRight += gp.axes[0];
+      if (Math.abs(gp.axes[1]) > dz) rawUpDown -= gp.axes[1];
+      // D-Pad support (buttons 12=Up, 13=Down, 14=Left, 15=Right)
+      if (gp.buttons[12]?.pressed) rawUpDown += 1;
+      if (gp.buttons[13]?.pressed) rawUpDown -= 1;
+      if (gp.buttons[14]?.pressed) rawLeftRight -= 1;
+      if (gp.buttons[15]?.pressed) rawLeftRight += 1;
+
       if (gp.buttons[7]?.pressed || gp.buttons[5]?.pressed) sprint = true;
-      if (gp.buttons[0]?.pressed || gp.buttons[2]?.pressed) {
-        const p = playersRef.current[controlledIdxRef.current];
-        if (p && aiKickCooldownRef.current <= 0) {
-          executeKick(p, gp.buttons[2]?.pressed ? 'shoot' : 'pass', 0.7);
+      if (gp.buttons[4]?.pressed && autoSwitchCooldownRef.current <= 0) {
+        switchPlayer();
+      }
+
+      const p = playersRef.current[controlledIdxRef.current];
+      if (p && aiKickCooldownRef.current <= 0) {
+        const isClassic = gameOpts.gamepadPreset === 'classic_pes';
+        const passBtn = gp.buttons[0]?.pressed; // ✕ / A
+        const crossBtn = isClassic ? gp.buttons[3]?.pressed : gp.buttons[1]?.pressed; // ◯ / B
+        const shootBtn = gp.buttons[2]?.pressed; // □ / X
+        const lobBtn = isClassic ? gp.buttons[1]?.pressed : gp.buttons[3]?.pressed; // △ / Y
+
+        if (shootBtn || passBtn || crossBtn || lobBtn) {
+          const kType = shootBtn ? 'shoot' : crossBtn ? 'cross' : lobBtn ? 'lob_pass' : 'pass';
+          executeKick(p, kType, 0.72);
           aiKickCooldownRef.current = 0.35;
         }
       }

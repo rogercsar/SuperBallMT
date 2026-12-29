@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ArrowLeft, Play } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { KitPreview3D } from '../components/KitPreview3D';
 import { TeamCrest } from '../components/TeamCrest';
+import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
@@ -16,6 +17,9 @@ export const KitSelectScreen: React.FC = () => {
   const setAwayKit = useGameStore((s) => s.setAwayKit);
 
   const [focusedSide, setFocusedSide] = useState<'home' | 'away'>('home');
+  const p2pStatus = useP2PStore((s) => s.connectionStatus);
+  const p2pRole = useP2PStore((s) => s.role);
+  const isP2P = p2pStatus === 'connected';
 
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
@@ -24,8 +28,15 @@ export const KitSelectScreen: React.FC = () => {
 
   const cycleKit = (side: 'home' | 'away', dir: -1 | 1) => {
     audioManager.playMenuClick();
-    if (side === 'home') setHomeKit((homeKitIndex + dir + 3) % 3);
-    else setAwayKit((awayKitIndex + dir + 3) % 3);
+    if (side === 'home') {
+      const next = (homeKitIndex + dir + 3) % 3;
+      setHomeKit(next);
+      if (isP2P && p2pRole === 'host') p2pManager.sendPrepUpdate('home', { kitIndex: next });
+    } else {
+      const next = (awayKitIndex + dir + 3) % 3;
+      setAwayKit(next);
+      if (isP2P && p2pRole === 'guest') p2pManager.sendPrepUpdate('away', { kitIndex: next });
+    }
   };
 
   useEffect(() => {
@@ -42,7 +53,7 @@ export const KitSelectScreen: React.FC = () => {
       } else if (e.code === 'Enter') {
         e.preventDefault();
         audioManager.playMenuConfirm();
-        setScreen('LOADING');
+        setScreen(isP2P ? 'TEAM_MANAGEMENT' : 'LOADING');
       } else if (e.code === 'Escape') {
         e.preventDefault();
         audioManager.playMenuClick();
@@ -157,7 +168,7 @@ export const KitSelectScreen: React.FC = () => {
           className="ui-pill ui-pill-green"
           onClick={() => {
             audioManager.playMenuConfirm();
-            setScreen('LOADING');
+            setScreen(isP2P ? 'TEAM_MANAGEMENT' : 'LOADING');
           }}
         >
           <Play size={14} />

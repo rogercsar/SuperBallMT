@@ -27,6 +27,8 @@ export type DifficultyLevel = 'amador' | 'profissional' | 'varzea_braba';
 export type CameraMode = 'broadcast' | 'third_person' | 'first_person';
 export type MatchMode = '1P_CPU' | '1P_2P';
 export type TouchControlsMode = 'auto' | 'on' | 'off';
+export type InputDeviceMode = 'auto' | 'keyboard' | 'gamepad';
+export type GamepadPreset = 'standard' | 'classic_pes';
 export type TurfType = 'classic' | 'striped' | 'checkered' | 'worn';
 export type MatchFormat = 'single' | 'two_legs';
 
@@ -52,6 +54,10 @@ export interface GameOptions {
   difficulty: DifficultyLevel;
   p1Scheme: 'wasd' | 'arrows';
   touchControlsMode: TouchControlsMode;
+  inputDevice: InputDeviceMode;
+  gamepadPreset: GamepadPreset;
+  gamepadDeadzone: number;
+  gamepadVibration: boolean;
 }
 
 interface GameState {
@@ -135,6 +141,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     difficulty: 'profissional',
     p1Scheme: 'wasd',
     touchControlsMode: 'auto',
+    inputDevice: 'auto',
+    gamepadPreset: 'standard',
+    gamepadDeadzone: 0.18,
+    gamepadVibration: true,
   },
 
   setScreen: (screen, returnTo) =>

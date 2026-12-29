@@ -4,6 +4,7 @@ import { FORMATION_LIST, FORMATIONS } from '../data/formations';
 import { SKY_OPTIONS } from '../data/skys';
 import { MT_TEAMS, PlayerPosition, getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
+import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
 import { MatchFormat, TurfType, useGameStore } from '../store/gameStore';
 
@@ -35,11 +36,23 @@ export const TeamManagementScreen: React.FC = () => {
   const [tab, setTab] = useState<StrategyTab>('escalacao');
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
 
+  const p2pStatus = useP2PStore((s) => s.connectionStatus);
+  const p2pRole = useP2PStore((s) => s.role);
+  const localReady = useP2PStore((s) => s.localReady);
+  const remoteReady = useP2PStore((s) => s.remoteReady);
+  const isP2P = p2pStatus === 'connected';
+
   const isFromPause = returnScreen === 'PAUSE';
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
 
-  const effectiveSide = matchMode === '1P_CPU' ? 'home' : managingSide;
+  const effectiveSide = isP2P
+    ? p2pRole === 'guest'
+      ? 'away'
+      : 'home'
+    : matchMode === '1P_CPU'
+      ? 'home'
+      : managingSide;
   const teamId = effectiveSide === 'home' ? homeTeamId : awayTeamId;
   const team = getTeamById(teamId);
   const formationId = effectiveSide === 'home' ? homeFormation : awayFormation;
@@ -254,6 +267,7 @@ export const TeamManagementScreen: React.FC = () => {
                   onClick={() => {
                     audioManager.playMenuClick();
                     setFormation(effectiveSide, f.id);
+                    if (isP2P) p2pManager.sendPrepUpdate(effectiveSide, { formation: f.id });
                   }}
                 >
                   {f.id}
@@ -513,11 +527,25 @@ export const TeamManagementScreen: React.FC = () => {
             className="ui-pill ui-pill-green"
             onClick={() => {
               audioManager.playMenuConfirm();
-              setScreen(isFromPause ? 'MATCH' : 'LOADING');
+              if (isP2P && !isFromPause) {
+                p2pManager.setLocalReady(!localReady);
+              } else {
+                setScreen(isFromPause ? 'MATCH' : 'LOADING');
+              }
             }}
           >
             <Play size={14} />
-            <span>{isFromPause ? 'Voltar ao Jogo' : 'Iniciar Partida'}</span>
+            <span>
+              {isFromPause
+                ? 'Voltar ao Jogo'
+                : isP2P
+                  ? localReady
+                    ? remoteReady
+                      ? 'Iniciando...'
+                      : 'Aguardando adversário...'
+                    : 'Pronto para Jogar'
+                  : 'Iniciar Partida'}
+            </span>
           </button>
         </div>
       </div>

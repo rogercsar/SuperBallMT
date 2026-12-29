@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { useGameStore } from '../store/gameStore';
+import { FormationId } from '../data/formations';
 import { useMatchStore, MatchHalf } from '../store/matchStore';
 
 export interface OnlinePeer {
@@ -46,6 +47,8 @@ interface P2PStoreState {
   connectionStatus: 'idle' | 'inviting' | 'connecting' | 'connected' | 'error';
   micEnabled: boolean;
   remoteAudioConnected: boolean;
+  localReady: boolean;
+  remoteReady: boolean;
   errorMsg: string | null;
   setState: (partial: Partial<P2PStoreState>) => void;
 }
@@ -58,6 +61,8 @@ export const useP2PStore = create<P2PStoreState>((set) => ({
   connectionStatus: 'idle',
   micEnabled: false,
   remoteAudioConnected: false,
+  localReady: false,
+  remoteReady: false,
   errorMsg: null,
   setState: (partial) => set(partial),
 }));
@@ -318,12 +323,14 @@ class P2PManager {
       useP2PStore.getState().setState({
         connectionStatus: 'connected',
         outgoingTargetName: null,
+        localReady: false,
+        remoteReady: false,
         errorMsg: null,
       });
       const game = useGameStore.getState();
       game.setMatchMode('1P_2P');
-      game.bumpMatchNonce();
-      game.setScreen('LOADING');
+      // Both Host and Guest enter Team Select so Guest can customize team, formation, and kit!
+      game.setScreen('TEAM_SELECT', 'MAIN_MENU');
     };
 
     dc.onmessage = (e) => {
@@ -336,6 +343,20 @@ class P2PManager {
           }
         } else if (msg.t === 'st') {
           this.latestHostState = msg as HostStatePacket;
+        } else if (msg.t === 'prep') {
+          const game = useGameStore.getState();
+          if (msg.side === 'home') {
+            if (msg.teamId) game.selectHomeTeam(msg.teamId);
+            if (typeof msg.kitIndex === 'number') game.setHomeKit(msg.kitIndex);
+            if (msg.formation) game.setFormation('home', msg.formation as FormationId);
+          } else if (msg.side === 'away') {
+            if (msg.teamId) game.selectAwayTeam(msg.teamId);
+            if (typeof msg.kitIndex === 'number') game.setAwayKit(msg.kitIndex);
+            if (msg.formation) game.setFormation('away', msg.formation as FormationId);
+          }
+        } else if (msg.t === 'ready') {
+          useP2PStore.getState().setState({ remoteReady: Boolean(msg.ready) });
+          this.checkBothReadyAndStart();
         }
       } catch {
         // ignore malformed packets
@@ -398,6 +419,34 @@ class P2PManager {
     }
   }
 
+  sendPrepUpdate(side: 'home' | 'away', data: { teamId?: string; kitIndex?: number; formation?: FormationId }) {
+    if (this.dc && this.dc.readyState === 'open') {
+      try {
+        this.dc.send(JSON.stringify({ t: 'prep', side, ...data }));
+      } catch {}
+    }
+  }
+
+  setLocalReady(ready: boolean) {
+    useP2PStore.getState().setState({ localReady: ready });
+    if (this.dc && this.dc.readyState === 'open') {
+      try {
+        this.dc.send(JSON.stringify({ t: 'ready', ready }));
+      } catch {}
+    }
+    this.checkBothReadyAndStart();
+  }
+
+  private checkBothReadyAndStart() {
+    const p2p = useP2PStore.getState();
+    if (p2p.connectionStatus === 'connected' && p2p.localReady && p2p.remoteReady) {
+      p2p.setState({ localReady: false, remoteReady: false });
+      const game = useGameStore.getState();
+      game.bumpMatchNonce();
+      game.setScreen('LOADING');
+    }
+  }
+
   sendGuestInput(packet: GuestInputPacket) {
     if (this.dc && this.dc.readyState === 'open') {
       try {
@@ -434,6 +483,8 @@ class P2PManager {
       connectionStatus: 'idle',
       outgoingTargetName: null,
       remoteAudioConnected: false,
+      localReady: false,
+      remoteReady: false,
     });
   }
 }

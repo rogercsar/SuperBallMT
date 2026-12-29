@@ -3,7 +3,7 @@ import { Volume2, Sliders, Gamepad2, Radio, Play, Square, ArrowLeft } from 'luci
 import { RADIO_STATIONS } from '../data/radios';
 import { SKY_OPTIONS } from '../data/skys';
 import { audioManager } from '../components/AudioManager';
-import { DifficultyLevel, GraphicsQuality, useGameStore } from '../store/gameStore';
+import { DifficultyLevel, GamepadPreset, GraphicsQuality, InputDeviceMode, useGameStore } from '../store/gameStore';
 
 type OptionsTab = 'audio' | 'gameplay' | 'controls';
 
@@ -17,6 +17,25 @@ export const OptionsScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
 
   const [tab, setTab] = useState<OptionsTab>('audio');
+  const [connectedGamepad, setConnectedGamepad] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tab !== 'controls') return;
+    const poll = () => {
+      const pads = navigator.getGamepads?.() ?? [];
+      const first = Array.from(pads).find((p) => p && p.connected);
+      setConnectedGamepad(first ? first.id : null);
+    };
+    poll();
+    const id = window.setInterval(poll, 450);
+    window.addEventListener('gamepadconnected', poll);
+    window.addEventListener('gamepaddisconnected', poll);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('gamepadconnected', poll);
+      window.removeEventListener('gamepaddisconnected', poll);
+    };
+  }, [tab]);
 
   const handleBack = () => {
     audioManager.playMenuClick();
@@ -280,7 +299,86 @@ export const OptionsScreen: React.FC = () => {
 
         {tab === 'controls' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '8px 12px',
+                borderRadius: 10,
+                background: connectedGamepad ? 'rgba(34,197,94,0.12)' : 'rgba(15,23,42,0.55)',
+                border: `1px solid ${connectedGamepad ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.1)'}`,
+                fontSize: 12,
+              }}
+            >
+              <span style={{ color: connectedGamepad ? '#86efac' : '#94a3b8' }}>
+                {connectedGamepad
+                  ? `Controle USB/Bluetooth conectado: ${connectedGamepad}`
+                  : 'Nenhum controle USB/Bluetooth detectado (conecte e aperte qualquer botão)'}
+              </span>
+            </div>
+
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 12 }}>
+              <div>
+                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>ENTRADA PRINCIPAL</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {(
+                    [
+                      { id: 'auto', label: 'Auto (Ambos)' },
+                      { id: 'keyboard', label: 'Teclado' },
+                      { id: 'gamepad', label: 'Controle USB/BT' },
+                    ] as { id: InputDeviceMode; label: string }[]
+                  ).map((d) => (
+                    <button
+                      key={d.id}
+                      className={`ui-pill ${options.inputDevice === d.id ? 'ui-pill-primary' : ''}`}
+                      style={{ padding: '5px 10px', fontSize: 11 }}
+                      onClick={() => updateOptions({ inputDevice: d.id })}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>LAYOUT USB / BLUETOOTH</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {(
+                    [
+                      { id: 'standard', label: 'Padrão PS/Xbox' },
+                      { id: 'classic_pes', label: 'PES Clássico' },
+                    ] as { id: GamepadPreset; label: string }[]
+                  ).map((p) => (
+                    <button
+                      key={p.id}
+                      className={`ui-pill ${options.gamepadPreset === p.id ? 'ui-pill-primary' : ''}`}
+                      style={{ padding: '5px 10px', fontSize: 11 }}
+                      onClick={() => updateOptions({ gamepadPreset: p.id })}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>VIBRAÇÃO</div>
+                <button
+                  className={`ui-pill ${options.gamepadVibration ? 'ui-pill-green' : ''}`}
+                  style={{ padding: '5px 12px', fontSize: 11 }}
+                  onClick={() => updateOptions({ gamepadVibration: !options.gamepadVibration })}
+                >
+                  {options.gamepadVibration ? 'Ativada' : 'Desativada'}
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 12 }}>
+              {renderSlider('Zona Morta do Analógico', options.gamepadDeadzone, (v) =>
+                updateOptions({ gamepadDeadzone: Math.max(0.05, Math.min(0.45, v)) })
+              )}
+
               <div>
                 <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>PAD VIRTUAL MOBILE</div>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -302,41 +400,39 @@ export const OptionsScreen: React.FC = () => {
                   ))}
                 </div>
               </div>
+            </div>
 
-              <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>ESQUEMA 1P vs 2P</div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    className={`ui-pill ${options.p1Scheme === 'wasd' ? 'ui-pill-primary' : ''}`}
-                    style={{ padding: '5px 12px', fontSize: 11 }}
-                    onClick={() => updateOptions({ p1Scheme: 'wasd' })}
-                  >
-                    P1: WASD | P2: Setas
-                  </button>
-                  <button
-                    className={`ui-pill ${options.p1Scheme === 'arrows' ? 'ui-pill-primary' : ''}`}
-                    style={{ padding: '5px 12px', fontSize: 11 }}
-                    onClick={() => updateOptions({ p1Scheme: 'arrows' })}
-                  >
-                    P1: Setas | P2: WASD
-                  </button>
-                </div>
-              </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 10 }}>
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>TECLADO 1P vs 2P:</div>
+              <button
+                className={`ui-pill ${options.p1Scheme === 'wasd' ? 'ui-pill-primary' : ''}`}
+                style={{ padding: '4px 12px', fontSize: 11 }}
+                onClick={() => updateOptions({ p1Scheme: 'wasd' })}
+              >
+                P1: WASD | P2: Setas
+              </button>
+              <button
+                className={`ui-pill ${options.p1Scheme === 'arrows' ? 'ui-pill-primary' : ''}`}
+                style={{ padding: '4px 12px', fontSize: 11 }}
+                onClick={() => updateOptions({ p1Scheme: 'arrows' })}
+              >
+                P1: Setas | P2: WASD
+              </button>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 12 }}>
               <div>
-                <div style={{ color: '#facc15', fontWeight: 700, marginBottom: 6 }}>JOGADOR 1</div>
-                <div style={{ color: '#cbd5e1', lineHeight: 1.8 }}>
-                  <b>Espaço/X:</b> Passe/Bote • <b>Shift/K:</b> Chute/Carrinho<br />
-                  <b>F/Z:</b> Cruzamento/Longo • <b>T:</b> Tabelinha • <b>V:</b> Drible • <b>E:</b> Correr • <b>Q:</b> Trocar
+                <div style={{ color: '#facc15', fontWeight: 700, marginBottom: 4 }}>TECLADO (JOGADOR 1)</div>
+                <div style={{ color: '#cbd5e1', lineHeight: 1.7 }}>
+                  <b>Espaço/X:</b> Passe/Bote/Carrinho • <b>Shift/K:</b> Chute<br />
+                  <b>F/Z:</b> Cruzamento • <b>G:</b> Lançamento • <b>T:</b> Tabelinha • <b>E:</b> Correr • <b>Q:</b> Trocar
                 </div>
               </div>
               <div>
-                <div style={{ color: '#38bdf8', fontWeight: 700, marginBottom: 6 }}>JOGADOR 2 (1P vs 2P)</div>
-                <div style={{ color: '#cbd5e1', lineHeight: 1.8 }}>
-                  <b>M / Num0:</b> Passe • <b>, / Num1:</b> Chute<br />
-                  <b>. / Num2:</b> Cruzar • <b>Shift Dir:</b> Correr • <b>/ / Num3:</b> Trocar
+                <div style={{ color: '#38bdf8', fontWeight: 700, marginBottom: 4 }}>CONTROLE USB / BLUETOOTH</div>
+                <div style={{ color: '#cbd5e1', lineHeight: 1.7 }}>
+                  <b>Analógico / D-Pad:</b> Mover • <b>R1/R2:</b> Correr • <b>L1:</b> Trocar<br />
+                  <b>✕ / A:</b> Passe/Bote • <b>□ / X:</b> Chute • <b>◯ / B:</b> Cruzamento • <b>△ / Y:</b> Lançamento
                 </div>
               </div>
             </div>
