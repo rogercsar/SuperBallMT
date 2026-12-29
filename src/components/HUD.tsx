@@ -33,6 +33,7 @@ export const HUD: React.FC = () => {
   const awayScore = useMatchStore((s) => s.awayScore);
   const elapsedSeconds = useMatchStore((s) => s.elapsedSeconds);
   const half = useMatchStore((s) => s.half);
+  const penalties = useMatchStore((s) => s.penalties);
   const goalBanner = useMatchStore((s) => s.goalBanner);
   const eventBanner = useMatchStore((s) => s.eventBanner);
   const selectedPlayerName = useMatchStore((s) => s.selectedPlayerName);
@@ -60,6 +61,15 @@ export const HUD: React.FC = () => {
       ? '3ª'
       : '1ª';
 
+  const halfLabel =
+    half === 'PEN'
+      ? 'PÊNALTIS'
+      : half === 3
+        ? `PRO1 ${timeStr}`
+        : half === 4
+          ? `PRO2 ${timeStr}`
+          : `${half}ºT ${timeStr}`;
+
   return (
     <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 20 }}>
       {/* Top-Left Compact Translucent Pill Scoreboard */}
@@ -81,7 +91,7 @@ export const HUD: React.FC = () => {
         }}
       >
         <span style={{ color: screen === 'TRAINING' ? '#fb923c' : '#4ade80', fontSize: 11 }}>
-          {screen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
+          {screen === 'TRAINING' ? 'TREINO' : halfLabel}
         </span>
         <span style={{ width: 6, height: 6, borderRadius: '50%', background: homeKit.shirt }} />
         <span>{homeTeam.shortName}</span>
@@ -90,7 +100,47 @@ export const HUD: React.FC = () => {
         </span>
         <span>{awayTeam.shortName}</span>
         <span style={{ width: 6, height: 6, borderRadius: '50%', background: awayKit.shirt }} />
+        {penalties && (
+          <span style={{ color: '#38bdf8', fontSize: 11, marginLeft: 4 }}>
+            (Pên {penalties.homeScore}-{penalties.awayScore})
+          </span>
+        )}
       </div>
+
+      {penalties && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 46,
+            left: 14,
+            display: 'flex',
+            gap: 10,
+            padding: '4px 10px',
+            borderRadius: 9999,
+            background: 'rgba(2, 6, 23, 0.62)',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            fontSize: 10,
+            fontWeight: 700,
+          }}
+        >
+          <span style={{ color: '#facc15' }}>
+            {homeTeam.shortName}:{' '}
+            {penalties.home.map((r, i) => (
+              <span key={i} style={{ color: r === 'goal' ? '#4ade80' : '#ef4444', marginRight: 2 }}>
+                ●
+              </span>
+            ))}
+          </span>
+          <span style={{ color: '#38bdf8' }}>
+            {awayTeam.shortName}:{' '}
+            {penalties.away.map((r, i) => (
+              <span key={i} style={{ color: r === 'goal' ? '#4ade80' : '#ef4444', marginRight: 2 }}>
+                ●
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
 
       {/* Top-Right Controls (Desktop: Pad/Cam/Pause, Mobile: Pause only) */}
       <div

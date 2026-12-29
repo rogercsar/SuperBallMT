@@ -362,6 +362,46 @@ export const TeamManagementScreen: React.FC = () => {
               </div>
 
               <div>
+                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>TEMPOS</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    className={`ui-pill ${options.matchHalves === 2 ? 'ui-pill-primary' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 11 }}
+                    onClick={() => updateOptions({ matchHalves: 2 })}
+                  >
+                    1º e 2º Tempo
+                  </button>
+                  <button
+                    className={`ui-pill ${options.matchHalves === 1 ? 'ui-pill-primary' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 11 }}
+                    onClick={() => updateOptions({ matchHalves: 1 })}
+                  >
+                    Tempo Único
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>SE EMPATAR</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    className={`ui-pill ${options.extraTimeEnabled ? 'ui-pill-green' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 11 }}
+                    onClick={() => updateOptions({ extraTimeEnabled: !options.extraTimeEnabled })}
+                  >
+                    Prorrogação: {options.extraTimeEnabled ? 'Sim' : 'Não'}
+                  </button>
+                  <button
+                    className={`ui-pill ${options.penaltiesEnabled ? 'ui-pill-green' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 11 }}
+                    onClick={() => updateOptions({ penaltiesEnabled: !options.penaltiesEnabled })}
+                  >
+                    Pênaltis: {options.penaltiesEnabled ? 'Sim' : 'Não'}
+                  </button>
+                </div>
+              </div>
+
+              <div>
                 <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>FORMATO</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {(

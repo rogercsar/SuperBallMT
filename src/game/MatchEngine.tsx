@@ -78,6 +78,33 @@ export const MatchEngine: React.FC = () => {
   const playerGroupRefs = useRef<(THREE.Group | null)[]>([]);
 
   const keysRef = useRef<Record<string, boolean>>({});
+  const matchPhaseRef = useRef<'regular' | 'extra' | 'penalties'>('regular');
+  const halfTwoStartedRef = useRef<boolean>(false);
+  const penaltySimRef = useRef<{
+    stage: 'ready' | 'flight' | 'result';
+    timer: number;
+    home: ('goal' | 'miss')[];
+    away: ('goal' | 'miss')[];
+    homeScore: number;
+    awayScore: number;
+    turn: 'home' | 'away';
+    aimX: number;
+    gkDir: number;
+    scoredThisKick: boolean;
+    winner: 'home' | 'away' | null;
+  }>({
+    stage: 'ready',
+    timer: 1.0,
+    home: [],
+    away: [],
+    homeScore: 0,
+    awayScore: 0,
+    turn: 'home',
+    aimX: 0,
+    gkDir: 1,
+    scoredThisKick: false,
+    winner: null,
+  });
   const chargeRef = useRef<{ active: boolean; type: 'pass' | 'shoot' | 'cross'; power: number }>({
     active: false,
     type: 'pass',
@@ -191,6 +218,8 @@ export const MatchEngine: React.FC = () => {
     ballPos.current.set(0, BALL_RADIUS, 0);
     ballVel.current.set(0, 0, 0);
     matchClockRef.current = 0;
+    matchPhaseRef.current = 'regular';
+    halfTwoStartedRef.current = false;
     goalResetTimerRef.current = 0;
     controlledIdxRef.current = 10;
     setControlledIdxState(10);
@@ -719,15 +748,246 @@ export const MatchEngine: React.FC = () => {
     // Match Clock (paused in Training mode)
     if (!isTraining) {
       const totalRealSeconds = options.matchDurationMinutes * 60;
-      matchClockRef.current += dt;
-      const virtualSeconds = (matchClockRef.current / totalRealSeconds) * (90 * 60);
-      const half: 1 | 2 = virtualSeconds >= 45 * 60 ? 2 : 1;
-      store.setElapsedSeconds(virtualSeconds, half);
 
-      if (matchClockRef.current >= totalRealSeconds) {
-        audioManager.playWhistle(true);
-        setScreen('POST_MATCH');
+      if (matchPhaseRef.current === 'penalties') {
+        const pen = penaltySimRef.current;
+        pen.timer -= dt;
+        const gk = playersRef.current.find((p) => p.team === 'away' && p.isGK);
+        const kicker = playersRef.current.find((p) => p.team === (pen.turn === 'home' ? 'home' : 'away') && !p.isGK);
+
+        if (pen.stage === 'ready') {
+          ballPos.current.set(0, BALL_RADIUS, HALF_L - 11);
+          ballVel.current.set(0, 0, 0);
+          if (gk) {
+            gk.pos.set(0, 0, HALF_L - 0.65);
+            gk.rotY = Math.PI;
+            gk.gkDiveTimer = 0;
+          }
+          if (kicker) {
+            kicker.pos.set(0, 0, HALF_L - 12.2);
+            kicker.rotY = 0;
+          }
+
+          const manualKick =
+            pen.turn === 'home' &&
+            (keysRef.current['ShiftLeft'] || keysRef.current['KeyK'] || keysRef.current['Space']);
+
+          if (manualKick || pen.timer <= 0) {
+            const aimChoices = [-2.45, -1.35, 0, 1.35, 2.45];
+            pen.aimX = aimChoices[Math.floor(Math.random() * aimChoices.length)];
+            pen.gkDir = Math.random() < 0.5 ? -1 : 1;
+            const speed = 26 + Math.random() * 5;
+            const dx = pen.aimX;
+            const dz = 11;
+            const len = Math.hypot(dx, dz);
+            ballVel.current.set((dx / len) * speed, 2.4 + Math.random() * 1.4, (dz / len) * speed);
+            audioManager.playKick(0.85);
+            if (gk) {
+              gk.gkDiveTimer = 0.75;
+              gk.gkDiveDir = pen.gkDir;
+            }
+            if (kicker) {
+              kicker.kickTimer = 0.35;
+            }
+            pen.stage = 'flight';
+            pen.timer = 0.95;
+            pen.scoredThisKick = false;
+          }
+        } else if (pen.stage === 'flight') {
+          ballVel.current.y -= 14 * dt;
+          ballPos.current.addScaledVector(ballVel.current, dt);
+          if (ballPos.current.y < BALL_RADIUS) {
+            ballPos.current.y = BALL_RADIUS;
+            ballVel.current.y = Math.abs(ballVel.current.y) * 0.4;
+          }
+          if (gk && gk.gkDiveTimer > 0) {
+            gk.gkDiveTimer = Math.max(0, gk.gkDiveTimer - dt);
+            gk.pos.x = THREE.MathUtils.clamp(gk.pos.x + gk.gkDiveDir * 5.2 * dt, -GOAL_HALF_W + 0.5, GOAL_HALF_W - 0.5);
+          }
+
+          if (ballPos.current.z >= HALF_L - 0.4 && !pen.scoredThisKick) {
+            const gkSaved = gk && Math.abs(ballPos.current.x - gk.pos.x) < 1.15;
+            const inGoal = Math.abs(ballPos.current.x) < GOAL_HALF_W - 0.2 && !gkSaved;
+            pen.scoredThisKick = true;
+
+            if (inGoal) {
+              if (pen.turn === 'home') {
+                pen.home.push('goal');
+                pen.homeScore++;
+              } else {
+                pen.away.push('goal');
+                pen.awayScore++;
+              }
+              audioManager.playGoalRoar(pen.turn === 'home');
+              store.setEventBanner({
+                label: 'GOL DE PÊNALTI!',
+                teamShort: pen.turn === 'home' ? homeTeam.shortName : awayTeam.shortName,
+                color: '#4ade80',
+              });
+            } else {
+              if (pen.turn === 'home') pen.home.push('miss');
+              else pen.away.push('miss');
+              audioManager.playWhistle(false);
+              store.setEventBanner({
+                label: gkSaved ? 'DEFENDEU O GOLEIRO!' : 'PRA FORA!',
+                teamShort: pen.turn === 'home' ? homeTeam.shortName : awayTeam.shortName,
+                color: '#ef4444',
+              });
+            }
+
+            const hLen = pen.home.length;
+            const aLen = pen.away.length;
+            if (hLen <= 5 && aLen <= 5) {
+              const hRem = 5 - hLen;
+              const aRem = 5 - aLen;
+              if (pen.homeScore > pen.awayScore + aRem) pen.winner = 'home';
+              else if (pen.awayScore > pen.homeScore + hRem) pen.winner = 'away';
+            } else if (hLen === aLen && pen.homeScore !== pen.awayScore) {
+              pen.winner = pen.homeScore > pen.awayScore ? 'home' : 'away';
+            }
+
+            store.setPenalties({
+              home: [...pen.home],
+              away: [...pen.away],
+              homeScore: pen.homeScore,
+              awayScore: pen.awayScore,
+              turn: pen.turn,
+              winner: pen.winner,
+            });
+            pen.stage = 'result';
+            pen.timer = 1.4;
+          } else if (pen.timer <= 0) {
+            pen.stage = 'result';
+            pen.timer = 1.1;
+          }
+        } else if (pen.stage === 'result') {
+          if (pen.timer <= 0) {
+            if (pen.winner) {
+              audioManager.playWhistle(true);
+              setScreen('POST_MATCH');
+              return;
+            }
+            pen.turn = pen.turn === 'home' ? 'away' : 'home';
+            pen.stage = 'ready';
+            pen.timer = 1.2;
+            store.setEventBanner({
+              label: `PÊNALTI • ${pen.turn === 'home' ? homeTeam.shortName : awayTeam.shortName}`,
+              teamShort: pen.turn === 'home' ? homeTeam.shortName : awayTeam.shortName,
+              color: pen.turn === 'home' ? '#facc15' : '#38bdf8',
+            });
+          }
+        }
+
+        if (ballRef.current) {
+          ballRef.current.position.copy(ballPos.current);
+        }
+        playersRef.current.forEach((p, i) => {
+          const g = playerGroupRefs.current[i];
+          if (g) {
+            g.position.copy(p.pos);
+            g.rotation.y = p.rotY;
+          }
+        });
         return;
+      }
+
+      matchClockRef.current += dt;
+
+      if (matchPhaseRef.current === 'regular') {
+        const targetVirtualTotal = options.matchHalves === 1 ? 45 * 60 : 90 * 60;
+        const virtualSeconds = (matchClockRef.current / totalRealSeconds) * targetVirtualTotal;
+        const half: 1 | 2 = options.matchHalves === 2 && virtualSeconds >= 45 * 60 ? 2 : 1;
+        store.setElapsedSeconds(virtualSeconds, half);
+
+        if (half === 2 && !halfTwoStartedRef.current) {
+          halfTwoStartedRef.current = true;
+          audioManager.playWhistle(false);
+          store.setEventBanner({ label: '2º TEMPO', teamShort: 'INÍCIO', color: '#facc15' });
+          resetPositionsForKickoff();
+        }
+
+        if (matchClockRef.current >= totalRealSeconds) {
+          const isTied = store.homeScore === store.awayScore;
+          if (isTied && options.extraTimeEnabled) {
+            matchPhaseRef.current = 'extra';
+            matchClockRef.current = 0;
+            audioManager.playWhistle(false);
+            store.setEventBanner({ label: 'PRORROGAÇÃO', teamShort: 'EMPATE', color: '#facc15' });
+            resetPositionsForKickoff();
+            return;
+          }
+          if (isTied && options.penaltiesEnabled) {
+            matchPhaseRef.current = 'penalties';
+            penaltySimRef.current = {
+              stage: 'ready',
+              timer: 1.4,
+              home: [],
+              away: [],
+              homeScore: 0,
+              awayScore: 0,
+              turn: 'home',
+              aimX: 0,
+              gkDir: 1,
+              scoredThisKick: false,
+              winner: null,
+            };
+            store.setElapsedSeconds(virtualSeconds, 'PEN');
+            store.setPenalties({
+              home: [],
+              away: [],
+              homeScore: 0,
+              awayScore: 0,
+              turn: 'home',
+              winner: null,
+            });
+            audioManager.playWhistle(true);
+            store.setEventBanner({ label: 'DISPUTA DE PÊNALTIS', teamShort: homeTeam.shortName, color: '#38bdf8' });
+            return;
+          }
+          audioManager.playWhistle(true);
+          setScreen('POST_MATCH');
+          return;
+        }
+      } else if (matchPhaseRef.current === 'extra') {
+        const extraDuration = Math.max(25, totalRealSeconds * 0.35);
+        const virtualSeconds = 90 * 60 + (matchClockRef.current / extraDuration) * (30 * 60);
+        const half: 3 | 4 = virtualSeconds >= 105 * 60 ? 4 : 3;
+        store.setElapsedSeconds(virtualSeconds, half);
+
+        if (matchClockRef.current >= extraDuration) {
+          const isTied = store.homeScore === store.awayScore;
+          if (isTied && options.penaltiesEnabled) {
+            matchPhaseRef.current = 'penalties';
+            penaltySimRef.current = {
+              stage: 'ready',
+              timer: 1.4,
+              home: [],
+              away: [],
+              homeScore: 0,
+              awayScore: 0,
+              turn: 'home',
+              aimX: 0,
+              gkDir: 1,
+              scoredThisKick: false,
+              winner: null,
+            };
+            store.setElapsedSeconds(virtualSeconds, 'PEN');
+            store.setPenalties({
+              home: [],
+              away: [],
+              homeScore: 0,
+              awayScore: 0,
+              turn: 'home',
+              winner: null,
+            });
+            audioManager.playWhistle(true);
+            store.setEventBanner({ label: 'DISPUTA DE PÊNALTIS', teamShort: homeTeam.shortName, color: '#38bdf8' });
+            return;
+          }
+          audioManager.playWhistle(true);
+          setScreen('POST_MATCH');
+          return;
+        }
       }
     }
 

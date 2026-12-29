@@ -41,6 +41,9 @@ export interface GameOptions {
   cameraMode: CameraMode;
   skyId: SkyId;
   matchDurationMinutes: 2 | 3 | 5 | 10;
+  matchHalves: 1 | 2;
+  extraTimeEnabled: boolean;
+  penaltiesEnabled: boolean;
   maxSubstitutions: 3 | 5 | 99;
   turfType: TurfType;
   selectedStadium: string;
@@ -121,6 +124,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     cameraMode: 'broadcast',
     skyId: 'golden-sunset',
     matchDurationMinutes: 3,
+    matchHalves: 2,
+    extraTimeEnabled: false,
+    penaltiesEnabled: true,
     maxSubstitutions: 5,
     turfType: 'classic',
     selectedStadium: 'Arena Pantanal Raiz',

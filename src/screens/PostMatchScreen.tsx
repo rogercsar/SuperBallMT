@@ -14,6 +14,7 @@ export const PostMatchScreen: React.FC = () => {
 
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
+  const penalties = useMatchStore((s) => s.penalties);
   const stats = useMatchStore((s) => s.stats);
 
   const [focusedBtn, setFocusedBtn] = useState<0 | 1>(0);
@@ -99,8 +100,15 @@ export const PostMatchScreen: React.FC = () => {
             <div className="font-display" style={{ fontSize: 15, marginTop: 6 }}>{homeTeam.name}</div>
           </div>
 
-          <div className="font-display tabular" style={{ fontSize: 54, color: '#facc15', lineHeight: 1 }}>
-            {homeScore} - {awayScore}
+          <div style={{ textAlign: 'center' }}>
+            <div className="font-display tabular" style={{ fontSize: 54, color: '#facc15', lineHeight: 1 }}>
+              {homeScore} - {awayScore}
+            </div>
+            {penalties && (
+              <div className="tabular" style={{ fontSize: 13, color: '#38bdf8', fontWeight: 700, marginTop: 4 }}>
+                Pênaltis: {penalties.homeScore} - {penalties.awayScore}
+              </div>
+            )}
           </div>
 
           <div style={{ textAlign: 'center' }}>

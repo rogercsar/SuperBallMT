@@ -71,14 +71,16 @@ export const MainMenuScreen: React.FC = () => {
     {
       id: 'sair',
       label: 'SAIR',
-      subtitle: 'Voltar para a tela inicial',
+      subtitle: 'Encerrar sessão ou fechar o jogo',
       Icon: LogOut,
       action: () => {
         audioManager.playMenuClick();
         if (window.electronAPI?.isElectron) {
           window.electronAPI.quitApp();
         } else {
-          setInfoMsg('© 2026 KODEI SISTEMAS • Superball MT');
+          audioManager.stopRadio();
+          setCurrentProfile(null);
+          setScreen('AUTH');
         }
       },
     },

@@ -14,11 +14,23 @@ export interface MatchStats {
   awayPossessionTicks: number;
 }
 
+export type MatchHalf = 1 | 2 | 3 | 4 | 'PEN';
+
+export interface PenaltyState {
+  home: ('goal' | 'miss')[];
+  away: ('goal' | 'miss')[];
+  homeScore: number;
+  awayScore: number;
+  turn: 'home' | 'away';
+  winner: 'home' | 'away' | null;
+}
+
 interface MatchState {
   homeScore: number;
   awayScore: number;
   elapsedSeconds: number; // 0..90*60 virtual or real match seconds
-  half: 1 | 2;
+  half: MatchHalf;
+  penalties: PenaltyState | null;
   goalBanner: {
     active: boolean;
     team: 'home' | 'away';
@@ -50,7 +62,8 @@ interface MatchState {
   setEventBanner: (banner: { label: string; teamShort: string; color: string } | null) => void;
   addShot: (team: 'home' | 'away') => void;
   recordPossession: (team: 'home' | 'away') => void;
-  setElapsedSeconds: (seconds: number, half: 1 | 2) => void;
+  setElapsedSeconds: (seconds: number, half: MatchHalf) => void;
+  setPenalties: (penalties: PenaltyState | null) => void;
   setSelectedPlayerInfo: (name: string, number: number, stamina: number) => void;
   setBallOwner: (
     owner: { name: string; number: number; team: 'home' | 'away'; teamShort: string } | null
@@ -65,6 +78,7 @@ export const useMatchStore = create<MatchState>((set) => ({
   awayScore: 0,
   elapsedSeconds: 0,
   half: 1,
+  penalties: null,
   goalBanner: null,
   eventBanner: null,
   selectedPlayerName: 'Jogador',
@@ -87,6 +101,7 @@ export const useMatchStore = create<MatchState>((set) => ({
       awayScore: 0,
       elapsedSeconds: 0,
       half: 1,
+      penalties: null,
       goalBanner: null,
       eventBanner: null,
       ballOwner: null,
@@ -142,6 +157,7 @@ export const useMatchStore = create<MatchState>((set) => ({
     })),
 
   setElapsedSeconds: (seconds, half) => set({ elapsedSeconds: seconds, half }),
+  setPenalties: (penalties) => set({ penalties }),
 
   setSelectedPlayerInfo: (name, number, stamina) =>
     set({
