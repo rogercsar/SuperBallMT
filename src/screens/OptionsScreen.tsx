@@ -120,13 +120,13 @@ export const OptionsScreen: React.FC = () => {
                   style={{ padding: '5px 14px', fontSize: 11 }}
                   onClick={() => {
                     if (options.radioEnabled) {
-                      audioManager.stopRadio();
                       updateOptions({ radioEnabled: false });
+                      audioManager.stopRadio();
                     } else {
                       const station = RADIO_STATIONS.find((r) => r.id === options.selectedRadioId) ?? RADIO_STATIONS[0];
                       const url = options.selectedRadioId === 'custom' && options.customRadioUrl ? options.customRadioUrl : station.url;
-                      audioManager.playRadio(url);
                       updateOptions({ radioEnabled: true });
+                      audioManager.playRadio(url);
                     }
                   }}
                 >

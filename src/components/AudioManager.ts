@@ -57,8 +57,17 @@ class AudioManager {
     window.addEventListener('keydown', unlock, { passive: true });
   }
 
+  private stopIntro() {
+    this.shouldPlayIntro = false;
+    if (this.introAudio) {
+      this.introAudio.pause();
+      this.introAudio.volume = 0;
+    }
+  }
+
   private tryStartIntro() {
     if (typeof window === 'undefined') return;
+    if (!this.shouldPlayIntro || useGameStore.getState().options.radioEnabled) return;
     if (!this.introAudio) {
       this.introAudio = new Audio('./sounds/intro.mp3');
       this.introAudio.loop = true;
@@ -66,7 +75,14 @@ class AudioManager {
     }
     this.syncMusicVolume();
     if (this.introAudio.paused) {
-      this.introAudio.play().catch(() => {});
+      this.introAudio
+        .play()
+        .then(() => {
+          if (!this.shouldPlayIntro || useGameStore.getState().options.radioEnabled) {
+            this.introAudio?.pause();
+          }
+        })
+        .catch(() => {});
     }
   }
 
@@ -126,10 +142,7 @@ class AudioManager {
       this.shouldPlayIntro = true;
       this.tryStartIntro();
     } else {
-      this.shouldPlayIntro = false;
-      if (this.introAudio && !this.introAudio.paused) {
-        this.introAudio.pause();
-      }
+      this.stopIntro();
     }
 
     if (crowdScreens.has(screen)) {
@@ -149,10 +162,7 @@ class AudioManager {
 
   playRadio(url: string) {
     if (typeof window === 'undefined' || !url) return;
-    this.shouldPlayIntro = false;
-    if (this.introAudio && !this.introAudio.paused) {
-      this.introAudio.pause();
-    }
+    this.stopIntro();
     if (this.radioAudio && this.currentRadioUrl === url && !this.radioAudio.error) {
       this.syncRadioVolume();
       this.radioAudio.play().catch((err) => {
