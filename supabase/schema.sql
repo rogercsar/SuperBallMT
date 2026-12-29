@@ -49,8 +49,11 @@ create table if not exists public.tournaments (
   chosen_team_id text not null,
   current_stage text not null default 'quartas',
   status text not null default 'active',
+  bracket_json jsonb,
   created_at timestamptz default now()
 );
+
+alter table public.tournaments add column if not exists bracket_json jsonb;
 
 -- 4. Histórico de Partidas
 create table if not exists public.matches (

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Trophy, Dumbbell, Settings, LogOut, User, LucideIcon } from 'lucide-react';
 import { audioManager } from '../components/AudioManager';
-import { loginOrCreateProfile, syncTeamsToSupabase } from '../services/database';
+import { syncTeamsToSupabase } from '../services/database';
 import { useGameStore } from '../store/gameStore';
 
 interface MenuEntry {
@@ -18,9 +18,6 @@ export const MainMenuScreen: React.FC = () => {
   const setCurrentProfile = useGameStore((s) => s.setCurrentProfile);
 
   const [focusedIdx, setFocusedIdx] = useState(0);
-  const [infoMsg, setInfoMsg] = useState<string | null>(null);
-  const [showProfileModal, setShowProfileModal] = useState(false);
-  const [usernameInput, setUsernameInput] = useState('');
 
   useEffect(() => {
     syncTeamsToSupabase();
@@ -88,10 +85,6 @@ export const MainMenuScreen: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (showProfileModal) {
-        if (e.code === 'Escape') setShowProfileModal(false);
-        return;
-      }
       if (e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
         audioManager.playMenuClick();
@@ -111,7 +104,7 @@ export const MainMenuScreen: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusedIdx, showProfileModal]);
+  }, [focusedIdx]);
 
   return (
     <div className="ui-backdrop-left" style={{ zIndex: 25, padding: '24px 36px' }}>
@@ -124,7 +117,7 @@ export const MainMenuScreen: React.FC = () => {
         <button
           onClick={() => {
             audioManager.playMenuClick();
-            setShowProfileModal(true);
+            setScreen('PROFILE');
           }}
           className="ui-pill"
         >
@@ -170,62 +163,11 @@ export const MainMenuScreen: React.FC = () => {
           );
         })}
 
-        {infoMsg && <div style={{ fontSize: 12, color: '#facc15', marginLeft: 18, marginTop: 6 }}>{infoMsg}</div>}
       </div>
 
       <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
         EDIÇÃO MATO GROSSO
       </div>
-
-      {showProfileModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            background: 'rgba(2,6,23,0.72)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <div className="ui-surface" style={{ width: 340, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="font-display" style={{ fontSize: 20, color: '#facc15' }}>
-              Trocar Perfil
-            </div>
-            <input
-              type="text"
-              placeholder="Apelido"
-              value={usernameInput}
-              onChange={(e) => setUsernameInput(e.target.value)}
-              style={{
-                padding: '9px 12px',
-                borderRadius: 10,
-                background: 'rgba(15,23,42,0.8)',
-                border: '1px solid rgba(255,255,255,0.16)',
-                color: '#fff',
-                fontSize: 13,
-                outline: 'none',
-              }}
-            />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button className="ui-pill" onClick={() => setShowProfileModal(false)}>
-                Cancelar
-              </button>
-              <button
-                className="ui-pill ui-pill-green"
-                onClick={async () => {
-                  const prof = await loginOrCreateProfile(usernameInput);
-                  if (prof) setCurrentProfile(prof);
-                  setShowProfileModal(false);
-                }}
-              >
-                Salvar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

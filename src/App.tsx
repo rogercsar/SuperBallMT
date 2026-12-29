@@ -7,6 +7,7 @@ import { SplashScreen } from './screens/SplashScreen';
 import { AuthScreen } from './screens/AuthScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { MainMenuScreen } from './screens/MainMenuScreen';
+import { ProfileScreen } from './screens/ProfileScreen';
 import { CopaMTScreen } from './screens/CopaMTScreen';
 import { OptionsScreen } from './screens/OptionsScreen';
 import { TeamSelectScreen } from './screens/TeamSelectScreen';
@@ -31,6 +32,7 @@ export const App: React.FC = () => {
       {screen === 'AUTH' && <AuthScreen />}
       {screen === 'TITLE' && <TitleScreen />}
       {screen === 'MAIN_MENU' && <MainMenuScreen />}
+      {screen === 'PROFILE' && <ProfileScreen />}
       {screen === 'COPA_MT' && <CopaMTScreen />}
       {screen === 'OPTIONS' && <OptionsScreen />}
       {screen === 'TEAM_SELECT' && <TeamSelectScreen />}

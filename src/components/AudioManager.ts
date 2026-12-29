@@ -61,13 +61,23 @@ class AudioManager {
     this.shouldPlayIntro = false;
     if (this.introAudio) {
       this.introAudio.pause();
+      this.introAudio.currentTime = 0;
       this.introAudio.volume = 0;
     }
   }
 
+  private isRadioActive(): boolean {
+    const { radioEnabled } = useGameStore.getState().options;
+    const radioPlaying = Boolean(this.radioAudio && !this.radioAudio.paused && !this.radioAudio.ended);
+    return radioEnabled || radioPlaying;
+  }
+
   private tryStartIntro() {
     if (typeof window === 'undefined') return;
-    if (!this.shouldPlayIntro || useGameStore.getState().options.radioEnabled) return;
+    if (!this.shouldPlayIntro || this.isRadioActive()) {
+      this.stopIntro();
+      return;
+    }
     if (!this.introAudio) {
       this.introAudio = new Audio('./sounds/intro.mp3');
       this.introAudio.loop = true;
@@ -78,8 +88,8 @@ class AudioManager {
       this.introAudio
         .play()
         .then(() => {
-          if (!this.shouldPlayIntro || useGameStore.getState().options.radioEnabled) {
-            this.introAudio?.pause();
+          if (!this.shouldPlayIntro || this.isRadioActive()) {
+            this.stopIntro();
           }
         })
         .catch(() => {});
@@ -138,7 +148,7 @@ class AudioManager {
 
     const { radioEnabled } = useGameStore.getState().options;
 
-    if (introScreens.has(screen) && !radioEnabled) {
+    if (introScreens.has(screen) && !this.isRadioActive()) {
       this.shouldPlayIntro = true;
       this.tryStartIntro();
     } else {

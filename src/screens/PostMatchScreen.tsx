@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCcw, Home } from 'lucide-react';
+import { RotateCcw, Home, Trophy } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
-import { saveMatchResult } from '../services/database';
+import { advanceTournamentMatch, refreshUserProfile, saveMatchResult } from '../services/database';
 import { useGameStore } from '../store/gameStore';
 import { useMatchStore } from '../store/matchStore';
 
@@ -11,6 +11,7 @@ export const PostMatchScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
+  const activeTournamentId = useGameStore((s) => s.activeTournamentId);
 
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
@@ -31,18 +32,33 @@ export const PostMatchScreen: React.FC = () => {
     if (savedRef.current) return;
     savedRef.current = true;
     const state = useGameStore.getState();
-    saveMatchResult({
-      profileId: state.currentProfile?.id,
-      tournamentId: state.activeTournamentId,
-      homeTeamId,
-      awayTeamId,
-      homeScore,
-      awayScore,
-      homePossession: homePossPct,
-      homeShots: stats.homeShots,
-      awayShots: stats.awayShots,
-      matchMode: state.matchMode,
-    });
+    const run = async () => {
+      await saveMatchResult({
+        profileId: state.currentProfile?.id,
+        tournamentId: state.activeTournamentId,
+        homeTeamId,
+        awayTeamId,
+        homeScore,
+        awayScore,
+        homePossession: homePossPct,
+        homeShots: stats.homeShots,
+        awayShots: stats.awayShots,
+        matchMode: state.matchMode,
+      });
+      if (state.activeTournamentId) {
+        await advanceTournamentMatch({
+          tournamentId: state.activeTournamentId,
+          userHomeScore: homeScore,
+          userAwayScore: awayScore,
+          penaltyWinner: penalties?.winner ?? null,
+        });
+      }
+      if (state.currentProfile?.id) {
+        const refreshed = await refreshUserProfile(state.currentProfile.id);
+        if (refreshed) state.setCurrentProfile(refreshed);
+      }
+    };
+    run();
   }, []);
 
   useEffect(() => {
@@ -124,17 +140,30 @@ export const PostMatchScreen: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', gap: 12 }}>
-        <button
-          className={`ui-pill ${focusedBtn === 0 ? 'ui-pill-green' : ''}`}
-          onMouseEnter={() => setFocusedBtn(0)}
-          onClick={() => {
-            audioManager.playMenuConfirm();
-            setScreen('LOADING');
-          }}
-        >
-          <RotateCcw size={14} />
-          <span>Revanche</span>
-        </button>
+        {activeTournamentId ? (
+          <button
+            className="ui-pill ui-pill-green"
+            onClick={() => {
+              audioManager.playMenuConfirm();
+              setScreen('COPA_MT');
+            }}
+          >
+            <Trophy size={14} />
+            <span>Continuar Copa MT</span>
+          </button>
+        ) : (
+          <button
+            className={`ui-pill ${focusedBtn === 0 ? 'ui-pill-green' : ''}`}
+            onMouseEnter={() => setFocusedBtn(0)}
+            onClick={() => {
+              audioManager.playMenuConfirm();
+              setScreen('LOADING');
+            }}
+          >
+            <RotateCcw size={14} />
+            <span>Revanche</span>
+          </button>
+        )}
 
         <button
           className={`ui-pill ${focusedBtn === 1 ? 'ui-pill-primary' : ''}`}

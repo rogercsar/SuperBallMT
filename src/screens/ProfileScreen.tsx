@@ -1,0 +1,298 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Trophy, History, LogOut, User } from 'lucide-react';
+import { getTeamById } from '../data/teams';
+import { TeamCrest } from '../components/TeamCrest';
+import { audioManager } from '../components/AudioManager';
+import {
+  fetchGlobalRanking,
+  fetchUserMatches,
+  MatchHistoryRecord,
+  refreshUserProfile,
+  UserProfile,
+} from '../services/database';
+import { useGameStore } from '../store/gameStore';
+
+type ProfileTab = 'matches' | 'ranking';
+
+export const ProfileScreen: React.FC = () => {
+  const setScreen = useGameStore((s) => s.setScreen);
+  const currentProfile = useGameStore((s) => s.currentProfile);
+  const setCurrentProfile = useGameStore((s) => s.setCurrentProfile);
+
+  const [tab, setTab] = useState<ProfileTab>('matches');
+  const [matches, setMatches] = useState<MatchHistoryRecord[]>([]);
+  const [ranking, setRanking] = useState<UserProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      const [refreshed, hist, rank] = await Promise.all([
+        currentProfile?.id ? refreshUserProfile(currentProfile.id) : Promise.resolve(null),
+        currentProfile?.id ? fetchUserMatches(currentProfile.id) : Promise.resolve([]),
+        fetchGlobalRanking(),
+      ]);
+      if (!active) return;
+      if (refreshed) setCurrentProfile(refreshed);
+      setMatches(hist);
+      setRanking(rank);
+      setLoading(false);
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        audioManager.playMenuClick();
+        setScreen('MAIN_MENU');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setScreen]);
+
+  const favTeam = getTeamById(currentProfile?.favorite_team_id || 'coxipo');
+
+  return (
+    <div className="ui-backdrop" style={{ zIndex: 30, padding: '18px 28px' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <TeamCrest team={favTeam} size={40} />
+          <div>
+            <div className="font-display" style={{ fontSize: 22, color: '#facc15', lineHeight: 1 }}>
+              {currentProfile?.username || 'Convidado MT'}
+            </div>
+            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
+              {currentProfile?.full_name ? `${currentProfile.full_name} • ` : ''}
+              {favTeam.name}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            className="ui-pill ui-pill-red"
+            style={{ padding: '6px 12px', fontSize: 11 }}
+            onClick={() => {
+              audioManager.playMenuClick();
+              setCurrentProfile(null);
+              setScreen('AUTH');
+            }}
+          >
+            <LogOut size={13} />
+            <span>Trocar Conta</span>
+          </button>
+          <button
+            className="ui-pill"
+            style={{ padding: '6px 14px', fontSize: 12 }}
+            onClick={() => {
+              audioManager.playMenuClick();
+              setScreen('MAIN_MENU');
+            }}
+          >
+            <ArrowLeft size={13} />
+            <span>Voltar</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Summary + Tabs */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+          maxWidth: 880,
+          width: '100%',
+          alignSelf: 'center',
+          marginTop: 10,
+        }}
+      >
+        <div className="tabular" style={{ display: 'flex', gap: 16, fontSize: 13 }}>
+          <span>
+            <b style={{ color: '#4ade80', fontSize: 16 }}>{currentProfile?.wins ?? 0}</b>{' '}
+            <span style={{ color: '#94a3b8' }}>Vitórias</span>
+          </span>
+          <span>
+            <b style={{ color: '#facc15', fontSize: 16 }}>{currentProfile?.draws ?? 0}</b>{' '}
+            <span style={{ color: '#94a3b8' }}>Empates</span>
+          </span>
+          <span>
+            <b style={{ color: '#f87171', fontSize: 16 }}>{currentProfile?.losses ?? 0}</b>{' '}
+            <span style={{ color: '#94a3b8' }}>Derrotas</span>
+          </span>
+          <span>
+            <b style={{ color: '#38bdf8', fontSize: 16 }}>{currentProfile?.goals_scored ?? 0}</b>{' '}
+            <span style={{ color: '#94a3b8' }}>Gols</span>
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            className={`ui-pill ${tab === 'matches' ? 'ui-pill-primary' : ''}`}
+            style={{ padding: '6px 14px', fontSize: 12 }}
+            onClick={() => {
+              audioManager.playMenuClick();
+              setTab('matches');
+            }}
+          >
+            <History size={13} />
+            <span>Últimas Partidas</span>
+          </button>
+          <button
+            className={`ui-pill ${tab === 'ranking' ? 'ui-pill-primary' : ''}`}
+            style={{ padding: '6px 14px', fontSize: 12 }}
+            onClick={() => {
+              audioManager.playMenuClick();
+              setTab('ranking');
+            }}
+          >
+            <Trophy size={13} />
+            <span>Ranking Geral</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div
+        className="ui-surface"
+        style={{
+          flex: 1,
+          margin: '10px 0',
+          padding: '14px 18px',
+          overflowY: 'auto',
+          maxWidth: 880,
+          width: '100%',
+          alignSelf: 'center',
+        }}
+      >
+        {loading ? (
+          <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+            Carregando dados...
+          </div>
+        ) : tab === 'matches' ? (
+          matches.length === 0 ? (
+            <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+              {currentProfile?.id.startsWith('local-')
+                ? 'Faça login com uma conta cadastrada para registrar seu histórico no banco.'
+                : 'Nenhuma partida registrada ainda. Jogue um amistoso ou a Copa MT!'}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {matches.map((m) => {
+                const home = getTeamById(m.home_team_id);
+                const away = getTeamById(m.away_team_id);
+                const resLabel =
+                  m.home_score > m.away_score ? 'V' : m.home_score === m.away_score ? 'E' : 'D';
+                const resColor =
+                  resLabel === 'V' ? '#4ade80' : resLabel === 'E' ? '#facc15' : '#f87171';
+                return (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 6px',
+                      borderBottom: '1px solid rgba(255,255,255,0.07)',
+                      fontSize: 13,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span
+                        className="font-display"
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: '50%',
+                          background: `${resColor}22`,
+                          color: resColor,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 12,
+                        }}
+                      >
+                        {resLabel}
+                      </span>
+                      <TeamCrest team={home} size={24} />
+                      <span className="font-display" style={{ fontSize: 14 }}>{home.shortName}</span>
+                      <span className="tabular font-display" style={{ color: '#facc15', fontSize: 16 }}>
+                        {m.home_score} - {m.away_score}
+                      </span>
+                      <span className="font-display" style={{ fontSize: 14 }}>{away.shortName}</span>
+                      <TeamCrest team={away} size={24} />
+                    </div>
+                    <div className="tabular" style={{ fontSize: 11, color: '#94a3b8' }}>
+                      {m.home_possession}% posse • {m.home_shots}x{m.away_shots} chutes
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : ranking.length === 0 ? (
+          <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+            Nenhum jogador encontrado no ranking.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {ranking.map((u, idx) => {
+              const isMe = u.id === currentProfile?.id;
+              const pts = (u.wins ?? 0) * 3 + (u.draws ?? 0);
+              const team = getTeamById(u.favorite_team_id || 'coxipo');
+              const medalColor =
+                idx === 0 ? '#facc15' : idx === 1 ? '#cbd5e1' : idx === 2 ? '#fb923c' : '#64748b';
+              return (
+                <div
+                  key={u.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '9px 8px',
+                    borderBottom: '1px solid rgba(255,255,255,0.07)',
+                    background: isMe ? 'rgba(250, 204, 21, 0.08)' : 'transparent',
+                    borderRadius: isMe ? 8 : 0,
+                    fontSize: 13,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="font-display tabular" style={{ width: 28, color: medalColor, fontSize: 15 }}>
+                      #{idx + 1}
+                    </span>
+                    <TeamCrest team={team} size={24} />
+                    <div>
+                      <span className="font-display" style={{ fontSize: 14, color: isMe ? '#facc15' : '#fff' }}>
+                        {u.username}
+                      </span>
+                      {isMe && <User size={11} color="#facc15" style={{ display: 'inline', marginLeft: 6 }} />}
+                    </div>
+                  </div>
+                  <div className="tabular" style={{ display: 'flex', gap: 14, fontSize: 12 }}>
+                    <span style={{ color: '#4ade80' }}>{u.wins}V</span>
+                    <span style={{ color: '#facc15' }}>{u.draws}E</span>
+                    <span style={{ color: '#f87171' }}>{u.losses}D</span>
+                    <span style={{ color: '#38bdf8' }}>{u.goals_scored}G</span>
+                    <b style={{ color: '#fff', minWidth: 44, textAlign: 'right' }}>{pts} pts</b>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div />
+    </div>
+  );
+};

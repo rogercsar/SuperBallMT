@@ -10,6 +10,7 @@ export type GameScreen =
   | 'AUTH'
   | 'TITLE'
   | 'MAIN_MENU'
+  | 'PROFILE'
   | 'COPA_MT'
   | 'OPTIONS'
   | 'TEAM_SELECT'
