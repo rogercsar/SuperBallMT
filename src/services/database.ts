@@ -120,6 +120,41 @@ export async function loginUser(params: {
   }
 }
 
+export async function resetUserPassword(params: {
+  identifier: string;
+  newPassword: string;
+}): Promise<{ ok?: boolean; error?: string }> {
+  const idClean = params.identifier.trim();
+  if (!idClean || !params.newPassword) {
+    return { error: 'Informe seu apelido/e-mail e a nova senha.' };
+  }
+  const passwordHash = await hashPassword(params.newPassword);
+
+  try {
+    const { data: found, error } = await supabase
+      .from('profiles')
+      .select('id')
+      .or(`username.eq.${idClean},email.eq.${idClean.toLowerCase()}`)
+      .maybeSingle();
+
+    if (error || !found) {
+      return { error: 'Usuário ou e-mail não encontrado.' };
+    }
+
+    const { error: updErr } = await supabase
+      .from('profiles')
+      .update({ password_hash: passwordHash })
+      .eq('id', found.id);
+
+    if (updErr) {
+      return { error: 'Erro ao atualizar a senha.' };
+    }
+    return { ok: true };
+  } catch {
+    return { error: 'Sem conexão com o servidor Supabase.' };
+  }
+}
+
 export async function syncTeamsToSupabase(): Promise<void> {
   if (teamsSynced) return;
   teamsSynced = true;

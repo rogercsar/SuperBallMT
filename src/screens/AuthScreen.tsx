@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { LogIn, UserPlus, UserCheck } from 'lucide-react';
+import { LogIn, UserPlus, UserCheck, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { MT_TEAMS } from '../data/teams';
-import { loginUser, registerUser } from '../services/database';
+import { loginUser, registerUser, resetUserPassword } from '../services/database';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
@@ -10,18 +10,21 @@ export const AuthScreen: React.FC = () => {
   const setCurrentProfile = useGameStore((s) => s.setCurrentProfile);
   const selectHomeTeam = useGameStore((s) => s.selectHomeTeam);
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [favoriteTeamId, setFavoriteTeamId] = useState(MT_TEAMS[0].id);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
     setLoading(true);
     const res = await loginUser({ identifier, password });
     setLoading(false);
@@ -42,6 +45,7 @@ export const AuthScreen: React.FC = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
     setLoading(true);
     const res = await registerUser({ username, email, password, favoriteTeamId });
     setLoading(false);
@@ -55,6 +59,25 @@ export const AuthScreen: React.FC = () => {
     setCurrentProfile(res.profile);
     selectHomeTeam(favoriteTeamId);
     setScreen('TITLE');
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    const res = await resetUserPassword({ identifier, newPassword: password });
+    setLoading(false);
+
+    if (res.error) {
+      setErrorMsg(res.error);
+      return;
+    }
+
+    audioManager.playMenuConfirm();
+    setPassword('');
+    setSuccessMsg('Senha redefinida com sucesso! Faça login.');
+    setMode('login');
   };
 
   const handleGuest = () => {
@@ -80,6 +103,44 @@ export const AuthScreen: React.FC = () => {
     fontSize: 14,
     outline: 'none',
   };
+
+  const renderPasswordField = (label: string, placeholder: string) => (
+    <div>
+      <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
+        {label}
+      </div>
+      <div style={{ position: 'relative' }}>
+        <input
+          type={showPassword ? 'text' : 'password'}
+          placeholder={placeholder}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={{ ...inputStyle, paddingRight: 40 }}
+          required
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword((v) => !v)}
+          title={showPassword ? 'Ocultar senha' : 'Visualizar senha'}
+          style={{
+            position: 'absolute',
+            right: 8,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            background: 'transparent',
+            border: 'none',
+            color: '#94a3b8',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            padding: 4,
+          }}
+        >
+          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="ps2-backdrop" style={{ zIndex: 35, justifyContent: 'space-between' }}>
@@ -124,6 +185,7 @@ export const AuthScreen: React.FC = () => {
               onClick={() => {
                 audioManager.playMenuClick();
                 setErrorMsg(null);
+                setSuccessMsg(null);
                 setMode('login');
               }}
             >
@@ -137,6 +199,7 @@ export const AuthScreen: React.FC = () => {
               onClick={() => {
                 audioManager.playMenuClick();
                 setErrorMsg(null);
+                setSuccessMsg(null);
                 setMode('register');
               }}
             >
@@ -160,7 +223,22 @@ export const AuthScreen: React.FC = () => {
             </div>
           )}
 
-          {mode === 'login' ? (
+          {successMsg && (
+            <div
+              style={{
+                padding: '8px 12px',
+                background: 'rgba(34, 197, 94, 0.22)',
+                border: '1px solid #22c55e',
+                color: '#bbf7d0',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {successMsg}
+            </div>
+          )}
+
+          {mode === 'login' && (
             <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
@@ -176,26 +254,39 @@ export const AuthScreen: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
-                  SENHA
-                </div>
-                <input
-                  type="password"
-                  placeholder="Sua senha"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  style={inputStyle}
-                  required
-                />
+              {renderPasswordField('SENHA', 'Sua senha')}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.playMenuClick();
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                    setPassword('');
+                    setMode('forgot');
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#38bdf8',
+                    fontSize: 12,
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Esqueci minha senha
+                </button>
               </div>
 
-              <button type="submit" className="bp-btn bp-btn-green" disabled={loading} style={{ marginTop: 4 }}>
+              <button type="submit" className="bp-btn bp-btn-green" disabled={loading}>
                 <LogIn size={16} />
                 <span>{loading ? 'ENTRANDO...' : 'ENTRAR NO JOGO'}</span>
               </button>
             </form>
-          ) : (
+          )}
+
+          {mode === 'register' && (
             <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div>
                 <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
@@ -225,19 +316,7 @@ export const AuthScreen: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
-                  SENHA
-                </div>
-                <input
-                  type="password"
-                  placeholder="Crie uma senha"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  style={inputStyle}
-                  required
-                />
-              </div>
+              {renderPasswordField('SENHA', 'Crie uma senha')}
 
               <div>
                 <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
@@ -260,6 +339,49 @@ export const AuthScreen: React.FC = () => {
                 <UserPlus size={16} />
                 <span>{loading ? 'CADASTRANDO...' : 'CRIAR CONTA E JOGAR'}</span>
               </button>
+            </form>
+          )}
+
+          {mode === 'forgot' && (
+            <form onSubmit={handleResetPassword} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="font-display" style={{ fontSize: 15, color: '#facc15', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <KeyRound size={16} />
+                <span>REDEFINIR SENHA</span>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 700 }}>
+                  APELIDO OU E-MAIL CADASTRADO
+                </div>
+                <input
+                  type="text"
+                  placeholder="Ex: Cuiabano10 ou email@exemplo.com"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  style={inputStyle}
+                  required
+                />
+              </div>
+
+              {renderPasswordField('NOVA SENHA', 'Digite sua nova senha')}
+
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  className="bp-btn"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    audioManager.playMenuClick();
+                    setErrorMsg(null);
+                    setMode('login');
+                  }}
+                >
+                  <span>VOLTAR</span>
+                </button>
+                <button type="submit" className="bp-btn bp-btn-green" disabled={loading} style={{ flex: 1 }}>
+                  <span>{loading ? 'SALVANDO...' : 'SALVAR SENHA'}</span>
+                </button>
+              </div>
             </form>
           )}
 
