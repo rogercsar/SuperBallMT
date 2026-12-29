@@ -6,13 +6,15 @@ import { audioManager } from '../components/AudioManager';
 import {
   fetchGlobalRanking,
   fetchUserMatches,
+  fetchUserTournaments,
   MatchHistoryRecord,
   refreshUserProfile,
+  TournamentRecord,
   UserProfile,
 } from '../services/database';
 import { useGameStore } from '../store/gameStore';
 
-type ProfileTab = 'matches' | 'ranking';
+type ProfileTab = 'matches' | 'tournaments' | 'ranking';
 
 export const ProfileScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
@@ -21,6 +23,7 @@ export const ProfileScreen: React.FC = () => {
 
   const [tab, setTab] = useState<ProfileTab>('matches');
   const [matches, setMatches] = useState<MatchHistoryRecord[]>([]);
+  const [tournaments, setTournaments] = useState<TournamentRecord[]>([]);
   const [ranking, setRanking] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -28,14 +31,16 @@ export const ProfileScreen: React.FC = () => {
     let active = true;
     const load = async () => {
       setLoading(true);
-      const [refreshed, hist, rank] = await Promise.all([
+      const [refreshed, hist, tourns, rank] = await Promise.all([
         currentProfile?.id ? refreshUserProfile(currentProfile.id) : Promise.resolve(null),
         currentProfile?.id ? fetchUserMatches(currentProfile.id) : Promise.resolve([]),
+        currentProfile?.id ? fetchUserTournaments(currentProfile.id) : Promise.resolve([]),
         fetchGlobalRanking(),
       ]);
       if (!active) return;
       if (refreshed) setCurrentProfile(refreshed);
       setMatches(hist);
+      setTournaments(tourns);
       setRanking(rank);
       setLoading(false);
     };
@@ -149,6 +154,17 @@ export const ProfileScreen: React.FC = () => {
             <span>Últimas Partidas</span>
           </button>
           <button
+            className={`ui-pill ${tab === 'tournaments' ? 'ui-pill-primary' : ''}`}
+            style={{ padding: '6px 14px', fontSize: 12 }}
+            onClick={() => {
+              audioManager.playMenuClick();
+              setTab('tournaments');
+            }}
+          >
+            <Trophy size={13} />
+            <span>Torneios</span>
+          </button>
+          <button
             className={`ui-pill ${tab === 'ranking' ? 'ui-pill-primary' : ''}`}
             style={{ padding: '6px 14px', fontSize: 12 }}
             onClick={() => {
@@ -235,6 +251,100 @@ export const ProfileScreen: React.FC = () => {
                     <div className="tabular" style={{ fontSize: 11, color: '#94a3b8' }}>
                       {m.home_possession}% posse • {m.home_shots}x{m.away_shots} chutes
                     </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : tab === 'tournaments' ? (
+          tournaments.length === 0 ? (
+            <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+              Nenhum campeonato iniciado ainda. Acesse a Copa Mato Grosso no menu principal!
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {tournaments.map((t) => {
+                const club = getTeamById(t.chosen_team_id);
+                const isActive = t.status === 'active';
+                const isChampion = t.current_stage === 'champion' || t.status === 'completed';
+                const statusText = isActive
+                  ? `EM ANDAMENTO (${t.current_stage.toUpperCase()})`
+                  : isChampion
+                    ? 'CAMPEÃO'
+                    : t.status === 'eliminated'
+                      ? 'ELIMINADO'
+                      : 'ENCERRADO';
+                const statusColor = isActive ? '#38bdf8' : isChampion ? '#facc15' : '#f87171';
+
+                const allSlots = [
+                  ...(t.bracket_json?.quartas ?? []).map((s) => ({ fase: 'QF', ...s })),
+                  ...(t.bracket_json?.semi ?? []).map((s) => ({ fase: 'SF', ...s })),
+                  ...(t.bracket_json?.final ?? []).map((s) => ({ fase: 'FN', ...s })),
+                ].filter(
+                  (s) =>
+                    (s.homeId === t.chosen_team_id || s.awayId === t.chosen_team_id) &&
+                    s.winnerId !== undefined
+                );
+
+                return (
+                  <div
+                    key={t.id}
+                    style={{
+                      padding: '10px 12px',
+                      borderBottom: '1px solid rgba(255,255,255,0.08)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <TeamCrest team={club} size={28} />
+                        <div>
+                          <div className="font-display" style={{ fontSize: 15, color: '#fff' }}>
+                            {t.name} • <span style={{ color: '#facc15' }}>{club.name}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: statusColor, fontWeight: 700 }}>{statusText}</div>
+                        </div>
+                      </div>
+                      {isActive && (
+                        <button
+                          className="ui-pill ui-pill-green"
+                          style={{ padding: '5px 12px', fontSize: 11 }}
+                          onClick={() => {
+                            audioManager.playMenuConfirm();
+                            setScreen('COPA_MT');
+                          }}
+                        >
+                          Continuar
+                        </button>
+                      )}
+                    </div>
+
+                    {allSlots.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {allSlots.map((s, i) => {
+                          const h = getTeamById(s.homeId);
+                          const a = getTeamById(s.awayId);
+                          const won = s.winnerId === t.chosen_team_id;
+                          return (
+                            <span
+                              key={i}
+                              className="tabular"
+                              style={{
+                                fontSize: 11,
+                                padding: '3px 10px',
+                                borderRadius: 9999,
+                                background: won ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)',
+                                color: won ? '#86efac' : '#fca5a5',
+                              }}
+                            >
+                              {s.fase}: {h.shortName} {s.homeScore ?? 0}x{s.awayScore ?? 0} {a.shortName}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}

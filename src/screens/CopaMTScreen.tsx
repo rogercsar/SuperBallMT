@@ -127,15 +127,6 @@ export const CopaMTScreen: React.FC = () => {
             ? 'CAMPEÃO DA COPA MT!'
             : 'ELIMINADO';
 
-  const currentMatches: TournamentMatchSlot[] =
-    tournament?.bracket_json
-      ? tournament.current_stage === 'quartas'
-        ? tournament.bracket_json.quartas
-        : tournament.current_stage === 'semi'
-          ? tournament.bracket_json.semi
-          : tournament.bracket_json.final
-      : [];
-
   return (
     <div className="ui-backdrop" style={{ zIndex: 25, padding: '18px 28px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -239,8 +230,31 @@ export const CopaMTScreen: React.FC = () => {
             </span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {currentMatches.map((slot, idx) => renderMatchRow(slot, idx, tournament.status === 'active'))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '64vh', overflowY: 'auto', paddingRight: 4 }}>
+            {tournament.bracket_json?.final && tournament.bracket_json.final.length > 0 && (
+              <>
+                <div style={{ fontSize: 10, color: '#facc15', fontWeight: 700, letterSpacing: 1 }}>FINAL</div>
+                {tournament.bracket_json.final.map((slot, idx) =>
+                  renderMatchRow(slot, idx, tournament.status === 'active' && tournament.current_stage === 'final')
+                )}
+              </>
+            )}
+            {tournament.bracket_json?.semi && tournament.bracket_json.semi.length > 0 && (
+              <>
+                <div style={{ fontSize: 10, color: '#38bdf8', fontWeight: 700, letterSpacing: 1 }}>SEMIFINAL</div>
+                {tournament.bracket_json.semi.map((slot, idx) =>
+                  renderMatchRow(slot, idx, tournament.status === 'active' && tournament.current_stage === 'semi')
+                )}
+              </>
+            )}
+            {tournament.bracket_json?.quartas && tournament.bracket_json.quartas.length > 0 && (
+              <>
+                <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700, letterSpacing: 1 }}>QUARTAS DE FINAL</div>
+                {tournament.bracket_json.quartas.map((slot, idx) =>
+                  renderMatchRow(slot, idx, tournament.status === 'active' && tournament.current_stage === 'quartas')
+                )}
+              </>
+            )}
           </div>
         </div>
       )}

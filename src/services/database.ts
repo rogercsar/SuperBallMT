@@ -347,6 +347,30 @@ export async function fetchGlobalRanking(): Promise<UserProfile[]> {
   return [];
 }
 
+export async function fetchUserTournaments(profileId: string): Promise<TournamentRecord[]> {
+  try {
+    const isUuid = profileId && !profileId.startsWith('local-');
+    if (isUuid) {
+      const { data, error } = await supabase
+        .from('tournaments')
+        .select('*')
+        .eq('profile_id', profileId)
+        .order('created_at', { ascending: false })
+        .limit(10);
+      if (!error && data) return data as TournamentRecord[];
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const raw = localStorage.getItem(LOCAL_TOURNAMENT_KEY);
+    if (raw) return [JSON.parse(raw) as TournamentRecord];
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
 export async function refreshUserProfile(profileId: string): Promise<UserProfile | null> {
   if (!profileId || profileId.startsWith('local-')) return null;
   try {
