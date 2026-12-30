@@ -15,14 +15,31 @@ import { useGameStore } from '../store/gameStore';
 const SAVED_IDENTIFIER_KEY = 'superball_saved_identifier';
 const SAVED_REMEMBER_KEY = 'superball_remember_enabled';
 const SAVED_PROFILE_KEY = 'superball_remembered_profile';
+const SAVED_CRED_KEY = 'superball_saved_auth';
 
-function saveRememberedLogin(identifier: string, profile: UserProfile) {
+function encodeSecret(raw: string): string {
+  try {
+    return btoa(unescape(encodeURIComponent(raw)));
+  } catch {
+    return '';
+  }
+}
+
+function decodeSecret(encoded: string): string {
+  try {
+    return decodeURIComponent(escape(atob(encoded)));
+  } catch {
+    return '';
+  }
+}
+
+function saveRememberedLogin(identifier: string, password: string, profile: UserProfile) {
   try {
     const trimmed = identifier.trim();
     localStorage.setItem(SAVED_REMEMBER_KEY, '1');
     if (trimmed) localStorage.setItem(SAVED_IDENTIFIER_KEY, trimmed);
+    if (password) localStorage.setItem(SAVED_CRED_KEY, encodeSecret(password));
     localStorage.setItem(SAVED_PROFILE_KEY, JSON.stringify(profile));
-    localStorage.removeItem('superball_saved_auth');
   } catch {
     // ignore storage errors
   }
@@ -38,20 +55,26 @@ function saveIdentifierOnly(identifier: string) {
   }
 }
 
-function loadRememberedState(): { enabled: boolean; identifier: string; profile: UserProfile | null } {
+function loadRememberedState(): {
+  enabled: boolean;
+  identifier: string;
+  password: string;
+  profile: UserProfile | null;
+} {
   try {
-    localStorage.removeItem('superball_saved_auth');
     const flag = localStorage.getItem(SAVED_REMEMBER_KEY);
     const enabled = flag !== '0';
     const identifier = enabled ? localStorage.getItem(SAVED_IDENTIFIER_KEY) || '' : '';
+    const rawCred = enabled ? localStorage.getItem(SAVED_CRED_KEY) || '' : '';
+    const password = rawCred ? decodeSecret(rawCred) : '';
     let profile: UserProfile | null = null;
     if (enabled) {
       const raw = localStorage.getItem(SAVED_PROFILE_KEY);
       if (raw) profile = JSON.parse(raw) as UserProfile;
     }
-    return { enabled, identifier, profile };
+    return { enabled, identifier, password, profile };
   } catch {
-    return { enabled: true, identifier: '', profile: null };
+    return { enabled: true, identifier: '', password: '', profile: null };
   }
 }
 
@@ -60,7 +83,7 @@ function clearRememberedLogin() {
     localStorage.setItem(SAVED_REMEMBER_KEY, '0');
     localStorage.removeItem(SAVED_IDENTIFIER_KEY);
     localStorage.removeItem(SAVED_PROFILE_KEY);
-    localStorage.removeItem('superball_saved_auth');
+    localStorage.removeItem(SAVED_CRED_KEY);
   } catch {
     // ignore
   }
@@ -91,12 +114,13 @@ export const AuthScreen: React.FC = () => {
     const saved = loadRememberedState();
     setRememberMe(saved.enabled);
     if (saved.identifier) setIdentifier(saved.identifier);
+    if (saved.password) setPassword(saved.password);
     if (saved.profile) setRememberedProfile(saved.profile);
 
     if (saved.enabled) {
       restoreSessionProfile().then((sessionProfile) => {
         if (!active || !sessionProfile) return;
-        saveRememberedLogin(saved.identifier || sessionProfile.username, sessionProfile);
+        saveRememberedLogin(saved.identifier || sessionProfile.username, saved.password, sessionProfile);
         setCurrentProfile(sessionProfile);
         if (sessionProfile.favorite_team_id) selectHomeTeam(sessionProfile.favorite_team_id);
         setScreen('TITLE');
@@ -126,7 +150,7 @@ export const AuthScreen: React.FC = () => {
       setErrorMsg(res.error || 'Erro ao entrar.');
       return;
     }
-    if (rememberMe) saveRememberedLogin(identifier, res.profile);
+    if (rememberMe) saveRememberedLogin(identifier, password, res.profile);
     else clearRememberedLogin();
     audioManager.playMenuConfirm();
     setCurrentProfile(res.profile);
@@ -152,7 +176,7 @@ export const AuthScreen: React.FC = () => {
       setErrorMsg(res.error || 'Erro ao cadastrar.');
       return;
     }
-    if (rememberMe) saveRememberedLogin(username || email, res.profile);
+    if (rememberMe) saveRememberedLogin(username || email, password, res.profile);
     else clearRememberedLogin();
     audioManager.playMenuConfirm();
     setCurrentProfile(res.profile);
