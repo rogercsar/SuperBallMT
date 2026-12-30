@@ -124,15 +124,24 @@ export const PauseScreen: React.FC = () => {
       {/* Clean Floating Score Header */}
       <div style={{ textAlign: 'center' }}>
         <div style={{ fontSize: 11, color: '#aeb9ad', letterSpacing: 2, marginBottom: 8 }}>
-          PAUSA • {activePlayScreen === 'TRAINING' ? 'TREINO' : halfLabel}
+          PAUSA • {activePlayScreen === 'TRAINING' ? 'TREINO LIVRE' : halfLabel}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <TeamCrest team={homeTeam} size={34} />
-          <span className="font-display tabular" style={{ fontSize: 28, color: '#e8b84b' }}>
-            {homeTeam.shortName} {homeScore} - {awayScore} {awayTeam.shortName}
-          </span>
-          <TeamCrest team={awayTeam} size={34} />
-        </div>
+        {activePlayScreen === 'TRAINING' ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <TeamCrest team={homeTeam} size={34} />
+            <span className="font-display" style={{ fontSize: 26, color: '#e8b84b' }}>
+              {homeTeam.name}
+            </span>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <TeamCrest team={homeTeam} size={34} />
+            <span className="font-display tabular" style={{ fontSize: 28, color: '#e8b84b' }}>
+              {homeTeam.shortName} {homeScore} - {awayScore} {awayTeam.shortName}
+            </span>
+            <TeamCrest team={awayTeam} size={34} />
+          </div>
+        )}
       </div>
 
       {/* Clean Centered Borderless Text Menu */}
