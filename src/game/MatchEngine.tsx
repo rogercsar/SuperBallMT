@@ -3074,9 +3074,15 @@ export const MatchEngine: React.FC = () => {
       autoSwitchCooldownRef.current = Math.max(0, autoSwitchCooldownRef.current - dt);
     }
 
+    const homeOwnGoalZ = -homeAttackDirRef.current * HALF_L;
+    const ballNearHomeGoal = Math.abs(ballPos.current.z - homeOwnGoalZ) < 30;
+
     for (let idx = 0; idx < playersRef.current.length; idx++) {
       const p = playersRef.current[idx];
-      if (p.isGK || p.sentOff) continue;
+      if (p.sentOff) continue;
+      if (p.isGK && (isTraining || p.team !== 'home' || !ballNearHomeGoal || gkHoldRef.current)) {
+        continue;
+      }
       if (
         isTraining &&
         !isPlayerVisibleInTraining(p, activeDrill, tChallenge?.pressureDefenders ?? 0)
@@ -3105,7 +3111,7 @@ export const MatchEngine: React.FC = () => {
       if (
         dribblerOwner &&
         dribblerOwner.team === 'home' &&
-        !dribblerOwner.isGK &&
+        (!dribblerOwner.isGK || !gkHoldRef.current) &&
         !dribblerOwner.sentOff &&
         dribblerOwner.index !== controlledIdxRef.current
       ) {
@@ -3209,7 +3215,7 @@ export const MatchEngine: React.FC = () => {
         !trainingAttemptStartedRef.current &&
         (activeDrill === 'free_kick' || activeDrill === 'corner' || activeDrill === 'penalty');
 
-      if (isControlled || isControlledP2) {
+      if ((isControlled || isControlledP2) && !(gkHoldRef.current && gkHoldRef.current.idx === idx)) {
         const uX = isControlled ? inX : p2InX;
         const uZ = isControlled ? inZ : p2InZ;
         const uSprint = isControlled ? sprint : p2Sprint;
@@ -3256,8 +3262,12 @@ export const MatchEngine: React.FC = () => {
         const ownGoalZ = -teamAttackDir * HALF_L;
         const distBallToGoal = Math.abs(ballPos.current.z - ownGoalZ);
         const ballInBox = distBallToGoal < 19 && Math.abs(ballPos.current.x) < 22;
+        const insidePenaltyArea = distBallToGoal < 16.5 && Math.abs(ballPos.current.x) < 20.1;
         const looseInBox =
-          ballInBox && dribblerOwner === null && ballPos.current.y < 1.8 && ballVel.current.length() < 12;
+          (ballInBox || (!isTraining && distBallToGoal < 26 && p.pos.distanceTo(ballPos.current) < 11)) &&
+          dribblerOwner === null &&
+          ballPos.current.y < 1.8 &&
+          ballVel.current.length() < 12;
         const oppHasBallInBox =
           ballInBox && (dribblerOwner === null || dribblerOwner.team !== p.team);
         const gkStat = 0.85 + (p.data.ovr / 100) * 0.3;
@@ -3345,7 +3355,7 @@ export const MatchEngine: React.FC = () => {
             ) {
               const isFootBackpass =
                 lastTouchTeam.current === p.team && lastTouchWasFootPassRef.current;
-              if (isFootBackpass) {
+              if (isFootBackpass || !insidePenaltyArea) {
                 aiKickCooldownRef.current = 0.65;
                 kickGraceTimerRef.current = 0.3;
                 lastTouchWasFootPassRef.current = false;
