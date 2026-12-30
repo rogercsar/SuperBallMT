@@ -27,6 +27,9 @@ export const KitSelectScreen: React.FC = () => {
   const awayKit = awayTeam.kits[awayKitIndex] ?? awayTeam.kits[0];
 
   const cycleKit = (side: 'home' | 'away', dir: -1 | 1) => {
+    if (isP2P && ((p2pRole === 'host' && side !== 'home') || (p2pRole === 'guest' && side !== 'away'))) {
+      return;
+    }
     audioManager.playMenuClick();
     if (side === 'home') {
       const next = (homeKitIndex + dir + 3) % 3;
@@ -62,7 +65,7 @@ export const KitSelectScreen: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusedSide, homeKitIndex, awayKitIndex]);
+  }, [focusedSide, homeKitIndex, awayKitIndex, isP2P, p2pRole]);
 
   const renderSide = (side: 'home' | 'away') => {
     const isHome = side === 'home';
@@ -96,6 +99,8 @@ export const KitSelectScreen: React.FC = () => {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
+            type="button"
+            aria-label="Uniforme anterior"
             className="ui-pill"
             style={{ padding: 6 }}
             onClick={(e) => {
@@ -116,6 +121,8 @@ export const KitSelectScreen: React.FC = () => {
           </div>
 
           <button
+            type="button"
+            aria-label="Próximo uniforme"
             className="ui-pill"
             style={{ padding: 6 }}
             onClick={(e) => {

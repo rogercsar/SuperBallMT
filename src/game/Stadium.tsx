@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { getStadiumTheme } from '../data/stadiums';
 import { useGameStore } from '../store/gameStore';
@@ -58,6 +58,12 @@ export const Stadium: React.FC = () => {
     [theme]
   );
 
+  useEffect(() => {
+    return () => {
+      sponsorTextures.forEach((t) => t.dispose());
+    };
+  }, [sponsorTextures]);
+
   const boardPositions = useMemo(() => {
     const items: Array<{ x: number; z: number; rotY: number; texIdx: number }> = [];
     for (let i = 0; i < 8; i++) {
@@ -83,7 +89,7 @@ export const Stadium: React.FC = () => {
 
       {/* Advertising Boards */}
       {boardPositions.map((b, idx) => (
-        <mesh key={`${theme.id}-${idx}`} position={[b.x, 0.75, b.z]} rotation={[0, b.rotY, 0]} castShadow>
+        <mesh key={`${theme.id}-${idx}`} position={[b.x, 0.75, b.z]} rotation={[0, b.rotY, 0]}>
           <boxGeometry args={[10.5, 1.35, 0.25]} />
           <meshStandardMaterial map={sponsorTextures[b.texIdx]} roughness={0.4} />
         </mesh>

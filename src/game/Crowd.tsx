@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -6,6 +6,7 @@ import { getTeamById } from '../data/teams';
 import { HALF_L, HALF_W } from './Pitch';
 import { useMatchStore } from '../store/matchStore';
 import { useGameStore } from '../store/gameStore';
+import { createSeededRng } from './sim/math';
 
 interface SpectatorData {
   x: number;
@@ -44,7 +45,7 @@ function tintSpectatorMaterial(
   const label = `${meshName} ${std.name || ''}`.toLowerCase();
 
   // Preserve skin, hair, eyes, and shoes; tint shirts/jackets/dresses in team colors
-  const isBodyOrShoe = /skin|face|head|hair|eye|shoe|boot|sneaker|hand|arm|leg|pant|short|jean|skin/i.test(
+  const isBodyOrShoe = /skin|face|head|hair|eye|shoe|boot|sneaker|hand|arm|leg|pant|short|jean/i.test(
     label
   );
   if (!isBodyOrShoe && std.color) {
@@ -60,23 +61,30 @@ const CrowdModelBatch: React.FC<{
   team: 'home' | 'away';
 }> = ({ url, spectators, teamColorHex, team }) => {
   const gltf = useGLTF(url);
-  const goalBanner = useMatchStore((s) => s.goalBanner);
-  const ballOwner = useMatchStore((s) => s.ballOwner);
 
-  const parts = useMemo(() => {
+  const { parts, disposableMats } = useMemo(() => {
     const list: {
       geometry: THREE.BufferGeometry;
       material: THREE.Material | THREE.Material[];
       localMatrix: THREE.Matrix4;
     }[] = [];
+    const mats: THREE.Material[] = [];
     const teamColor = new THREE.Color(teamColorHex);
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         const tintedMat = Array.isArray(mesh.material)
-          ? mesh.material.map((m) => tintSpectatorMaterial(m, mesh.name, teamColor))
-          : tintSpectatorMaterial(mesh.material, mesh.name, teamColor);
+          ? mesh.material.map((m) => {
+              const c = tintSpectatorMaterial(m, mesh.name, teamColor);
+              mats.push(c);
+              return c;
+            })
+          : (() => {
+              const c = tintSpectatorMaterial(mesh.material, mesh.name, teamColor);
+              mats.push(c);
+              return c;
+            })();
 
         list.push({
           geometry: mesh.geometry,
@@ -85,15 +93,35 @@ const CrowdModelBatch: React.FC<{
         });
       }
     });
-    return list;
+    return { parts: list, disposableMats: mats };
   }, [gltf.scene, teamColorHex]);
+
+  useEffect(() => {
+    return () => {
+      disposableMats.forEach((m) => m.dispose());
+    };
+  }, [disposableMats]);
 
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const finalMat = useMemo(() => new THREE.Matrix4(), []);
+  const accumRef = useRef(0);
+  const initializedRef = useRef(false);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
+    const screen = useGameStore.getState().screen;
+    const isLive = screen === 'MATCH' || screen === 'TRAINING';
+    // Populate once immediately, then throttle updates and freeze while paused/in menus
+    if (initializedRef.current) {
+      if (!isLive) return;
+      accumRef.current += delta;
+      if (accumRef.current < 0.04) return;
+      accumRef.current = 0;
+    }
+    initializedRef.current = true;
+
     const t = clock.getElapsedTime();
+    const { goalBanner, ballOwner } = useMatchStore.getState();
 
     const isCelebratingGoal = goalBanner?.active && goalBanner.team === team;
     const isRivalGoal = goalBanner?.active && goalBanner.team !== team;
@@ -167,6 +195,7 @@ const CrowdContent: React.FC = () => {
   }, [graphicsQuality]);
 
   const { homeBuckets, awayBuckets } = useMemo(() => {
+    const rng = createSeededRng(202607);
     const hMap: SpectatorData[][] = activeModels.map(() => []);
     const aMap: SpectatorData[][] = activeModels.map(() => []);
     let counter = 0;
@@ -188,9 +217,9 @@ const CrowdContent: React.FC = () => {
         y,
         z,
         rotY,
-        phase: Math.random() * Math.PI * 2,
-        speed: 2.6 + Math.random() * 2.2,
-        scale: 0.95 + Math.random() * 0.12,
+        phase: rng() * Math.PI * 2,
+        speed: 2.6 + rng() * 2.2,
+        scale: 0.95 + rng() * 0.12,
         team,
       };
       if (team === 'home') hMap[bucketIdx].push(item);
@@ -203,12 +232,12 @@ const CrowdContent: React.FC = () => {
         const x = side * (HALF_W + 10.5 + row * 2.1);
         const y = 1.42 + row * 2.6;
         for (let z = -HALF_L + 3; z <= HALF_L - 3; z += step) {
-          if (Math.random() < 0.04) continue;
+          if (rng() < 0.04) continue;
           const team: 'home' | 'away' = z <= 0 ? 'home' : 'away';
           pushSpectator(
-            x + (Math.random() - 0.5) * 0.35,
+            x + (rng() - 0.5) * 0.35,
             y,
-            z + (Math.random() - 0.5) * 0.35,
+            z + (rng() - 0.5) * 0.35,
             side === -1 ? Math.PI / 2 : -Math.PI / 2,
             team
           );
@@ -223,11 +252,11 @@ const CrowdContent: React.FC = () => {
         const z = end * (HALF_L + 10.5 + row * 2.1);
         const y = 1.42 + row * 2.6;
         for (let x = -HALF_W + 3; x <= HALF_W - 3; x += step) {
-          if (Math.random() < 0.04) continue;
+          if (rng() < 0.04) continue;
           pushSpectator(
-            x + (Math.random() - 0.5) * 0.35,
+            x + (rng() - 0.5) * 0.35,
             y,
-            z + (Math.random() - 0.5) * 0.35,
+            z + (rng() - 0.5) * 0.35,
             end === -1 ? 0 : Math.PI,
             team
           );

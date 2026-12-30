@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PlayerAnimState, PlayerModel } from './PlayerModel';
 import { HALF_L, HALF_W } from './Pitch';
+import { useMatchStore } from '../store/matchStore';
 
 const REFEREE_KIT = {
   shirt: '#0f172a',
@@ -31,6 +32,8 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
   const refGroup = useRef<THREE.Group>(null);
   const line1Group = useRef<THREE.Group>(null);
   const line2Group = useRef<THREE.Group>(null);
+  const flag1Ref = useRef<THREE.Group>(null);
+  const flag2Ref = useRef<THREE.Group>(null);
 
   const refAnim = useRef<PlayerAnimState>({ isMoving: false, speedRatio: 1, isKicking: false });
   const line1Anim = useRef<PlayerAnimState>({ isMoving: false, speedRatio: 1, isKicking: false });
@@ -40,10 +43,14 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
     if (isPaused) return;
     const dt = Math.min(delta, 0.05);
     const ball = ballPosRef.current;
+    const flagSide = useMatchStore.getState().offsideFlagSide;
 
-    // Main Referee: follows play smoothly and faces movement/ball
     if (refGroup.current) {
-      const targetX = THREE.MathUtils.clamp(ball.x + (ball.x > 0 ? -7 : 7), -HALF_W + 3, HALF_W - 3);
+      const targetX = THREE.MathUtils.clamp(
+        ball.x + (ball.x > 0 ? -7 : 7),
+        -HALF_W + 3,
+        HALF_W - 3
+      );
       const targetZ = THREE.MathUtils.clamp(ball.z - 6, -HALF_L + 4, HALF_L - 4);
       const pos = refGroup.current.position;
       const dx = targetX - pos.x;
@@ -53,8 +60,7 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
         const speed = Math.min(5.8, dist * 2.0);
         pos.x += (dx / dist) * speed * dt;
         pos.z += (dz / dist) * speed * dt;
-        const targetRot = Math.atan2(dx, dz);
-        refGroup.current.rotation.y = targetRot;
+        refGroup.current.rotation.y = Math.atan2(dx, dz);
         refAnim.current.isMoving = true;
         refAnim.current.speedRatio = speed / 5.5;
       } else {
@@ -63,7 +69,6 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
       }
     }
 
-    // Assistant Referee 1 (Left touchline, turns toward running direction!)
     if (line1Group.current) {
       const targetZ = THREE.MathUtils.clamp(ball.z, -HALF_L + 1, 0);
       const pos = line1Group.current.position;
@@ -71,18 +76,15 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
       if (Math.abs(dz) > 0.35) {
         const speed = Math.min(6.2, Math.abs(dz) * 2.8);
         pos.z += Math.sign(dz) * speed * dt;
-        // Turn toward +Z (0) or -Z (PI) while running along touchline
         line1Group.current.rotation.y = dz > 0 ? 0 : Math.PI;
         line1Anim.current.isMoving = true;
         line1Anim.current.speedRatio = speed / 5.5;
       } else {
-        // Face pitch (+X) when watching play
         line1Group.current.rotation.y = Math.PI / 2;
         line1Anim.current.isMoving = false;
       }
     }
 
-    // Assistant Referee 2 (Right touchline, turns toward running direction!)
     if (line2Group.current) {
       const targetZ = THREE.MathUtils.clamp(ball.z, 0, HALF_L - 1);
       const pos = line2Group.current.position;
@@ -94,24 +96,29 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
         line2Anim.current.isMoving = true;
         line2Anim.current.speedRatio = speed / 5.5;
       } else {
-        // Face pitch (-X) when watching play
         line2Group.current.rotation.y = -Math.PI / 2;
         line2Anim.current.isMoving = false;
       }
+    }
+
+    // Raise assistant referee flag straight up on offside call
+    if (flag1Ref.current) {
+      flag1Ref.current.rotation.x = flagSide === 'left' ? -1.15 : 0.35;
+    }
+    if (flag2Ref.current) {
+      flag2Ref.current.rotation.x = flagSide === 'right' ? -1.15 : 0.35;
     }
   });
 
   return (
     <group>
-      {/* Main Referee (no overhead name) */}
       <group ref={refGroup} position={[-6, 0, -4]}>
         <PlayerModel role="referee" kit={REFEREE_KIT} animStateRef={refAnim} />
       </group>
 
-      {/* Linesman 1 (Left Touchline, no overhead name) */}
       <group ref={line1Group} position={[-HALF_W - 1.3, 0, -18]}>
         <PlayerModel role="referee" kit={LINESMAN_KIT} animStateRef={line1Anim} />
-        <group position={[0.36, 1.05, 0.22]} rotation={[0.35, 0, 0]}>
+        <group ref={flag1Ref} position={[0.36, 1.05, 0.22]} rotation={[0.35, 0, 0]}>
           <mesh position={[0, 0.35, 0]}>
             <cylinderGeometry args={[0.02, 0.02, 0.72, 6]} />
             <meshStandardMaterial color="#f8fafc" />
@@ -123,10 +130,9 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
         </group>
       </group>
 
-      {/* Linesman 2 (Right Touchline, no overhead name) */}
       <group ref={line2Group} position={[HALF_W + 1.3, 0, 18]}>
         <PlayerModel role="referee" kit={LINESMAN_KIT} animStateRef={line2Anim} />
-        <group position={[0.36, 1.05, 0.22]} rotation={[0.35, 0, 0]}>
+        <group ref={flag2Ref} position={[0.36, 1.05, 0.22]} rotation={[0.35, 0, 0]}>
           <mesh position={[0, 0.35, 0]}>
             <cylinderGeometry args={[0.02, 0.02, 0.72, 6]} />
             <meshStandardMaterial color="#f8fafc" />

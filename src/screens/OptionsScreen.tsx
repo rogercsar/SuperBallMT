@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Volume2, Sliders, Gamepad2, Radio, Play, Square, ArrowLeft } from 'lucide-react';
 import { RADIO_STATIONS } from '../data/radios';
 import { SKY_OPTIONS } from '../data/skys';
-import { audioManager } from '../components/AudioManager';
+import { audioManager, useAudioStatusStore } from '../components/AudioManager';
 import { DifficultyLevel, GamepadPreset, GraphicsQuality, InputDeviceMode, useGameStore } from '../store/gameStore';
 
 type OptionsTab = 'audio' | 'gameplay' | 'controls';
@@ -18,6 +18,8 @@ export const OptionsScreen: React.FC = () => {
 
   const [tab, setTab] = useState<OptionsTab>('audio');
   const [connectedGamepad, setConnectedGamepad] = useState<string | null>(null);
+  const radioStatus = useAudioStatusStore((s) => s.radioStatus);
+  const radioError = useAudioStatusStore((s) => s.radioError);
 
   useEffect(() => {
     if (tab !== 'controls') return;
@@ -205,6 +207,15 @@ export const OptionsScreen: React.FC = () => {
                   Tocar
                 </button>
               </div>
+              {radioStatus === 'loading' && (
+                <div style={{ fontSize: 11, color: '#facc15' }}>Conectando à rádio online...</div>
+              )}
+              {radioStatus === 'playing' && (
+                <div style={{ fontSize: 11, color: '#4ade80' }}>Rádio transmitindo ao vivo.</div>
+              )}
+              {radioStatus === 'error' && radioError && (
+                <div role="alert" style={{ fontSize: 11, color: '#fca5a5' }}>{radioError}</div>
+              )}
             </div>
           </div>
         )}
@@ -426,25 +437,27 @@ export const OptionsScreen: React.FC = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 12 }}>
               <div>
-                <div style={{ color: '#facc15', fontWeight: 700, marginBottom: 4 }}>TECLADO (JOGADOR 1)</div>
+                <div style={{ color: '#facc15', fontWeight: 700, marginBottom: 4 }}>TECLADO (P1 / P2 LOCAL)</div>
                 <div style={{ color: '#cbd5e1', lineHeight: 1.7 }}>
-                  <b>Espaço/X:</b> Passe/Bote/Carrinho • <b>Shift/K:</b> Chute<br />
-                  <b>F/Z:</b> Cruzamento • <b>G:</b> Lançamento • <b>T:</b> Tabelinha • <b>E:</b> Correr • <b>Q:</b> Trocar
+                  <b>P1:</b> Espaço/X Passe • Shift/K Chute • F/Z Cruz. • G Lançamento<br />
+                  <b>Extras:</b> T Tabelinha • V Drible • E Correr • Q Trocar • C Câmera • P/Esc Pausa<br />
+                  <b>P2:</b> M/Num0 Passe • ,/Num1 Chute • ./Num2 Cruz. • ;/Num4 Lanç. • //Num3 Trocar
                 </div>
               </div>
               <div>
-                <div style={{ color: '#38bdf8', fontWeight: 700, marginBottom: 4 }}>CONTROLE USB / BLUETOOTH</div>
+                <div style={{ color: '#38bdf8', fontWeight: 700, marginBottom: 4 }}>
+                  CONTROLE USB / BLUETOOTH ({options.gamepadPreset === 'classic_pes' ? 'PES CLÁSSICO' : 'PADRÃO'})
+                </div>
                 <div style={{ color: '#cbd5e1', lineHeight: 1.7 }}>
-                  <b>Analógico / D-Pad:</b> Mover • <b>R1/R2:</b> Correr • <b>L1:</b> Trocar<br />
-                  <b>✕ / A:</b> Passe/Bote • <b>□ / X:</b> Chute • <b>◯ / B:</b> Cruzamento • <b>△ / Y:</b> Lançamento
+                  <b>Analógico / D-Pad:</b> Mover • <b>R1/R2:</b> Correr • <b>L1:</b> Trocar • <b>L2:</b> Drible<br />
+                  <b>✕/A:</b> Passe • <b>□/X:</b> Chute • <b>{options.gamepadPreset === 'classic_pes' ? '△/Y' : '◯/B'}:</b> Cruzamento • <b>{options.gamepadPreset === 'classic_pes' ? '◯/B' : '△/Y'}:</b> Lanç.<br />
+                  <b>Select:</b> Câmera • <b>Start:</b> Pausa
                 </div>
               </div>
             </div>
           </div>
         )}
       </div>
-
-      <div />
     </div>
   );
 };

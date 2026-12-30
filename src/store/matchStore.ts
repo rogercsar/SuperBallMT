@@ -12,6 +12,14 @@ export interface MatchStats {
   awayShots: number;
   homePossessionTicks: number;
   awayPossessionTicks: number;
+  homeFouls: number;
+  awayFouls: number;
+  homeYellowCards: number;
+  awayYellowCards: number;
+  homeRedCards: number;
+  awayRedCards: number;
+  homeOffsides: number;
+  awayOffsides: number;
 }
 
 export type MatchHalf = 1 | 2 | 3 | 4 | 'PEN';
@@ -25,11 +33,20 @@ export interface PenaltyState {
   winner: 'home' | 'away' | null;
 }
 
+export interface CardRecord {
+  yellows: number;
+  sentOff: boolean;
+}
+
 interface MatchState {
   homeScore: number;
   awayScore: number;
-  elapsedSeconds: number; // 0..90*60 virtual or real match seconds
+  elapsedSeconds: number;
+  stoppageMinutes: number;
   half: MatchHalf;
+  homeSubsUsed: number;
+  awaySubsUsed: number;
+  sentOffKeys: string[];
   penalties: PenaltyState | null;
   replayActive: boolean;
   skipReplayNonce: number;
@@ -55,6 +72,7 @@ interface MatchState {
   } | null;
   kickPower: number;
   isSprinting: boolean;
+  offsideFlagSide: 'left' | 'right' | null;
   stats: MatchStats;
   radarDots: RadarDot[];
 
@@ -63,8 +81,12 @@ interface MatchState {
   clearGoalBanner: () => void;
   setEventBanner: (banner: { label: string; teamShort: string; color: string } | null) => void;
   addShot: (team: 'home' | 'away') => void;
+  addFoul: (team: 'home' | 'away') => void;
+  addCard: (team: 'home' | 'away', card: 'yellow' | 'red', playerKey?: string) => void;
+  addOffside: (team: 'home' | 'away') => void;
   recordPossession: (team: 'home' | 'away') => void;
-  setElapsedSeconds: (seconds: MatchHalf | number, half?: MatchHalf) => void;
+  recordSubstitution: (team: 'home' | 'away') => void;
+  setElapsedSeconds: (seconds: number, half?: MatchHalf, stoppageMinutes?: number) => void;
   setPenalties: (penalties: PenaltyState | null) => void;
   setReplayActive: (active: boolean) => void;
   triggerSkipReplay: () => void;
@@ -74,14 +96,35 @@ interface MatchState {
   ) => void;
   setKickPower: (power: number) => void;
   setSprinting: (sprinting: boolean) => void;
+  setOffsideFlagSide: (side: 'left' | 'right' | null) => void;
   setRadarDots: (dots: RadarDot[]) => void;
+  applyRemoteSnapshot: (partial: Partial<MatchState>) => void;
 }
+
+const initialStats = (): MatchStats => ({
+  homeShots: 0,
+  awayShots: 0,
+  homePossessionTicks: 1,
+  awayPossessionTicks: 1,
+  homeFouls: 0,
+  awayFouls: 0,
+  homeYellowCards: 0,
+  awayYellowCards: 0,
+  homeRedCards: 0,
+  awayRedCards: 0,
+  homeOffsides: 0,
+  awayOffsides: 0,
+});
 
 export const useMatchStore = create<MatchState>((set) => ({
   homeScore: 0,
   awayScore: 0,
   elapsedSeconds: 0,
+  stoppageMinutes: 0,
   half: 1,
+  homeSubsUsed: 0,
+  awaySubsUsed: 0,
+  sentOffKeys: [],
   penalties: null,
   replayActive: false,
   skipReplayNonce: 0,
@@ -93,12 +136,8 @@ export const useMatchStore = create<MatchState>((set) => ({
   ballOwner: null,
   kickPower: 0,
   isSprinting: false,
-  stats: {
-    homeShots: 0,
-    awayShots: 0,
-    homePossessionTicks: 1,
-    awayPossessionTicks: 1,
-  },
+  offsideFlagSide: null,
+  stats: initialStats(),
   radarDots: [],
 
   resetMatch: () =>
@@ -106,7 +145,11 @@ export const useMatchStore = create<MatchState>((set) => ({
       homeScore: 0,
       awayScore: 0,
       elapsedSeconds: 0,
+      stoppageMinutes: 0,
       half: 1,
+      homeSubsUsed: 0,
+      awaySubsUsed: 0,
+      sentOffKeys: [],
       penalties: null,
       replayActive: false,
       goalBanner: null,
@@ -114,12 +157,8 @@ export const useMatchStore = create<MatchState>((set) => ({
       ballOwner: null,
       kickPower: 0,
       isSprinting: false,
-      stats: {
-        homeShots: 0,
-        awayShots: 0,
-        homePossessionTicks: 1,
-        awayPossessionTicks: 1,
-      },
+      offsideFlagSide: null,
+      stats: initialStats(),
       radarDots: [],
     }),
 
@@ -136,7 +175,6 @@ export const useMatchStore = create<MatchState>((set) => ({
     })),
 
   clearGoalBanner: () => set({ goalBanner: null }),
-
   setEventBanner: (eventBanner) => set({ eventBanner }),
 
   addShot: (team) =>
@@ -145,6 +183,51 @@ export const useMatchStore = create<MatchState>((set) => ({
         ...state.stats,
         homeShots: team === 'home' ? state.stats.homeShots + 1 : state.stats.homeShots,
         awayShots: team === 'away' ? state.stats.awayShots + 1 : state.stats.awayShots,
+      },
+    })),
+
+  addFoul: (team) =>
+    set((state) => ({
+      stats: {
+        ...state.stats,
+        homeFouls: team === 'home' ? state.stats.homeFouls + 1 : state.stats.homeFouls,
+        awayFouls: team === 'away' ? state.stats.awayFouls + 1 : state.stats.awayFouls,
+      },
+    })),
+
+  addCard: (team, card, playerKey) =>
+    set((state) => ({
+      sentOffKeys:
+        card === 'red' && playerKey && !state.sentOffKeys.includes(playerKey)
+          ? [...state.sentOffKeys, playerKey]
+          : state.sentOffKeys,
+      stats: {
+        ...state.stats,
+        homeYellowCards:
+          team === 'home' && card === 'yellow'
+            ? state.stats.homeYellowCards + 1
+            : state.stats.homeYellowCards,
+        awayYellowCards:
+          team === 'away' && card === 'yellow'
+            ? state.stats.awayYellowCards + 1
+            : state.stats.awayYellowCards,
+        homeRedCards:
+          team === 'home' && card === 'red'
+            ? state.stats.homeRedCards + 1
+            : state.stats.homeRedCards,
+        awayRedCards:
+          team === 'away' && card === 'red'
+            ? state.stats.awayRedCards + 1
+            : state.stats.awayRedCards,
+      },
+    })),
+
+  addOffside: (team) =>
+    set((state) => ({
+      stats: {
+        ...state.stats,
+        homeOffsides: team === 'home' ? state.stats.homeOffsides + 1 : state.stats.homeOffsides,
+        awayOffsides: team === 'away' ? state.stats.awayOffsides + 1 : state.stats.awayOffsides,
       },
     })),
 
@@ -163,22 +246,62 @@ export const useMatchStore = create<MatchState>((set) => ({
       },
     })),
 
-  setElapsedSeconds: (seconds, half) =>
-    set({ elapsedSeconds: Number(seconds), half: half ?? 1 }),
+  recordSubstitution: (team) =>
+    set((state) => ({
+      homeSubsUsed: team === 'home' ? state.homeSubsUsed + 1 : state.homeSubsUsed,
+      awaySubsUsed: team === 'away' ? state.awaySubsUsed + 1 : state.awaySubsUsed,
+    })),
+
+  setElapsedSeconds: (seconds, half, stoppageMinutes) =>
+    set((state) => {
+      const nextSec = Math.floor(seconds);
+      const nextHalf = half ?? state.half;
+      const nextStop = stoppageMinutes ?? state.stoppageMinutes;
+      if (
+        state.elapsedSeconds === nextSec &&
+        state.half === nextHalf &&
+        state.stoppageMinutes === nextStop
+      ) {
+        return state;
+      }
+      return {
+        elapsedSeconds: nextSec,
+        half: nextHalf,
+        stoppageMinutes: nextStop,
+      };
+    }),
+
   setPenalties: (penalties) => set({ penalties }),
   setReplayActive: (replayActive) => set({ replayActive }),
   triggerSkipReplay: () => set((s) => ({ skipReplayNonce: s.skipReplayNonce + 1 })),
 
   setSelectedPlayerInfo: (name, number, stamina) =>
-    set({
-      selectedPlayerName: name,
-      selectedPlayerNumber: number,
-      selectedPlayerStamina: stamina,
+    set((state) => {
+      const rounded = Math.round(stamina);
+      if (
+        state.selectedPlayerName === name &&
+        state.selectedPlayerNumber === number &&
+        state.selectedPlayerStamina === rounded
+      ) {
+        return state;
+      }
+      return {
+        selectedPlayerName: name,
+        selectedPlayerNumber: number,
+        selectedPlayerStamina: rounded,
+      };
     }),
 
   setBallOwner: (ballOwner) => set({ ballOwner }),
-
-  setKickPower: (power) => set({ kickPower: power }),
-  setSprinting: (sprinting) => set({ isSprinting: sprinting }),
-  setRadarDots: (dots) => set({ radarDots: dots }),
+  setKickPower: (power) =>
+    set((state) => {
+      const rounded = Math.round(power * 100) / 100;
+      return state.kickPower === rounded ? state : { kickPower: rounded };
+    }),
+  setSprinting: (sprinting) =>
+    set((state) => (state.isSprinting === sprinting ? state : { isSprinting: sprinting })),
+  setOffsideFlagSide: (offsideFlagSide) =>
+    set((state) => (state.offsideFlagSide === offsideFlagSide ? state : { offsideFlagSide })),
+  setRadarDots: (radarDots) => set({ radarDots }),
+  applyRemoteSnapshot: (partial) => set(partial),
 }));

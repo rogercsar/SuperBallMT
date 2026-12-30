@@ -1,18 +1,30 @@
-import React, { Suspense, useMemo } from 'react';
+import React, { Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { TurfType, useGameStore } from '../store/gameStore';
 import { getStadiumTheme } from '../data/stadiums';
 import { FOOTBALL_PATHS } from './AssetLoader';
+import {
+  PITCH_WIDTH,
+  PITCH_LENGTH,
+  HALF_W,
+  HALF_L,
+  GOAL_WIDTH,
+  GOAL_HALF_W,
+  GOAL_HEIGHT,
+  GOAL_DEPTH,
+} from './sim/physics';
 
-export const PITCH_WIDTH = 64;
-export const PITCH_LENGTH = 100;
-export const HALF_W = PITCH_WIDTH / 2;
-export const HALF_L = PITCH_LENGTH / 2;
-export const GOAL_WIDTH = 7.32;
-export const GOAL_HALF_W = GOAL_WIDTH / 2;
-export const GOAL_HEIGHT = 2.44;
-export const GOAL_DEPTH = 2.2;
+export {
+  PITCH_WIDTH,
+  PITCH_LENGTH,
+  HALF_W,
+  HALF_L,
+  GOAL_WIDTH,
+  GOAL_HALF_W,
+  GOAL_HEIGHT,
+  GOAL_DEPTH,
+};
 
 const LINE_Y = 0.02;
 const LINE_THICK = 0.16;
@@ -151,10 +163,11 @@ const GLTFGoal: React.FC<{
   netColor?: string;
 }> = ({ zPos, flip = false, postColor = '#f8fafc', netColor = '#e2e8f0' }) => {
   const gltf = useGLTF(FOOTBALL_PATHS.goal);
-  const cloned = useMemo(() => {
+  const { cloned, mats } = useMemo(() => {
     const c = gltf.scene.clone(true);
     const pCol = new THREE.Color(postColor);
     const nCol = new THREE.Color(netColor);
+    const created: THREE.Material[] = [];
     c.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         const mesh = o as THREE.Mesh;
@@ -166,11 +179,18 @@ const GLTFGoal: React.FC<{
             mat.color.lerp(isNet ? nCol : pCol, 0.55);
           }
           mesh.material = mat;
+          created.push(mat);
         }
       }
     });
-    return c;
+    return { cloned: c, mats: created };
   }, [gltf.scene, postColor, netColor]);
+
+  useEffect(() => {
+    return () => {
+      mats.forEach((m) => m.dispose());
+    };
+  }, [mats]);
 
   return (
     <primitive
@@ -240,10 +260,26 @@ export const Pitch: React.FC = () => {
   const stadiumTheme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
   const grassTexture = useMemo(() => createPitchTexture(turfType), [turfType]);
 
-  const lineMat = useMemo(
-    () => <meshBasicMaterial color="#f8fafc" side={THREE.DoubleSide} />,
+  // Share a single MeshBasicMaterial instance across all pitch markings
+  const lineMaterial = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: '#f8fafc', side: THREE.DoubleSide }),
     []
   );
+
+  useEffect(() => {
+    return () => {
+      grassTexture.dispose();
+    };
+  }, [grassTexture]);
+
+  useEffect(() => {
+    return () => {
+      lineMaterial.dispose();
+    };
+  }, [lineMaterial]);
+
+  // Penalty arc angle outside 18-yard box (distance from spot to box line = 5.5m, radius = 9.15m)
+  const arcHalfAngle = Math.acos(5.5 / 9.15);
 
   const renderPenaltyArea = (side: -1 | 1) => {
     const goalZ = side * HALF_L;
@@ -254,37 +290,39 @@ export const Pitch: React.FC = () => {
     return (
       <group key={side}>
         {/* 18-yard box */}
-        <mesh position={[0, LINE_Y, boxZ]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, LINE_Y, boxZ]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
           <planeGeometry args={[40.32, LINE_THICK]} />
-          {lineMat}
         </mesh>
-        <mesh position={[-20.16, LINE_Y, (goalZ + boxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[-20.16, LINE_Y, (goalZ + boxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
           <planeGeometry args={[LINE_THICK, 16.5]} />
-          {lineMat}
         </mesh>
-        <mesh position={[20.16, LINE_Y, (goalZ + boxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[20.16, LINE_Y, (goalZ + boxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
           <planeGeometry args={[LINE_THICK, 16.5]} />
-          {lineMat}
         </mesh>
 
         {/* 6-yard box */}
-        <mesh position={[0, LINE_Y, sixZ]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, LINE_Y, sixZ]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
           <planeGeometry args={[18.32, LINE_THICK]} />
-          {lineMat}
         </mesh>
-        <mesh position={[-9.16, LINE_Y, (goalZ + sixZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[-9.16, LINE_Y, (goalZ + sixZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
           <planeGeometry args={[LINE_THICK, 5.5]} />
-          {lineMat}
         </mesh>
-        <mesh position={[9.16, LINE_Y, (goalZ + sixZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[9.16, LINE_Y, (goalZ + sixZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
           <planeGeometry args={[LINE_THICK, 5.5]} />
-          {lineMat}
         </mesh>
 
         {/* Penalty spot */}
-        <mesh position={[0, LINE_Y, spotZ]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, LINE_Y, spotZ]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
           <circleGeometry args={[0.22, 16]} />
-          {lineMat}
+        </mesh>
+
+        {/* Penalty arc ("meia-lua") */}
+        <mesh
+          position={[0, LINE_Y, spotZ]}
+          rotation={[-Math.PI / 2, 0, side === 1 ? Math.PI / 2 - arcHalfAngle : -Math.PI / 2 - arcHalfAngle]}
+          material={lineMaterial}
+        >
+          <ringGeometry args={[9.0, 9.16, 24, 1, 0, arcHalfAngle * 2]} />
         </mesh>
       </group>
     );
@@ -305,40 +343,45 @@ export const Pitch: React.FC = () => {
       </mesh>
 
       {/* Touchlines */}
-      <mesh position={[-HALF_W, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[-HALF_W, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
         <planeGeometry args={[LINE_THICK, PITCH_LENGTH + LINE_THICK]} />
-        {lineMat}
       </mesh>
-      <mesh position={[HALF_W, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[HALF_W, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
         <planeGeometry args={[LINE_THICK, PITCH_LENGTH + LINE_THICK]} />
-        {lineMat}
       </mesh>
 
       {/* Goal lines */}
-      <mesh position={[0, LINE_Y, -HALF_L]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, LINE_Y, -HALF_L]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
         <planeGeometry args={[PITCH_WIDTH, LINE_THICK]} />
-        {lineMat}
       </mesh>
-      <mesh position={[0, LINE_Y, HALF_L]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, LINE_Y, HALF_L]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
         <planeGeometry args={[PITCH_WIDTH, LINE_THICK]} />
-        {lineMat}
       </mesh>
 
       {/* Halfway line */}
-      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
         <planeGeometry args={[PITCH_WIDTH, LINE_THICK]} />
-        {lineMat}
       </mesh>
 
       {/* Center Circle & Spot */}
-      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
         <ringGeometry args={[9.0, 9.16, 48]} />
-        {lineMat}
       </mesh>
-      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lineMaterial}>
         <circleGeometry args={[0.28, 16]} />
-        {lineMat}
       </mesh>
+
+      {/* Corner Arcs */}
+      {[
+        { x: -HALF_W, z: -HALF_L, start: 0 },
+        { x: HALF_W, z: -HALF_L, start: Math.PI / 2 },
+        { x: HALF_W, z: HALF_L, start: Math.PI },
+        { x: -HALF_W, z: HALF_L, start: (Math.PI * 3) / 2 },
+      ].map((c, idx) => (
+        <mesh key={idx} position={[c.x, LINE_Y, c.z]} rotation={[-Math.PI / 2, 0, c.start]} material={lineMaterial}>
+          <ringGeometry args={[0.92, 1.06, 12, 1, 0, Math.PI / 2]} />
+        </mesh>
+      ))}
 
       {renderPenaltyArea(-1)}
       {renderPenaltyArea(1)}

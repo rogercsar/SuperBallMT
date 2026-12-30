@@ -1,4 +1,9 @@
 import { FormationId } from './formations';
+import { PELADAO_128_TEAMS, TEAM_REGIONS, INTERIOR_MUNICIPALITIES, REGION_POLO_SUMMARY } from './peladaoTeams';
+import type { TeamRegion } from './peladaoTeams';
+
+export type { TeamRegion };
+export { TEAM_REGIONS, INTERIOR_MUNICIPALITIES, REGION_POLO_SUMMARY };
 
 export type PlayerPosition = 'GOL' | 'DEF' | 'MEI' | 'ATA';
 
@@ -40,6 +45,9 @@ export interface TeamData {
   name: string;
   shortName: string;
   city: string;
+  region?: TeamRegion;
+  municipality?: string;
+  polo?: string;
   stadium: string;
   founded: number;
   motto: string;
@@ -92,7 +100,7 @@ function makeSquad(
   });
 }
 
-export const MT_TEAMS: TeamData[] = [
+export const CLASSIC_MT_TEAMS: TeamData[] = [
   {
     id: 'coxipo',
     name: 'Coxipó FC',
@@ -574,6 +582,24 @@ export const MT_TEAMS: TeamData[] = [
     ], 77),
   },
 ];
+
+export const MT_TEAMS: TeamData[] = [
+  ...CLASSIC_MT_TEAMS.map((t) => ({
+    ...t,
+    region: t.region ?? ('Clássicos MT' as TeamRegion),
+    municipality: t.municipality ?? t.city,
+  })),
+  ...PELADAO_128_TEAMS,
+];
+
+export function getTeamsByRegion(region: TeamRegion | 'ALL', municipality?: string): TeamData[] {
+  if (region === 'ALL') return MT_TEAMS;
+  return MT_TEAMS.filter((t) => {
+    if ((t.region ?? 'Clássicos MT') !== region) return false;
+    if (municipality && municipality !== 'ALL' && t.municipality !== municipality) return false;
+    return true;
+  });
+}
 
 export function getTeamById(id: string): TeamData {
   return MT_TEAMS.find((t) => t.id === id) ?? MT_TEAMS[0];

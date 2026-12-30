@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Play, Users, LayoutGrid, Shirt, Sliders, ArrowLeft } from 'lucide-react';
 import { FORMATION_LIST, FORMATIONS } from '../data/formations';
 import { SKY_OPTIONS } from '../data/skys';
-import { MT_TEAMS, PlayerPosition, getTeamById } from '../data/teams';
+import { STADIUM_THEMES } from '../data/stadiums';
+import { PlayerPosition, getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
+import { getReadableTextColor } from '../game/sim/math';
 import { MatchFormat, TurfType, useGameStore } from '../store/gameStore';
+import { useMatchStore } from '../store/matchStore';
 
 type StrategyTab = 'escalacao' | 'formacao' | 'config';
 
@@ -33,8 +36,16 @@ export const TeamManagementScreen: React.FC = () => {
   const options = useGameStore((s) => s.options);
   const updateOptions = useGameStore((s) => s.updateOptions);
 
+  const homeKitIndex = useGameStore((s) => s.homeKitIndex);
+  const awayKitIndex = useGameStore((s) => s.awayKitIndex);
+  const activePlayScreen = useGameStore((s) => s.activePlayScreen);
+  const homeSubsUsed = useMatchStore((s) => s.homeSubsUsed);
+  const awaySubsUsed = useMatchStore((s) => s.awaySubsUsed);
+  const recordSubstitution = useMatchStore((s) => s.recordSubstitution);
+
   const [tab, setTab] = useState<StrategyTab>('escalacao');
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
+  const [subNotice, setSubNotice] = useState<string | null>(null);
 
   const p2pStatus = useP2PStore((s) => s.connectionStatus);
   const p2pRole = useP2PStore((s) => s.role);
@@ -55,6 +66,9 @@ export const TeamManagementScreen: React.FC = () => {
       : managingSide;
   const teamId = effectiveSide === 'home' ? homeTeamId : awayTeamId;
   const team = getTeamById(teamId);
+  const activeKit = team.kits[effectiveSide === 'home' ? homeKitIndex : awayKitIndex] ?? team.kits[0];
+  const subsUsed = effectiveSide === 'home' ? homeSubsUsed : awaySubsUsed;
+  const maxSubs = options.maxSubstitutions;
   const formationId = effectiveSide === 'home' ? homeFormation : awayFormation;
   const formation = FORMATIONS[formationId];
   const squad = squads[teamId] ?? team.players;
@@ -75,10 +89,31 @@ export const TeamManagementScreen: React.FC = () => {
 
   const handlePlayerClick = (idx: number) => {
     audioManager.playMenuClick();
-    if (selectedSlotIdx === null) setSelectedSlotIdx(idx);
-    else if (selectedSlotIdx === idx) setSelectedSlotIdx(null);
-    else {
+    setSubNotice(null);
+    if (selectedSlotIdx === null) {
+      setSelectedSlotIdx(idx);
+    } else if (selectedSlotIdx === idx) {
+      setSelectedSlotIdx(null);
+    } else {
+      const crossesBench = (selectedSlotIdx < 11) !== (idx < 11);
+      if (isFromPause && crossesBench && maxSubs < 99 && subsUsed >= maxSubs) {
+        setSubNotice(`Limite de ${maxSubs} substituições atingido nesta partida.`);
+        setSelectedSlotIdx(null);
+        return;
+      }
+      if ((selectedSlotIdx === 0 || idx === 0) && crossesBench) {
+        setSubNotice('Atenção: você substituiu o goleiro titular.');
+      }
       swapPlayers(teamId, selectedSlotIdx, idx);
+      if (isFromPause && crossesBench) {
+        recordSubstitution(effectiveSide);
+      }
+      if (isP2P) {
+        const updatedSquad = useGameStore.getState().squads[teamId];
+        if (updatedSquad) {
+          p2pManager.sendPrepUpdate(effectiveSide, { squad: updatedSquad });
+        }
+      }
       setSelectedSlotIdx(null);
     }
   };
@@ -119,20 +154,22 @@ export const TeamManagementScreen: React.FC = () => {
             <LayoutGrid size={13} />
             <span>Formação</span>
           </button>
-          <button
-            className={`ui-pill ${tab === 'config' ? 'ui-pill-primary' : ''}`}
-            style={{ padding: '6px 14px', fontSize: 12 }}
-            onClick={() => {
-              audioManager.playMenuClick();
-              setTab('config');
-            }}
-          >
-            <Sliders size={13} />
-            <span>Partida</span>
-          </button>
+          {!isFromPause && (
+            <button
+              className={`ui-pill ${tab === 'config' ? 'ui-pill-primary' : ''}`}
+              style={{ padding: '6px 14px', fontSize: 12 }}
+              onClick={() => {
+                audioManager.playMenuClick();
+                setTab('config');
+              }}
+            >
+              <Sliders size={13} />
+              <span>Partida</span>
+            </button>
+          )}
         </div>
 
-        {matchMode === '1P_2P' ? (
+        {matchMode === '1P_2P' && !isP2P ? (
           <div style={{ display: 'flex', gap: 4 }}>
             <button
               className={`ui-pill ${managingSide === 'home' ? 'ui-pill-primary' : ''}`}
@@ -163,6 +200,22 @@ export const TeamManagementScreen: React.FC = () => {
       {/* Main Content Area (Clean borderless table / minimalist pitch) */}
       <div className="ui-surface" style={{ flex: 1, margin: '12px 0', padding: '14px 18px', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {tab === 'escalacao' && (
+          <>
+          {(isFromPause || subNotice) && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, fontSize: 11 }}>
+              {isFromPause ? (
+                <span style={{ color: '#94a3b8' }}>
+                  Substituições usadas:{' '}
+                  <b style={{ color: '#facc15' }}>
+                    {subsUsed}/{maxSubs >= 99 ? '∞' : maxSubs}
+                  </b>
+                </span>
+              ) : (
+                <span />
+              )}
+              {subNotice && <span style={{ color: '#fbbf24' }}>{subNotice}</span>}
+            </div>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22, flex: 1, minHeight: 0 }}>
             {/* Titulares */}
             <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -254,6 +307,7 @@ export const TeamManagementScreen: React.FC = () => {
               </div>
             </div>
           </div>
+          </>
         )}
 
         {tab === 'formacao' && (
@@ -319,8 +373,8 @@ export const TeamManagementScreen: React.FC = () => {
                         width: 26,
                         height: 26,
                         borderRadius: '50%',
-                        background: team.kits[0].shirt,
-                        color: '#fff',
+                        background: activeKit.shirt,
+                        color: getReadableTextColor(activeKit.shirt),
                         border: '1.5px solid #facc15',
                         display: 'flex',
                         alignItems: 'center',
@@ -463,14 +517,14 @@ export const TeamManagementScreen: React.FC = () => {
             <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 10 }}>
               <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>ESTÁDIO</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {MT_TEAMS.map((t) => (
+                {Object.keys(STADIUM_THEMES).map((stadiumName) => (
                   <button
-                    key={t.id}
-                    className={`ui-pill ${options.selectedStadium === t.stadium ? 'ui-pill-primary' : ''}`}
+                    key={stadiumName}
+                    className={`ui-pill ${options.selectedStadium === stadiumName ? 'ui-pill-primary' : ''}`}
                     style={{ padding: '4px 10px', fontSize: 11 }}
-                    onClick={() => updateOptions({ selectedStadium: t.stadium })}
+                    onClick={() => updateOptions({ selectedStadium: stadiumName })}
                   >
-                    {t.stadium}
+                    {stadiumName}
                   </button>
                 ))}
               </div>
@@ -530,7 +584,7 @@ export const TeamManagementScreen: React.FC = () => {
               if (isP2P && !isFromPause) {
                 p2pManager.setLocalReady(!localReady);
               } else {
-                setScreen(isFromPause ? 'MATCH' : 'LOADING');
+                setScreen(isFromPause ? activePlayScreen : 'LOADING');
               }
             }}
           >

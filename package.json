@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "test:sim": "node -e \"const e=require('esbuild'),p=require('path'),o=require('os'),f=p.join(o.tmpdir(),'superball-sim-test.cjs');e.buildSync({entryPoints:['src/game/sim/sim.test.ts'],bundle:true,platform:'node',outfile:f});require(f);\"",
     "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "electron:build": "npm run build && electron-builder --win"
   },
@@ -47,6 +48,7 @@
       "electron/**/*"
     ],
     "win": {
+      "icon": "public/icons/icon-512.png",
       "target": [
         {
           "target": "nsis",

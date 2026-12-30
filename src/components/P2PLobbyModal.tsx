@@ -59,6 +59,7 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
           </div>
           <button
             className="ui-pill"
+            aria-label="Fechar lobby P2P"
             style={{ padding: 6 }}
             onClick={() => {
               audioManager.playMenuClick();
@@ -113,8 +114,21 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
         )}
 
         {connectionStatus === 'inviting' && (
-          <div style={{ fontSize: 12, color: '#facc15', textAlign: 'center' }}>
-            Aguardando {outgoingTargetName} aceitar o convite...
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <span style={{ fontSize: 12, color: '#facc15' }}>
+              Aguardando {outgoingTargetName} aceitar o convite...
+            </span>
+            <button
+              type="button"
+              className="ui-pill ui-pill-red"
+              style={{ padding: '4px 10px', fontSize: 11 }}
+              onClick={() => {
+                audioManager.playMenuClick();
+                p2pManager.cancelInvite();
+              }}
+            >
+              Cancelar
+            </button>
           </div>
         )}
         {connectionStatus === 'connecting' && (

@@ -33,6 +33,7 @@ export const HUD: React.FC = () => {
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
   const elapsedSeconds = useMatchStore((s) => s.elapsedSeconds);
+  const stoppageMinutes = useMatchStore((s) => s.stoppageMinutes);
   const half = useMatchStore((s) => s.half);
   const penalties = useMatchStore((s) => s.penalties);
   const goalBanner = useMatchStore((s) => s.goalBanner);
@@ -48,6 +49,7 @@ export const HUD: React.FC = () => {
   const mins = Math.floor(elapsedSeconds / 60);
   const secs = Math.floor(elapsedSeconds % 60);
   const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  const stoppageStr = stoppageMinutes > 0 && (half === 1 || half === 2) ? ` +${stoppageMinutes}'` : '';
 
   const activeName = ballOwner ? ballOwner.name : selectedPlayerName;
   const activeNum = ballOwner ? ballOwner.number : selectedPlayerNumber;
@@ -61,8 +63,8 @@ export const HUD: React.FC = () => {
     cameraMode === 'broadcast'
       ? 'TV'
       : cameraMode === 'third_person'
-      ? '3ª'
-      : '1ª';
+        ? '3ª'
+        : '1ª';
 
   const p2pStatus = useP2PStore((s) => s.connectionStatus);
   const micEnabled = useP2PStore((s) => s.micEnabled);
@@ -74,51 +76,170 @@ export const HUD: React.FC = () => {
         ? `PRO1 ${timeStr}`
         : half === 4
           ? `PRO2 ${timeStr}`
-          : `${half}ºT ${timeStr}`;
+          : `${half}ºT ${timeStr}${stoppageStr}`;
 
   return (
-    <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 20 }}>
-      {/* Top-Left Compact Translucent Pill Scoreboard */}
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100dvw',
+        height: '100dvh',
+        pointerEvents: 'none',
+        zIndex: 20,
+      }}
+    >
+      {/* Top Bar: Flex layout avoids overlaps across narrow mobile & P2P mic pill */}
       <div
-        className="tabular"
         style={{
           position: 'absolute',
-          top: 12,
-          left: 14,
+          top: 'calc(10px + env(safe-area-inset-top, 0px))',
+          left: 'calc(12px + env(safe-area-inset-left, 0px))',
+          right: 'calc(12px + env(safe-area-inset-right, 0px))',
           display: 'flex',
           alignItems: 'center',
+          justifyContent: 'space-between',
           gap: 8,
-          padding: '4px 12px',
-          borderRadius: 9999,
-          background: 'rgba(2, 6, 23, 0.58)',
-          border: '1px solid rgba(255, 255, 255, 0.14)',
-          fontSize: 12,
-          fontWeight: 700,
+          flexWrap: 'wrap',
         }}
       >
-        <span style={{ color: screen === 'TRAINING' ? '#fb923c' : '#4ade80', fontSize: 11 }}>
-          {screen === 'TRAINING' ? 'TREINO' : halfLabel}
-        </span>
-        <span style={{ width: 6, height: 6, borderRadius: '50%', background: homeKit.shirt }} />
-        <span>{homeTeam.shortName}</span>
-        <span style={{ color: '#facc15', fontSize: 14 }}>
-          {homeScore} - {awayScore}
-        </span>
-        <span>{awayTeam.shortName}</span>
-        <span style={{ width: 6, height: 6, borderRadius: '50%', background: awayKit.shirt }} />
-        {penalties && (
-          <span style={{ color: '#38bdf8', fontSize: 11, marginLeft: 4 }}>
-            (Pên {penalties.homeScore}-{penalties.awayScore})
+        {/* Scoreboard Pill */}
+        <div
+          className="tabular"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '4px 12px',
+            borderRadius: 9999,
+            background: 'rgba(2, 6, 23, 0.6)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          <span style={{ color: screen === 'TRAINING' ? '#fb923c' : '#4ade80', fontSize: 11 }}>
+            {screen === 'TRAINING' ? 'TREINO' : halfLabel}
           </span>
-        )}
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: homeKit.shirt }} />
+          <span>{homeTeam.shortName}</span>
+          <span style={{ color: '#facc15', fontSize: 14 }}>
+            {homeScore} - {awayScore}
+          </span>
+          <span>{awayTeam.shortName}</span>
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: awayKit.shirt }} />
+          {penalties && (
+            <span style={{ color: '#38bdf8', fontSize: 11, marginLeft: 2 }}>
+              (Pên {penalties.homeScore}-{penalties.awayScore})
+            </span>
+          )}
+        </div>
+
+        {/* Right Controls (includes compact player pill on touch screens so nothing overlaps) */}
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            alignItems: 'center',
+            pointerEvents: 'auto',
+            marginLeft: 'auto',
+          }}
+        >
+          {showTouchPad && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 9999,
+                background: 'rgba(2, 6, 23, 0.56)',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                maxWidth: 150,
+              }}
+            >
+              <span className="tabular" style={{ fontSize: 11, fontWeight: 800, color: activeColor }}>
+                {activeNum}
+              </span>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: '#fff',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {activeName}
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="ui-pill"
+            aria-label={showTouchPad ? 'Ocultar controles touch' : 'Mostrar controles touch'}
+            style={{ padding: '5px 10px', fontSize: 11 }}
+            onClick={() => updateOptions({ touchControlsMode: showTouchPad ? 'off' : 'on' })}
+          >
+            <Gamepad size={13} color={showTouchPad ? '#facc15' : '#cbd5e1'} />
+            <span>{showTouchPad ? 'OFF' : 'PAD'}</span>
+          </button>
+
+          {!showTouchPad && (
+            <button
+              type="button"
+              className="ui-pill"
+              aria-label="Alternar câmera"
+              style={{ padding: '5px 10px', fontSize: 11 }}
+              onClick={() => {
+                const next =
+                  cameraMode === 'broadcast'
+                    ? 'third_person'
+                    : cameraMode === 'third_person'
+                      ? 'first_person'
+                      : 'broadcast';
+                updateOptions({ cameraMode: next });
+              }}
+            >
+              <Camera size={13} color="#38bdf8" />
+              <span>{camLabel} [C]</span>
+            </button>
+          )}
+
+          {p2pStatus === 'connected' && (
+            <button
+              type="button"
+              className={`ui-pill ${micEnabled ? 'ui-pill-green' : 'ui-pill-red'}`}
+              aria-label={micEnabled ? 'Desativar microfone' : 'Ativar microfone'}
+              style={{ padding: '5px 10px', fontSize: 11 }}
+              onClick={() => p2pManager.toggleMic()}
+            >
+              {micEnabled ? <Mic size={13} /> : <MicOff size={13} />}
+              <span>P2P</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="ui-pill"
+            aria-label="Pausar jogo"
+            style={{ padding: 6 }}
+            onClick={() => setScreen('PAUSE', screen === 'TRAINING' ? 'TRAINING' : 'MATCH')}
+          >
+            <Pause size={13} />
+          </button>
+        </div>
       </div>
 
+      {/* Penalty Dots Strip */}
       {penalties && (
         <div
           style={{
             position: 'absolute',
-            top: 46,
-            left: 14,
+            top: 'calc(46px + env(safe-area-inset-top, 0px))',
+            left: 'calc(12px + env(safe-area-inset-left, 0px))',
             display: 'flex',
             gap: 10,
             padding: '4px 10px',
@@ -148,75 +269,14 @@ export const HUD: React.FC = () => {
         </div>
       )}
 
-      {/* Top-Right Controls (Desktop: Pad/Cam/Pause, Mobile: Pause only) */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 12,
-          right: 14,
-          display: 'flex',
-          gap: 6,
-          alignItems: 'center',
-          pointerEvents: 'auto',
-        }}
-      >
-        {!showTouchPad && (
-          <>
-            <button
-              className="ui-pill"
-              style={{ padding: '5px 10px', fontSize: 11 }}
-              onClick={() => updateOptions({ touchControlsMode: 'on' })}
-            >
-              <Gamepad size={13} />
-              <span>PAD</span>
-            </button>
-            <button
-              className="ui-pill"
-              style={{ padding: '5px 10px', fontSize: 11 }}
-              onClick={() => {
-                const next =
-                  cameraMode === 'broadcast'
-                    ? 'third_person'
-                    : cameraMode === 'third_person'
-                    ? 'first_person'
-                    : 'broadcast';
-                updateOptions({ cameraMode: next });
-              }}
-            >
-              <Camera size={13} color="#38bdf8" />
-              <span>{camLabel} [C]</span>
-            </button>
-          </>
-        )}
-
-        {p2pStatus === 'connected' && (
-          <button
-            className={`ui-pill ${micEnabled ? 'ui-pill-green' : 'ui-pill-red'}`}
-            style={{ padding: '5px 10px', fontSize: 11 }}
-            onClick={() => p2pManager.toggleMic()}
-          >
-            {micEnabled ? <Mic size={13} /> : <MicOff size={13} />}
-            <span>P2P</span>
-          </button>
-        )}
-
-        <button
-          className="ui-pill"
-          style={{ padding: 6 }}
-          onClick={() => setScreen('PAUSE', screen === 'TRAINING' ? 'TRAINING' : 'MATCH')}
-        >
-          <Pause size={13} />
-        </button>
-      </div>
-
-      {/* Broadcast Replay Indicator & Prominent Skip Button */}
+      {/* Broadcast Replay Indicator & Non-Overlapping Skip Button */}
       {replayActive && (
         <>
           <div
             className="ui-fade-up"
             style={{
               position: 'absolute',
-              top: 14,
+              top: 'calc(52px + env(safe-area-inset-top, 0px))',
               left: '50%',
               transform: 'translateX(-50%)',
               display: 'flex',
@@ -238,11 +298,14 @@ export const HUD: React.FC = () => {
           </div>
 
           <button
+            type="button"
             className="ui-pill ui-pill-primary"
             style={{
               position: 'absolute',
-              bottom: 24,
-              right: 24,
+              bottom: showTouchPad
+                ? 'calc(154px + env(safe-area-inset-bottom, 0px))'
+                : 'calc(68px + env(safe-area-inset-bottom, 0px))',
+              left: 'calc(18px + env(safe-area-inset-left, 0px))',
               padding: '9px 18px',
               fontSize: 13,
               pointerEvents: 'auto',
@@ -250,13 +313,13 @@ export const HUD: React.FC = () => {
             }}
             onClick={() => triggerSkipReplay()}
           >
-            <span>Pular Replay</span>
             <FastForward size={15} />
+            <span>Pular Replay</span>
           </button>
         </>
       )}
 
-      {/* Minimalist Floating Goal Celebration */}
+      {/* Goal Celebration Banner */}
       {goalBanner?.active && (
         <div
           className="ui-fade-up"
@@ -286,89 +349,120 @@ export const HUD: React.FC = () => {
         </div>
       )}
 
-      {/* Minimalist Set-Piece Pill */}
-      {eventBanner && !goalBanner?.active && (
+      {/* Set-Piece / Event Pill */}
+      {eventBanner && !goalBanner?.active && !replayActive && (
         <div
           className="ui-fade-up"
           style={{
             position: 'absolute',
-            top: 52,
+            top: 'calc(54px + env(safe-area-inset-top, 0px))',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(2, 6, 23, 0.72)',
+            background: 'rgba(2, 6, 23, 0.76)',
             border: `1px solid ${eventBanner.color}`,
             borderRadius: 9999,
             padding: '4px 16px',
             fontSize: 12,
             fontWeight: 700,
             color: eventBanner.color,
+            whiteSpace: 'nowrap',
           }}
         >
           {eventBanner.label} • {eventBanner.teamShort}
         </div>
       )}
 
-      {/* Floating Player Pill + Thin Power Bar (only visible while charging!) */}
-      <div
-        style={{
-          position: 'absolute',
-          ...(showTouchPad ? { top: 12, right: 48 } : { bottom: 16, left: 16 }),
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 4,
-          minWidth: showTouchPad ? 140 : 180,
-        }}
-      >
+      {/* Bottom-Left Desktop Player Pill + Thin Power Bar */}
+      {!showTouchPad && (
         <div
           style={{
+            position: 'absolute',
+            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+            left: 'calc(16px + env(safe-area-inset-left, 0px))',
             display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '4px 12px',
-            borderRadius: 9999,
-            background: 'rgba(2, 6, 23, 0.56)',
-            border: '1px solid rgba(255, 255, 255, 0.14)',
+            flexDirection: 'column',
+            gap: 4,
+            minWidth: 180,
           }}
         >
-          <span className="tabular" style={{ fontSize: 12, fontWeight: 800, color: activeColor }}>
-            {activeNum}
-          </span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', flex: 1 }}>
-            {activeName}
-          </span>
-          <span className="tabular" style={{ fontSize: 10, color: '#94a3b8' }}>
-            {Math.round(selectedPlayerStamina)}%
-          </span>
-        </div>
-
-        {/* Thin Power Bar: ONLY shown when charging a kick/pass */}
-        {kickPower > 0.01 && (
           <div
             style={{
-              height: 4,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '4px 12px',
               borderRadius: 9999,
-              background: 'rgba(255, 255, 255, 0.18)',
-              overflow: 'hidden',
+              background: 'rgba(2, 6, 23, 0.56)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
             }}
           >
+            <span className="tabular" style={{ fontSize: 12, fontWeight: 800, color: activeColor }}>
+              {activeNum}
+            </span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', flex: 1 }}>
+              {activeName}
+            </span>
+            <span className="tabular" style={{ fontSize: 10, color: '#94a3b8' }}>
+              {Math.round(selectedPlayerStamina)}%
+            </span>
+          </div>
+
+          {kickPower > 0.01 && (
             <div
               style={{
-                width: `${Math.round(kickPower * 100)}%`,
-                height: '100%',
-                background: 'linear-gradient(90deg, #4ade80, #facc15, #ef4444)',
+                height: 4,
+                borderRadius: 9999,
+                background: 'rgba(255, 255, 255, 0.18)',
+                overflow: 'hidden',
               }}
-            />
-          </div>
-        )}
-      </div>
+            >
+              <div
+                style={{
+                  width: `${Math.round(kickPower * 100)}%`,
+                  height: '100%',
+                  background: 'linear-gradient(90deg, #4ade80, #facc15, #ef4444)',
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Clean Radar */}
+      {/* Touch Power Bar centered above Radar */}
+      {showTouchPad && kickPower > 0.01 && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 'calc(108px + env(safe-area-inset-bottom, 0px))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 140,
+            height: 6,
+            borderRadius: 9999,
+            background: 'rgba(2, 6, 23, 0.72)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              width: `${Math.round(kickPower * 100)}%`,
+              height: '100%',
+              background: 'linear-gradient(90deg, #4ade80, #facc15, #ef4444)',
+            }}
+          />
+        </div>
+      )}
+
+      {/* Radar (scaled down cleanly on narrow screens to avoid colliding with touch controls) */}
       <div
+        className={showTouchPad ? 'hud-radar-touch' : ''}
         style={{
           position: 'absolute',
-          bottom: 14,
+          bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
           left: '50%',
           transform: 'translateX(-50%)',
+          transformOrigin: 'bottom center',
         }}
       >
         <Radar homeColor={homeKit.shirt} awayColor={awayKit.shirt} />

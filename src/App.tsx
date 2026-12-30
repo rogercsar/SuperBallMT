@@ -4,6 +4,7 @@ import { useGameStore } from './store/gameStore';
 import { audioManager } from './components/AudioManager';
 import { p2pManager, useP2PStore } from './services/p2pManager';
 import { HUD } from './components/HUD';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { SplashScreen } from './screens/SplashScreen';
 import { AuthScreen } from './screens/AuthScreen';
 import { TitleScreen } from './screens/TitleScreen';
@@ -38,7 +39,8 @@ export const App: React.FC = () => {
   }, [currentProfile?.id, currentProfile?.username, currentProfile?.favorite_team_id]);
 
   return (
-    <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
+    <ErrorBoundary>
+    <div style={{ width: '100dvw', height: '100dvh', position: 'relative', overflow: 'hidden' }}>
       <PersistentCanvas />
 
       {screen === 'SPLASH' && <SplashScreen />}
@@ -100,6 +102,7 @@ export const App: React.FC = () => {
         </div>
       )}
     </div>
+    </ErrorBoundary>
   );
 };
 

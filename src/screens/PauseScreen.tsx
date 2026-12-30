@@ -3,18 +3,17 @@ import { Play, RotateCcw, Users, Settings, LogOut } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
+import { p2pManager } from '../services/p2pManager';
 import { useGameStore } from '../store/gameStore';
 import { useMatchStore } from '../store/matchStore';
 
 export const PauseScreen: React.FC = () => {
   const setScreen = useGameStore((s) => s.setScreen);
-  const returnScreen = useGameStore((s) => s.returnScreen);
+  const activePlayScreen = useGameStore((s) => s.activePlayScreen);
   const setManagingSide = useGameStore((s) => s.setManagingSide);
   const bumpMatchNonce = useGameStore((s) => s.bumpMatchNonce);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
-
-  const activePlayScreen = returnScreen === 'TRAINING' ? 'TRAINING' : 'MATCH';
 
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
@@ -27,6 +26,14 @@ export const PauseScreen: React.FC = () => {
   const mins = Math.floor(elapsedSeconds / 60);
   const secs = Math.floor(elapsedSeconds % 60);
   const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  const halfLabel =
+    half === 'PEN'
+      ? 'PÊNALTIS'
+      : half === 3
+        ? `PRO1 ${timeStr}`
+        : half === 4
+          ? `PRO2 ${timeStr}`
+          : `${half}ºT ${timeStr}`;
 
   const [focusedIdx, setFocusedIdx] = useState(0);
 
@@ -70,6 +77,7 @@ export const PauseScreen: React.FC = () => {
       Icon: LogOut,
       action: () => {
         audioManager.playMenuClick();
+        p2pManager.resetMatchP2P();
         setScreen('MAIN_MENU');
       },
     },
@@ -96,7 +104,7 @@ export const PauseScreen: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusedIdx]);
+  }, [focusedIdx, activePlayScreen, items.length]);
 
   return (
     <div
@@ -116,7 +124,7 @@ export const PauseScreen: React.FC = () => {
       {/* Clean Floating Score Header */}
       <div style={{ textAlign: 'center' }}>
         <div style={{ fontSize: 11, color: '#94a3b8', letterSpacing: 2, marginBottom: 8 }}>
-          PAUSA • {activePlayScreen === 'TRAINING' ? 'TREINO' : `${half}ºT ${timeStr}`}
+          PAUSA • {activePlayScreen === 'TRAINING' ? 'TREINO' : halfLabel}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <TeamCrest team={homeTeam} size={34} />

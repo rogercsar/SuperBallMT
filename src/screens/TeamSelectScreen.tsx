@@ -1,18 +1,71 @@
-import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, ArrowLeft, ArrowRight, Wifi } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  Search,
+  Trophy,
+  Wifi,
+} from 'lucide-react';
 import { SKY_OPTIONS, getSkyById } from '../data/skys';
-import { MT_TEAMS, TeamData, getTeamById } from '../data/teams';
+import {
+  INTERIOR_MUNICIPALITIES,
+  MT_TEAMS,
+  REGION_POLO_SUMMARY,
+  TEAM_REGIONS,
+  TeamData,
+  TeamRegion,
+  getTeamById,
+  getTeamsByRegion,
+} from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { P2PLobbyModal } from '../components/P2PLobbyModal';
 import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
-const ThinStat: React.FC<{ label: string; value: number; color: string }> = ({ label, value, color }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', maxWidth: 160 }}>
-    <span style={{ fontSize: 10, color: '#94a3b8', width: 26, fontWeight: 600 }}>{label}</span>
-    <div style={{ flex: 1, height: 3, background: 'rgba(255,255,255,0.14)', borderRadius: 99, overflow: 'hidden' }}>
-      <div style={{ width: `${(value / 5) * 100}%`, height: '100%', background: color, borderRadius: 99 }} />
+const REGION_ACCENT: Record<TeamRegion, string> = {
+  'Clássicos MT': '#facc15',
+  Cuiabá: '#ef4444',
+  'Várzea Grande': '#38bdf8',
+  Interior: '#4ade80',
+  'Índice Técnico': '#c084fc',
+};
+
+const REGION_TAGLINE: Record<TeamRegion, string> = {
+  'Clássicos MT': 'Os 8 times tradicionais do Superball MT',
+  Cuiabá: '24 polos regionais / de bairro • Fase 128',
+  'Várzea Grande': '14 polos locais • Fase 128',
+  Interior: 'Baixada Cuiabana, Nortão, Oeste, Sul e Araguaia',
+  'Índice Técnico': 'Classificados por melhores campanhas gerais',
+};
+
+const ThinStat: React.FC<{ label: string; value: number; color: string }> = ({
+  label,
+  value,
+  color,
+}) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: 5, width: '100%' }}>
+    <span style={{ fontSize: 9, color: '#94a3b8', width: 22, fontWeight: 700 }}>{label}</span>
+    <div
+      style={{
+        flex: 1,
+        height: 3,
+        background: 'rgba(255,255,255,0.14)',
+        borderRadius: 99,
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          width: `${Math.min(100, (value / 5) * 100)}%`,
+          height: '100%',
+          background: color,
+          borderRadius: 99,
+        }}
+      />
     </div>
   </div>
 );
@@ -29,7 +82,12 @@ export const TeamSelectScreen: React.FC = () => {
   const updateOptions = useGameStore((s) => s.updateOptions);
 
   const [activeSide, setActiveSide] = useState<'home' | 'away'>('home');
+  // null = shows the Regions picker screen; non-null = shows teams inside that region
+  const [selectedRegion, setSelectedRegion] = useState<TeamRegion | null>(null);
+  const [municipalityFilter, setMunicipalityFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showP2PLobby, setShowP2PLobby] = useState(false);
+
   const p2pStatus = useP2PStore((s) => s.connectionStatus);
   const p2pRole = useP2PStore((s) => s.role);
   const isP2P = p2pStatus === 'connected';
@@ -42,28 +100,95 @@ export const TeamSelectScreen: React.FC = () => {
     }
   }, [isP2P, p2pRole]);
 
+  const isSearching = searchQuery.trim().length > 0;
+  const showingTeams = selectedRegion !== null || isSearching;
+
+  const regionCounts = useMemo(() => {
+    const map: Record<TeamRegion, TeamData[]> = {
+      'Clássicos MT': [],
+      Cuiabá: [],
+      'Várzea Grande': [],
+      Interior: [],
+      'Índice Técnico': [],
+    };
+    for (const t of MT_TEAMS) {
+      const reg = t.region ?? 'Clássicos MT';
+      map[reg].push(t);
+    }
+    return map;
+  }, []);
+
+  const municipalityCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of regionCounts.Interior) {
+      const key = t.municipality ?? t.city;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [regionCounts.Interior]);
+
+  const filteredTeams = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      return MT_TEAMS.filter(
+        (t) =>
+          t.name.toLowerCase().includes(q) ||
+          t.city.toLowerCase().includes(q) ||
+          (t.region ?? '').toLowerCase().includes(q) ||
+          (t.polo ?? '').toLowerCase().includes(q)
+      );
+    }
+    if (!selectedRegion) return [];
+    return getTeamsByRegion(
+      selectedRegion,
+      selectedRegion === 'Interior' ? municipalityFilter : undefined
+    );
+  }, [selectedRegion, municipalityFilter, searchQuery]);
+
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
 
-  const cycleTeam = (side: 'home' | 'away', dir: -1 | 1) => {
-    if (isP2P && ((p2pRole === 'host' && side !== 'home') || (p2pRole === 'guest' && side !== 'away'))) {
+  const selectTeamDirect = (side: 'home' | 'away', teamId: string) => {
+    if (
+      isP2P &&
+      ((p2pRole === 'host' && side !== 'home') || (p2pRole === 'guest' && side !== 'away'))
+    ) {
       return;
     }
     audioManager.playMenuClick();
-    const curId = side === 'home' ? homeTeamId : awayTeamId;
-    const idx = MT_TEAMS.findIndex((t) => t.id === curId);
-    const next = MT_TEAMS[(idx + dir + MT_TEAMS.length) % MT_TEAMS.length];
     if (side === 'home') {
-      selectHomeTeam(next.id);
-      if (isP2P) p2pManager.sendPrepUpdate('home', { teamId: next.id });
+      selectHomeTeam(teamId);
+      if (isP2P) p2pManager.sendPrepUpdate('home', { teamId });
     } else {
-      selectAwayTeam(next.id);
-      if (isP2P) p2pManager.sendPrepUpdate('away', { teamId: next.id });
+      selectAwayTeam(teamId);
+      if (isP2P) p2pManager.sendPrepUpdate('away', { teamId });
+    }
+  };
+
+  const cycleTeam = (side: 'home' | 'away', dir: -1 | 1) => {
+    const list = filteredTeams.length > 0 ? filteredTeams : MT_TEAMS;
+    const curId = side === 'home' ? homeTeamId : awayTeamId;
+    const idx = list.findIndex((t) => t.id === curId);
+    const next = list[((idx < 0 ? 0 : idx) + dir + list.length) % list.length];
+    selectTeamDirect(side, next.id);
+  };
+
+  const handleBack = () => {
+    audioManager.playMenuClick();
+    if (isSearching) {
+      setSearchQuery('');
+    } else if (selectedRegion !== null) {
+      setSelectedRegion(null);
+      setMunicipalityFilter('ALL');
+    } else {
+      setScreen('MAIN_MENU');
     }
   };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT') return;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         e.preventDefault();
         cycleTeam(activeSide, 1);
@@ -73,99 +198,139 @@ export const TeamSelectScreen: React.FC = () => {
       } else if (e.code === 'Enter') {
         e.preventDefault();
         audioManager.playMenuConfirm();
-        if (activeSide === 'home') setActiveSide('away');
-        else setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
+        setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
       } else if (e.code === 'Tab') {
         e.preventDefault();
-        audioManager.playMenuConfirm();
-        setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
+        if (!isP2P) setActiveSide((s) => (s === 'home' ? 'away' : 'home'));
       } else if (e.code === 'Escape') {
         e.preventDefault();
-        audioManager.playMenuClick();
-        setScreen('MAIN_MENU');
+        handleBack();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeSide, homeTeamId, awayTeamId]);
+  }, [activeSide, homeTeamId, awayTeamId, matchMode, isP2P, p2pRole, filteredTeams, selectedRegion, isSearching]);
 
-  const renderFloatingTeam = (team: TeamData, side: 'home' | 'away') => {
+  const renderCompactSlot = (team: TeamData, side: 'home' | 'away') => {
     const isHome = side === 'home';
     const isSelected = activeSide === side;
+    const isLocked = isP2P && ((p2pRole === 'host' && !isHome) || (p2pRole === 'guest' && isHome));
+    const accent = isHome ? '#facc15' : '#4ade80';
     const avgOvr = Math.round(team.players.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / 11);
 
     return (
       <div
-        onClick={() => setActiveSide(side)}
+        role="button"
+        tabIndex={0}
+        onClick={() => {
+          if (!isLocked) setActiveSide(side);
+        }}
+        onKeyDown={(e) => {
+          if (!isLocked && (e.key === 'Enter' || e.key === ' ')) setActiveSide(side);
+        }}
+        className="ui-surface"
         style={{
+          padding: '8px 12px',
           display: 'flex',
-          flexDirection: 'column',
           alignItems: 'center',
-          gap: 8,
-          cursor: 'pointer',
-          opacity: isSelected ? 1 : 0.72,
-          transform: isSelected ? 'scale(1.03)' : 'scale(1)',
-          transition: 'transform 0.14s ease, opacity 0.14s ease',
+          gap: 10,
+          cursor: isLocked ? 'default' : 'pointer',
+          borderColor: isSelected ? accent : 'rgba(255,255,255,0.1)',
+          background: isSelected ? 'rgba(15, 23, 42, 0.78)' : 'rgba(2, 6, 23, 0.48)',
+          opacity: isSelected ? 1 : 0.78,
+          minWidth: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: isHome ? '#facc15' : '#4ade80' }}>
-            {isHome ? 'P1 • CASA' : matchMode === '1P_2P' ? 'P2 • FORA' : 'CPU • FORA'}
-          </span>
-          <span className="font-display tabular" style={{ fontSize: 18, color: '#fff' }}>
-            {avgOvr}
-          </span>
-        </div>
+        <button
+          type="button"
+          aria-label="Time anterior"
+          className="ui-pill"
+          disabled={isLocked}
+          style={{ padding: 4, flexShrink: 0 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            cycleTeam(side, -1);
+          }}
+        >
+          <ChevronLeft size={14} />
+        </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button
-            type="button"
-            className="ui-pill"
-            style={{ padding: 6 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              cycleTeam(side, -1);
+        <TeamCrest team={team} size={42} />
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 10, fontWeight: 800, color: accent, letterSpacing: 0.4 }}>
+              {isHome ? 'P1 • CASA' : matchMode === '1P_2P' ? 'P2 • FORA' : 'CPU • FORA'}
+            </span>
+            <span className="font-display tabular" style={{ fontSize: 15, color: '#fff', lineHeight: 1 }}>
+              {avgOvr}
+            </span>
+            {isSelected && (
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  color: '#020617',
+                  background: accent,
+                  borderRadius: 99,
+                  padding: '1px 6px',
+                  marginLeft: 'auto',
+                }}
+              >
+                EDITANDO
+              </span>
+            )}
+          </div>
+          <div
+            className="font-display"
+            style={{
+              fontSize: 16,
+              color: '#fff',
+              lineHeight: 1.05,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
-            <ChevronLeft size={16} />
-          </button>
-
-          <TeamCrest team={team} size={68} />
-
-          <button
-            type="button"
-            className="ui-pill"
-            style={{ padding: 6 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              cycleTeam(side, 1);
-            }}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-
-        <div style={{ textAlign: 'center' }}>
-          <div className="font-display" style={{ fontSize: 22, color: '#fff', lineHeight: 1 }}>
             {team.name}
           </div>
-          <div style={{ fontSize: 11, color: '#94a3b8' }}>{team.city}</div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 3 }}>
+            <ThinStat label="ATQ" value={team.stars.attack} color="#ef4444" />
+            <ThinStat label="MEI" value={team.stars.midfield} color="#22c55e" />
+            <ThinStat label="DEF" value={team.stars.defense} color="#38bdf8" />
+          </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', alignItems: 'center' }}>
-          <ThinStat label="ATQ" value={team.stars.attack} color="#ef4444" />
-          <ThinStat label="MEI" value={team.stars.midfield} color="#22c55e" />
-          <ThinStat label="DEF" value={team.stars.defense} color="#38bdf8" />
-        </div>
+        <button
+          type="button"
+          aria-label="Próximo time"
+          className="ui-pill"
+          disabled={isLocked}
+          style={{ padding: 4, flexShrink: 0 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            cycleTeam(side, 1);
+          }}
+        >
+          <ChevronRight size={14} />
+        </button>
       </div>
     );
   };
 
   return (
-    <div className="ui-backdrop" style={{ zIndex: 25, padding: '18px 24px' }}>
-      {/* Clean Top Controls */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: 6 }}>
+    <div className="ui-backdrop" style={{ zIndex: 25, padding: '14px 20px', gap: 10 }}>
+      {/* Top Bar */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 8,
+        }}
+      >
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button
             className={`ui-pill ${matchMode === '1P_CPU' ? 'ui-pill-primary' : ''}`}
             style={{ padding: '5px 12px', fontSize: 11 }}
@@ -200,8 +365,8 @@ export const TeamSelectScreen: React.FC = () => {
           </button>
         </div>
 
-        <h2 className="font-display" style={{ fontSize: 22, color: '#fff', letterSpacing: 1 }}>
-          SELEÇÃO DE TIMES
+        <h2 className="font-display" style={{ fontSize: 20, color: '#fff', letterSpacing: 1 }}>
+          SELEÇÃO DE TIMES • {MT_TEAMS.length} CLUBES
         </h2>
 
         <button
@@ -218,99 +383,400 @@ export const TeamSelectScreen: React.FC = () => {
         </button>
       </div>
 
-      {/* Floating Confrontation */}
+      {/* Compact Live VS Bar */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '1fr auto 1fr',
-          gap: 16,
+          gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+          gap: 10,
           alignItems: 'center',
-          maxWidth: 820,
           width: '100%',
+          maxWidth: 980,
           margin: '0 auto',
         }}
       >
-        {renderFloatingTeam(homeTeam, 'home')}
-        <div className="font-display" style={{ fontSize: 28, color: '#facc15', opacity: 0.9 }}>
+        {renderCompactSlot(homeTeam, 'home')}
+        <div className="font-display" style={{ fontSize: 24, color: '#facc15', padding: '0 2px' }}>
           VS
         </div>
-        {renderFloatingTeam(awayTeam, 'away')}
+        {renderCompactSlot(awayTeam, 'away')}
       </div>
 
-      {/* Single-line Compact Club Selector + Footer Actions */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Main 2-Stage Panel: Regions Picker -> Teams Inside Selected Region */}
+      <div
+        className="ui-surface"
+        style={{
+          flex: 1,
+          minHeight: 0,
+          width: '100%',
+          maxWidth: 980,
+          margin: '0 auto',
+          padding: '12px 14px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
+        {/* Toolbar: Breadcrumb / Step Title + Search */}
         <div
           style={{
             display: 'flex',
-            justifyContent: 'center',
+            justifyContent: 'space-between',
+            alignItems: 'center',
             gap: 10,
-            overflowX: 'auto',
-            padding: '4px 8px',
+            flexWrap: 'wrap',
           }}
         >
-          {MT_TEAMS.map((team) => {
-            const isHome = team.id === homeTeamId;
-            const isAway = team.id === awayTeamId;
-            return (
-              <button
-                key={team.id}
-                onClick={() => {
-                  audioManager.playMenuClick();
-                  if (activeSide === 'home') selectHomeTeam(team.id);
-                  else selectAwayTeam(team.id);
-                }}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: isHome
-                    ? '2px solid #facc15'
-                    : isAway
-                    ? '2px solid #4ade80'
-                    : '2px solid transparent',
-                  padding: '4px 6px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 2,
-                  opacity: isHome || isAway ? 1 : 0.6,
-                  transition: 'opacity 0.14s ease, transform 0.14s ease',
-                  flexShrink: 0,
-                }}
-              >
-                <TeamCrest team={team} size={30} />
-                <span className="font-display" style={{ fontSize: 11, color: '#fff' }}>
-                  {team.shortName}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {showingTeams ? (
+              <>
+                <button
+                  type="button"
+                  className="ui-pill"
+                  style={{ padding: '4px 10px', fontSize: 11 }}
+                  onClick={() => {
+                    audioManager.playMenuClick();
+                    setSelectedRegion(null);
+                    setMunicipalityFilter('ALL');
+                    setSearchQuery('');
+                  }}
+                >
+                  <ArrowLeft size={12} />
+                  <span>Regiões</span>
+                </button>
+                <span
+                  className="font-display"
+                  style={{
+                    fontSize: 17,
+                    color: selectedRegion ? REGION_ACCENT[selectedRegion] : '#facc15',
+                    letterSpacing: 0.8,
+                  }}
+                >
+                  {isSearching ? 'BUSCA GLOBAL' : selectedRegion}
                 </span>
-              </button>
-            );
-          })}
+                <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                  • {filteredTeams.length} {filteredTeams.length === 1 ? 'clube' : 'clubes'}
+                </span>
+                <span style={{ fontSize: 11, color: activeSide === 'home' ? '#facc15' : '#4ade80' }}>
+                  (escolhendo para {activeSide === 'home' ? 'P1 • CASA' : matchMode === '1P_2P' ? 'P2 • FORA' : 'CPU • FORA'})
+                </span>
+              </>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                <MapPin size={15} color="#facc15" />
+                <span className="font-display" style={{ fontSize: 18, color: '#facc15' }}>
+                  ESCOLHA UMA REGIÃO
+                </span>
+
+              </div>
+            )}
+          </div>
+
+          {/*<div style={{ position: 'relative', minWidth: 200 }}>
+            <Search
+              size={12}
+              color="#94a3b8"
+              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
+            />
+           <input
+              type="text"
+              placeholder="Buscar clube, cidade ou polo..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '6px 10px 6px 28px',
+                borderRadius: 9999,
+                background: 'rgba(15, 23, 42, 0.85)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                color: '#fff',
+                fontSize: 11,
+                outline: 'none',
+              }}
+            />
+          </div>*/}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <button
-            className="ui-pill"
-            onClick={() => {
-              audioManager.playMenuClick();
-              setScreen('MAIN_MENU');
+        {/* STAGE 1: Available Regions Grid */}
+        {!showingTeams && (
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              overflowY: 'auto',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 12,
+              alignContent: 'start',
+              paddingRight: 4,
             }}
           >
-            <ArrowLeft size={14} />
-            <span>Voltar</span>
-          </button>
+            {TEAM_REGIONS.map((region) => {
+              const teamsInRegion = regionCounts[region];
+              const accent = REGION_ACCENT[region];
+              const previewTeams = teamsInRegion.slice(0, 4);
+              const extraLabel =
+                region === 'Interior' ? `${INTERIOR_MUNICIPALITIES.length} municípios` : null;
 
-          <button
-            className="ui-pill ui-pill-green"
-            onClick={() => {
-              audioManager.playMenuConfirm();
-              setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
-            }}
-          >
-            <span>Estratégia / Jogar</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
+              return (
+                <button
+                  key={region}
+                  type="button"
+                  onClick={() => {
+                    audioManager.playMenuConfirm();
+                    setSelectedRegion(region);
+                    setMunicipalityFilter('ALL');
+                  }}
+                  style={{
+                    background: 'rgba(15, 23, 42, 0.68)',
+                    border: `1px solid ${accent}55`,
+                    borderRadius: 14,
+                    padding: '14px 14px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    textAlign: 'left',
+                    color: '#fff',
+                    transition: 'transform 0.14s ease, border-color 0.14s ease',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {region === 'Índice Técnico' ? (
+                        <Trophy size={15} color={accent} />
+                      ) : (
+                        <MapPin size={15} color={accent} />
+                      )}
+                      <span className="font-display" style={{ fontSize: 19, color: accent }}>
+                        {region}
+                      </span>
+                    </div>
+                    <span
+                      className="tabular"
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: '#020617',
+                        background: accent,
+                        borderRadius: 99,
+                        padding: '2px 8px',
+                      }}
+                    >
+                      {teamsInRegion.length}
+                    </span>
+                  </div>
+
+                  <div style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.35 }}>
+                    {REGION_TAGLINE[region]}
+                    {extraLabel ? ` • ${extraLabel}` : ''}
+                  </div>
+
+                  <div
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginTop: 'auto',
+                      paddingTop: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {previewTeams.map((pt) => (
+                        <TeamCrest key={pt.id} team={pt} size={24} />
+                      ))}
+                    </div>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: accent }}>
+                      Ver times →
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* STAGE 2: Teams Inside Selected Region (with optional Interior Municipality chips) */}
+        {showingTeams && (
+          <>
+            {selectedRegion && selectedRegion !== 'Clássicos MT' && !isSearching && (
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                {REGION_POLO_SUMMARY[selectedRegion]}
+              </div>
+            )}
+
+            {selectedRegion === 'Interior' && !isSearching && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={`ui-pill ${municipalityFilter === 'ALL' ? 'ui-pill-primary' : ''}`}
+                  style={{ padding: '3px 10px', fontSize: 10 }}
+                  onClick={() => setMunicipalityFilter('ALL')}
+                >
+                  Todos ({regionCounts.Interior.length})
+                </button>
+                {INTERIOR_MUNICIPALITIES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`ui-pill ${municipalityFilter === m ? 'ui-pill-primary' : ''}`}
+                    style={{ padding: '3px 10px', fontSize: 10 }}
+                    onClick={() => {
+                      audioManager.playMenuClick();
+                      setMunicipalityFilter(m);
+                    }}
+                  >
+                    {m} ({municipalityCounts.get(m) ?? 0})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: 'auto',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
+                gap: 8,
+                alignContent: 'start',
+                paddingRight: 4,
+              }}
+            >
+              {filteredTeams.map((team) => {
+                const isHome = team.id === homeTeamId;
+                const isAway = team.id === awayTeamId;
+                const avgOvr = Math.round(
+                  team.players.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / 11
+                );
+
+                return (
+                  <button
+                    key={team.id}
+                    type="button"
+                    onClick={() => selectTeamDirect(activeSide, team.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 9,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      color: '#fff',
+                      background: isHome
+                        ? 'rgba(250, 204, 21, 0.14)'
+                        : isAway
+                          ? 'rgba(74, 222, 128, 0.14)'
+                          : 'rgba(15, 23, 42, 0.62)',
+                      border: `1px solid ${isHome
+                        ? 'rgba(250, 204, 21, 0.8)'
+                        : isAway
+                          ? 'rgba(74, 222, 128, 0.8)'
+                          : 'rgba(255, 255, 255, 0.08)'
+                        }`,
+                    }}
+                  >
+                    <TeamCrest team={team} size={32} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        className="font-display"
+                        style={{
+                          fontSize: 13,
+                          lineHeight: 1.05,
+                          color: isHome ? '#facc15' : isAway ? '#4ade80' : '#fff',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {team.name}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 9,
+                          color: '#94a3b8',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {team.city}
+                        {team.polo ? ` • ${team.polo}` : ''}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                      <span className="font-display tabular" style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1 }}>
+                        {avgOvr}
+                      </span>
+                      {(isHome || isAway) && (
+                        <span
+                          style={{
+                            fontSize: 8,
+                            fontWeight: 800,
+                            padding: '1px 5px',
+                            borderRadius: 99,
+                            background: isHome ? '#facc15' : '#4ade80',
+                            color: '#020617',
+                          }}
+                        >
+                          {isHome ? 'CASA' : 'FORA'}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+
+              {filteredTeams.length === 0 && (
+                <div style={{ padding: 16, fontSize: 12, color: '#94a3b8' }}>
+                  Nenhum clube encontrado para esta busca.
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
+
+      {/* Footer Actions */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          width: '100%',
+          maxWidth: 980,
+          margin: '0 auto',
+        }}
+      >
+        <button type="button" className="ui-pill" onClick={handleBack}>
+          <ArrowLeft size={14} />
+          <span>{showingTeams ? 'Voltar às Regiões' : 'Voltar'}</span>
+        </button>
+
+        <button
+          type="button"
+          className="ui-pill ui-pill-green"
+          onClick={() => {
+            audioManager.playMenuConfirm();
+            setScreen('TEAM_MANAGEMENT', 'TEAM_SELECT');
+          }}
+        >
+          <span>Estratégia / Jogar</span>
+          <ArrowRight size={14} />
+        </button>
+      </div>
+
       {showP2PLobby && <P2PLobbyModal onClose={() => setShowP2PLobby(false)} />}
     </div>
   );

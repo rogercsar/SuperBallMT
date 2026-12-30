@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { virtualInput } from '../game/virtualInput';
 
 const STICK_RADIUS = 50;
@@ -6,7 +6,9 @@ const STICK_RADIUS = 50;
 export const MobileControls: React.FC = () => {
   const baseRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
-  const [knob, setKnob] = useState({ x: 0, y: 0, sprint: false });
+  const btnPointersRef = useRef<Record<string, number | null>>({});
+  const chordConsumedRef = useRef<boolean>(false);
+  const [knob, setKnob] = React.useState({ x: 0, y: 0, sprint: false });
 
   const updateStick = (clientX: number, clientY: number) => {
     const el = baseRef.current;
@@ -40,9 +42,36 @@ export const MobileControls: React.FC = () => {
     setKnob({ x: 0, y: 0, sprint: false });
   };
 
+  const bindActionPointer = (
+    key: 'lob' | 'shoot' | 'cross' | 'pass',
+    onDown: () => void,
+    onUp: (cancelled: boolean) => void
+  ) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if unsupported
+      }
+      btnPointersRef.current[key] = e.pointerId;
+      onDown();
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (btnPointersRef.current[key] !== e.pointerId) return;
+      btnPointersRef.current[key] = null;
+      onUp(false);
+    },
+    onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (btnPointersRef.current[key] !== e.pointerId) return;
+      btnPointersRef.current[key] = null;
+      onUp(true);
+    },
+  });
+
   const ps2BtnStyle = (borderColor: string, textColor: string): React.CSSProperties => ({
-    width: 52,
-    height: 52,
+    width: 50,
+    height: 50,
     borderRadius: '50%',
     background: 'radial-gradient(circle at 35% 30%, rgba(30,41,59,0.9), rgba(2,6,23,0.94))',
     border: `2.5px solid ${borderColor}`,
@@ -50,7 +79,7 @@ export const MobileControls: React.FC = () => {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: `0 4px 12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.2)`,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.2)',
     touchAction: 'none',
     userSelect: 'none',
     cursor: 'pointer',
@@ -58,6 +87,7 @@ export const MobileControls: React.FC = () => {
 
   return (
     <div
+      className="mobile-controls-layer"
       style={{
         position: 'fixed',
         inset: 0,
@@ -65,12 +95,18 @@ export const MobileControls: React.FC = () => {
         zIndex: 24,
       }}
     >
-      {/* Left Side: Virtual Analog Stick (no text; inner = walk, outer = sprint) */}
+      {/* Left Side: Virtual Analog Stick */}
       <div
         ref={baseRef}
+        role="application"
+        aria-label="Analógico virtual"
         onPointerDown={(e) => {
           e.preventDefault();
-          e.currentTarget.setPointerCapture(e.pointerId);
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
           pointerIdRef.current = e.pointerId;
           updateStick(e.clientX, e.clientY);
         }}
@@ -87,10 +123,10 @@ export const MobileControls: React.FC = () => {
         }}
         style={{
           position: 'absolute',
-          bottom: 22,
-          left: 22,
-          width: STICK_RADIUS * 2 + 14,
-          height: STICK_RADIUS * 2 + 14,
+          bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
+          left: 'calc(18px + env(safe-area-inset-left, 0px))',
+          width: STICK_RADIUS * 2 + 12,
+          height: STICK_RADIUS * 2 + 12,
           borderRadius: '50%',
           background: 'rgba(5, 18, 45, 0.5)',
           border: `2px solid ${knob.sprint ? '#facc15' : 'rgba(56, 189, 248, 0.65)'}`,
@@ -114,8 +150,8 @@ export const MobileControls: React.FC = () => {
         />
         <div
           style={{
-            width: 44,
-            height: 44,
+            width: 42,
+            height: 42,
             borderRadius: '50%',
             transform: `translate(${knob.x}px, ${knob.y}px)`,
             background: knob.sprint
@@ -128,57 +164,87 @@ export const MobileControls: React.FC = () => {
         />
       </div>
 
-      {/* Right Side: PS2 Diamond Pad (icons only; △ = Long Pass, ✕+□ = Dribble) */}
+      {/* Right Side: PS2 Diamond Pad + Switch + 1-2 Pass */}
       <div
         style={{
           position: 'absolute',
-          bottom: 20,
-          right: 22,
-          width: 164,
-          height: 164,
+          bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
+          right: 'calc(18px + env(safe-area-inset-right, 0px))',
+          width: 158,
+          height: 158,
           pointerEvents: 'auto',
           touchAction: 'none',
         }}
       >
-        {/* ⇄ Quick Switch Player button above diamond */}
-        <button
-          onPointerDown={(e) => {
-            e.preventDefault();
-            virtualInput.switchJustPressed = true;
-          }}
+        <div
           style={{
             position: 'absolute',
-            top: -42,
-            right: 4,
-            padding: '5px 11px',
-            borderRadius: 9999,
-            background: 'rgba(2, 6, 23, 0.72)',
-            border: '1px solid rgba(255, 255, 255, 0.28)',
-            color: '#facc15',
-            fontSize: 13,
-            fontWeight: 800,
-            touchAction: 'none',
-            userSelect: 'none',
-            cursor: 'pointer',
+            top: -40,
+            right: 0,
+            display: 'flex',
+            gap: 6,
           }}
         >
-          ⇄
-        </button>
+          <button
+            type="button"
+            aria-label="Tabelinha (1-2)"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              virtualInput.oneTwoJustPressed = true;
+            }}
+            style={{
+              padding: '5px 10px',
+              borderRadius: 9999,
+              background: 'rgba(2, 6, 23, 0.72)',
+              border: '1px solid rgba(56, 189, 248, 0.5)',
+              color: '#38bdf8',
+              fontSize: 11,
+              fontWeight: 800,
+              touchAction: 'none',
+              userSelect: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            1-2
+          </button>
+          <button
+            type="button"
+            aria-label="Trocar jogador"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              virtualInput.switchJustPressed = true;
+            }}
+            style={{
+              padding: '5px 11px',
+              borderRadius: 9999,
+              background: 'rgba(2, 6, 23, 0.72)',
+              border: '1px solid rgba(255, 255, 255, 0.28)',
+              color: '#facc15',
+              fontSize: 13,
+              fontWeight: 800,
+              touchAction: 'none',
+              userSelect: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            ⇄
+          </button>
+        </div>
 
-        {/* △ Top: Passe Longo Alto / Lançamento */}
+        {/* △ Top: Lançamento */}
         <button
-          onPointerDown={(e) => {
-            e.preventDefault();
-            virtualInput.lobPassHeld = true;
-          }}
-          onPointerUp={() => {
-            virtualInput.lobPassHeld = false;
-            virtualInput.lobPassJustReleased = true;
-          }}
-          onPointerCancel={() => {
-            virtualInput.lobPassHeld = false;
-            virtualInput.lobPassJustReleased = true;
-          }}
+          type="button"
+          aria-label="Passe longo alto"
+          {...bindActionPointer(
+            'lob',
+            () => {
+              virtualInput.lobPassHeld = true;
+            },
+            (cancelled) => {
+              virtualInput.lobPassHeld = false;
+              if (!cancelled) virtualInput.lobPassJustReleased = true;
+            }
+          )}
           style={{
             ...ps2BtnStyle('#22c55e', '#4ade80'),
             position: 'absolute',
@@ -187,28 +253,38 @@ export const MobileControls: React.FC = () => {
             transform: 'translateX(-50%)',
           }}
         >
-          <span style={{ fontSize: 22, lineHeight: 1 }}>△</span>
+          <span style={{ fontSize: 21, lineHeight: 1 }}>△</span>
         </button>
 
-        {/* □ Left: Chute / Carrinho (ou ✕+□ para Drible) */}
+        {/* □ Left: Chute / Carrinho (ou ✕+□ para Drible sem disparar chute ao soltar) */}
         <button
-          onPointerDown={(e) => {
-            e.preventDefault();
-            if (virtualInput.passHeld) {
-              virtualInput.dribbleJustPressed = true;
-            } else {
-              virtualInput.shootHeld = true;
+          type="button"
+          aria-label="Chute ou carrinho"
+          {...bindActionPointer(
+            'shoot',
+            () => {
+              if (virtualInput.passHeld) {
+                chordConsumedRef.current = true;
+                virtualInput.passHeld = false;
+                virtualInput.shootHeld = false;
+                virtualInput.dribbleJustPressed = true;
+              } else {
+                chordConsumedRef.current = false;
+                virtualInput.shootHeld = true;
+              }
+            },
+            (cancelled) => {
+              if (chordConsumedRef.current) {
+                virtualInput.shootHeld = false;
+                chordConsumedRef.current = false;
+                return;
+              }
+              if (virtualInput.shootHeld) {
+                virtualInput.shootHeld = false;
+                if (!cancelled) virtualInput.shootJustReleased = true;
+              }
             }
-          }}
-          onPointerUp={() => {
-            if (virtualInput.shootHeld) {
-              virtualInput.shootHeld = false;
-              virtualInput.shootJustReleased = true;
-            }
-          }}
-          onPointerCancel={() => {
-            virtualInput.shootHeld = false;
-          }}
+          )}
           style={{
             ...ps2BtnStyle('#ec4899', '#f472b6'),
             position: 'absolute',
@@ -217,23 +293,23 @@ export const MobileControls: React.FC = () => {
             transform: 'translateY(-50%)',
           }}
         >
-          <span style={{ fontSize: 22, lineHeight: 1 }}>□</span>
+          <span style={{ fontSize: 21, lineHeight: 1 }}>□</span>
         </button>
 
-        {/* ○ Right: Cruzamento / Passe Longo */}
+        {/* ○ Right: Cruzamento */}
         <button
-          onPointerDown={(e) => {
-            e.preventDefault();
-            virtualInput.crossHeld = true;
-          }}
-          onPointerUp={() => {
-            virtualInput.crossHeld = false;
-            virtualInput.crossJustReleased = true;
-          }}
-          onPointerCancel={() => {
-            virtualInput.crossHeld = false;
-            virtualInput.crossJustReleased = true;
-          }}
+          type="button"
+          aria-label="Cruzamento"
+          {...bindActionPointer(
+            'cross',
+            () => {
+              virtualInput.crossHeld = true;
+            },
+            (cancelled) => {
+              virtualInput.crossHeld = false;
+              if (!cancelled) virtualInput.crossJustReleased = true;
+            }
+          )}
           style={{
             ...ps2BtnStyle('#ef4444', '#f87171'),
             position: 'absolute',
@@ -242,28 +318,38 @@ export const MobileControls: React.FC = () => {
             transform: 'translateY(-50%)',
           }}
         >
-          <span style={{ fontSize: 22, lineHeight: 1 }}>◯</span>
+          <span style={{ fontSize: 21, lineHeight: 1 }}>◯</span>
         </button>
 
-        {/* ✕ Bottom: Passe / Bote (ou ✕+□ para Drible) */}
+        {/* ✕ Bottom: Passe / Bote (ou ✕+□ para Drible sem disparar passe ao soltar) */}
         <button
-          onPointerDown={(e) => {
-            e.preventDefault();
-            if (virtualInput.shootHeld) {
-              virtualInput.dribbleJustPressed = true;
-            } else {
-              virtualInput.passHeld = true;
+          type="button"
+          aria-label="Passe ou bote"
+          {...bindActionPointer(
+            'pass',
+            () => {
+              if (virtualInput.shootHeld) {
+                chordConsumedRef.current = true;
+                virtualInput.shootHeld = false;
+                virtualInput.passHeld = false;
+                virtualInput.dribbleJustPressed = true;
+              } else {
+                chordConsumedRef.current = false;
+                virtualInput.passHeld = true;
+              }
+            },
+            (cancelled) => {
+              if (chordConsumedRef.current) {
+                virtualInput.passHeld = false;
+                chordConsumedRef.current = false;
+                return;
+              }
+              if (virtualInput.passHeld) {
+                virtualInput.passHeld = false;
+                if (!cancelled) virtualInput.passJustReleased = true;
+              }
             }
-          }}
-          onPointerUp={() => {
-            if (virtualInput.passHeld) {
-              virtualInput.passHeld = false;
-              virtualInput.passJustReleased = true;
-            }
-          }}
-          onPointerCancel={() => {
-            virtualInput.passHeld = false;
-          }}
+          )}
           style={{
             ...ps2BtnStyle('#3b82f6', '#60a5fa'),
             position: 'absolute',
@@ -272,7 +358,7 @@ export const MobileControls: React.FC = () => {
             transform: 'translateX(-50%)',
           }}
         >
-          <span style={{ fontSize: 22, lineHeight: 1 }}>✕</span>
+          <span style={{ fontSize: 21, lineHeight: 1 }}>✕</span>
         </button>
       </div>
     </div>

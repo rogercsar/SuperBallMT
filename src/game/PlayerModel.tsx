@@ -36,11 +36,25 @@ export interface PlayerModelProps {
 }
 
 const nameTextureCache = new Map<string, THREE.CanvasTexture>();
+const MAX_NAME_TEXTURES = 80;
 
 function getNameTexture(label: string, accent: string, highlighted: boolean): THREE.CanvasTexture {
   const key = `v2|${label}|${accent}|${highlighted ? '1' : '0'}`;
   const cached = nameTextureCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    // Refresh insertion order for simple LRU behavior
+    nameTextureCache.delete(key);
+    nameTextureCache.set(key, cached);
+    return cached;
+  }
+
+  if (nameTextureCache.size >= MAX_NAME_TEXTURES) {
+    const oldestKey = nameTextureCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      nameTextureCache.get(oldestKey)?.dispose();
+      nameTextureCache.delete(oldestKey);
+    }
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = 320;
@@ -116,16 +130,16 @@ const GLTFCharacter: React.FC<{
   const currentActionRef = useRef<string>('');
   const stopHoldRef = useRef<number>(0);
 
-  const clonedScene = useMemo(() => {
+  const { clonedScene, disposeUniform } = useMemo(() => {
     const clone = SkeletonUtils.clone(gltf.scene);
-    attachUniformGLBToMannequin(
+    const dispose = attachUniformGLBToMannequin(
       clone,
       jerseyGltf.scene,
       shortsGltf.scene,
       cleatGltf.scene,
       kit
     );
-    return clone;
+    return { clonedScene: clone, disposeUniform: dispose };
   }, [
     gltf.scene,
     jerseyGltf.scene,
@@ -138,25 +152,51 @@ const GLTFCharacter: React.FC<{
     pattern,
   ]);
 
+  useEffect(() => {
+    return () => {
+      disposeUniform();
+    };
+  }, [disposeUniform]);
+
   const { actions, names } = useAnimations(gltf.animations, animGroupRef);
 
-  const armBones = useMemo(() => {
-    const list: { bone: THREE.Object3D; side: 'left' | 'right' }[] = [];
+  const { runName, idleName } = useMemo(
+    () => ({
+      runName:
+        names.find((n) => n.toLowerCase() === 'run') ??
+        names.find((n) => n.toLowerCase().includes('run')) ??
+        names.find((n) => n.toLowerCase().includes('walk')),
+      idleName: names.find((n) => n.toLowerCase().includes('idle')) ?? names[0],
+    }),
+    [names]
+  );
+
+  const { armBones, rightLegBone } = useMemo(() => {
+    const arms: { bone: THREE.Object3D; side: 'left' | 'right'; restX: number; restZ: number }[] = [];
+    let leg: THREE.Object3D | null = null;
     clonedScene.traverse((obj) => {
       if ((obj as THREE.Bone).isBone) {
         const n = obj.name.toLowerCase();
-        if ((n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) && (n.includes('left') || n.includes('_l') || n.includes('.l'))) {
-          list.push({ bone: obj, side: 'left' });
-        } else if ((n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) && (n.includes('right') || n.includes('_r') || n.includes('.r'))) {
-          list.push({ bone: obj, side: 'right' });
+        if (
+          (n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) &&
+          (n.includes('left') || n.includes('_l') || n.includes('.l'))
+        ) {
+          arms.push({ bone: obj, side: 'left', restX: obj.rotation.x, restZ: obj.rotation.z });
+        } else if (
+          (n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) &&
+          (n.includes('right') || n.includes('_r') || n.includes('.r'))
+        ) {
+          arms.push({ bone: obj, side: 'right', restX: obj.rotation.x, restZ: obj.rotation.z });
+        } else if (n.includes('rightupleg') || n.includes('upleg_r') || n.includes('upleg.r')) {
+          leg = obj;
         }
       }
     });
-    return list;
+    return { armBones: arms, rightLegBone: leg as THREE.Object3D | null };
   }, [clonedScene]);
+  const wasThrowInRef = useRef(false);
 
   useEffect(() => {
-    const idleName = names.find((n) => n.toLowerCase().includes('idle')) ?? names[0];
     if (idleName && actions[idleName]) {
       actions[idleName]!.reset().fadeIn(0.15).play();
       currentActionRef.current = idleName;
@@ -164,25 +204,20 @@ const GLTFCharacter: React.FC<{
     return () => {
       Object.values(actions).forEach((a) => a?.stop());
     };
-  }, [actions, names]);
+  }, [actions, idleName]);
 
   useFrame((_, delta) => {
     const rawMoving = animStateRef ? animStateRef.current.isMoving : isMoving;
     const spd = animStateRef ? animStateRef.current.speedRatio : speedRatio;
+    const isKicking = animStateRef ? animStateRef.current.isKicking : false;
+    const isThrowIn = animStateRef ? Boolean(animStateRef.current.isThrowIn) : false;
 
-    // Debounce stop -> idle so 1-frame pauses don't restart the Run animation
     if (rawMoving) {
       stopHoldRef.current = 0.16;
     } else {
       stopHoldRef.current = Math.max(0, stopHoldRef.current - delta);
     }
     const moving = rawMoving || stopHoldRef.current > 0;
-
-    const runName =
-      names.find((n) => n.toLowerCase() === 'run') ??
-      names.find((n) => n.toLowerCase().includes('run')) ??
-      names.find((n) => n.toLowerCase().includes('walk'));
-    const idleName = names.find((n) => n.toLowerCase().includes('idle')) ?? names[0];
 
     const target = moving && runName ? runName : idleName;
     if (target && target !== currentActionRef.current && actions[target]) {
@@ -201,10 +236,21 @@ const GLTFCharacter: React.FC<{
       actions[target]!.timeScale = Math.max(0.85, Math.min(1.6, spd));
     }
 
-    if (animStateRef?.current.isThrowIn && armBones.length > 0) {
+    if (isKicking && rightLegBone) {
+      rightLegBone.rotation.x -= 0.72;
+    }
+
+    if (isThrowIn && armBones.length > 0) {
+      wasThrowInRef.current = true;
       armBones.forEach(({ bone, side }) => {
         bone.rotation.x = -2.35;
         bone.rotation.z = side === 'left' ? -0.22 : 0.22;
+      });
+    } else if (wasThrowInRef.current && armBones.length > 0) {
+      wasThrowInRef.current = false;
+      armBones.forEach(({ bone, restX, restZ }) => {
+        bone.rotation.x = restX;
+        bone.rotation.z = restZ;
       });
     }
   });

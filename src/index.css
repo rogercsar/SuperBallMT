@@ -2,7 +2,7 @@
   --accent-gold: #facc15;
   --accent-green: #4ade80;
   --accent-cyan: #38bdf8;
-  --font-display: 'Teko', 'Russo One', sans-serif;
+  --font-display: 'Teko', 'Russo One', Impact, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
@@ -15,14 +15,29 @@
 html,
 body,
 #root {
-  width: 100vw;
-  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
   overflow: hidden;
   background-color: #020617;
   color: #f8fafc;
   font-family: var(--font-body);
   user-select: none;
   -webkit-font-smoothing: antialiased;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
 }
 
 .font-display {
@@ -35,12 +50,11 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle reading gradient over live 3D stadium (no blur, GPU friendly) */
 .ui-backdrop {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
   overflow: hidden;
   background: linear-gradient(
     180deg,
@@ -48,6 +62,8 @@ body,
     rgba(2, 6, 23, 0.28) 48%,
     rgba(2, 6, 23, 0.78) 100%
   );
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -56,8 +72,8 @@ body,
 .ui-backdrop-left {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
   overflow: hidden;
   background: linear-gradient(
     95deg,
@@ -65,19 +81,19 @@ body,
     rgba(2, 6, 23, 0.45) 48%,
     rgba(2, 6, 23, 0.18) 100%
   );
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 
-/* Minimal translucent surface (only where needed for form/tables) */
 .ui-surface {
   background: rgba(2, 6, 23, 0.54);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
 }
 
-/* Floating Borderless Menu Item */
 .ui-nav-item {
   display: flex;
   align-items: center;
@@ -101,7 +117,6 @@ body,
   transform: translateX(8px) scale(1.03);
 }
 
-/* Clean Pill Button */
 .ui-pill {
   display: inline-flex;
   align-items: center;
@@ -159,7 +174,7 @@ body,
   border-color: transparent;
 }
 
-/* Clean Range Slider */
+/* Cross-browser Range Slider (Chrome/Safari + Firefox) */
 input[type='range'].ui-range {
   -webkit-appearance: none;
   appearance: none;
@@ -167,7 +182,6 @@ input[type='range'].ui-range {
   height: 6px;
   background: rgba(255, 255, 255, 0.22);
   border-radius: 9999px;
-  outline: none;
   touch-action: pan-y;
 }
 
@@ -181,7 +195,15 @@ input[type='range'].ui-range::-webkit-slider-thumb {
   cursor: pointer;
 }
 
-/* GPU-only subtle animations */
+input[type='range'].ui-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #facc15;
+  border: none;
+  cursor: pointer;
+}
+
 @keyframes uiFadeUp {
   from {
     opacity: 0;
@@ -223,6 +245,25 @@ input[type='range'].ui-range::-webkit-slider-thumb {
 
 .animate-spin-slow {
   animation: spinSlow 1.4s linear infinite;
+}
+
+/* Responsive mobile & narrow viewport rules */
+@media (max-width: 640px) {
+  .hud-radar-touch {
+    transform: translateX(-50%) scale(0.72) !important;
+  }
+  .responsive-vs-grid {
+    gap: 8px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-fade-up,
+  .ui-pulse,
+  .animate-spin-slow {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Minimal scrollbar */

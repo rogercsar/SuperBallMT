@@ -3,6 +3,7 @@ import { ArrowLeft, Trophy, History, LogOut, User } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
+import { p2pManager } from '../services/p2pManager';
 import {
   fetchGlobalRanking,
   fetchUserMatches,
@@ -75,8 +76,7 @@ export const ProfileScreen: React.FC = () => {
               {currentProfile?.username || 'Convidado MT'}
             </div>
             <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
-              {currentProfile?.full_name ? `${currentProfile.full_name} • ` : ''}
-              {favTeam.name}
+              {favTeam.name} • {favTeam.city}
             </div>
           </div>
         </div>
@@ -87,6 +87,7 @@ export const ProfileScreen: React.FC = () => {
             style={{ padding: '6px 12px', fontSize: 11 }}
             onClick={() => {
               audioManager.playMenuClick();
+              p2pManager.disconnectLobby();
               setCurrentProfile(null);
               setScreen('AUTH');
             }}

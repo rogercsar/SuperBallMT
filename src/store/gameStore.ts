@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { FormationId } from '../data/formations';
 import { SkyId } from '../data/skys';
 import { MT_TEAMS, PlayerData, getTeamById } from '../data/teams';
@@ -63,6 +64,7 @@ export interface GameOptions {
 interface GameState {
   screen: GameScreen;
   returnScreen: GameScreen;
+  activePlayScreen: 'MATCH' | 'TRAINING';
   matchMode: MatchMode;
   homeTeamId: string;
   awayTeamId: string;
@@ -90,6 +92,7 @@ interface GameState {
   setAwayKit: (index: number) => void;
   setFormation: (side: 'home' | 'away', formation: FormationId) => void;
   swapPlayers: (teamId: string, indexA: number, indexB: number) => void;
+  setTeamSquad: (teamId: string, squad: PlayerData[]) => void;
   updateOptions: (partial: Partial<GameOptions>) => void;
   setAutoQuality: (auto: boolean) => void;
   bumpMatchNonce: () => void;
@@ -102,116 +105,166 @@ for (const t of MT_TEAMS) {
 
 const detectedDevice = getDeviceProfile();
 
-export const useGameStore = create<GameState>((set, get) => ({
-  screen: 'SPLASH',
-  returnScreen: 'MAIN_MENU',
-  matchMode: '1P_CPU',
-  homeTeamId: 'coxipo',
-  awayTeamId: 'vg-united',
-  homeKitIndex: 0,
-  awayKitIndex: 0,
-  homeFormation: '4-3-3',
-  awayFormation: '4-4-2',
-  managingSide: 'home',
-  squads: initialSquads,
-  matchNonce: 0,
-  currentProfile: null,
-  activeTournamentId: null,
-  autoQuality: true,
-  deviceProfile: detectedDevice,
-  options: {
-    masterVolume: 0.7,
-    sfxVolume: 0.8,
-    crowdVolume: 0.6,
-    musicVolume: 0.5,
-    radioEnabled: false,
-    selectedRadioId: 'eletronica',
-    customRadioUrl: '',
-    graphicsQuality: detectedDevice.recommendedQuality,
-    cameraMode: 'broadcast',
-    skyId: 'golden-sunset',
-    matchDurationMinutes: 3,
-    matchHalves: 2,
-    extraTimeEnabled: false,
-    penaltiesEnabled: true,
-    maxSubstitutions: 5,
-    turfType: 'classic',
-    selectedStadium: 'Arena Pantanal Raiz',
-    matchFormat: 'single',
-    difficulty: 'profissional',
-    p1Scheme: 'wasd',
-    touchControlsMode: 'auto',
-    inputDevice: 'auto',
-    gamepadPreset: 'standard',
-    gamepadDeadzone: 0.18,
-    gamepadVibration: true,
-  },
+const DEFAULT_OPTIONS: GameOptions = {
+  masterVolume: 0.7,
+  sfxVolume: 0.8,
+  crowdVolume: 0.6,
+  musicVolume: 0.5,
+  radioEnabled: false,
+  selectedRadioId: 'eletronica',
+  customRadioUrl: '',
+  graphicsQuality: detectedDevice.recommendedQuality,
+  cameraMode: 'broadcast',
+  skyId: 'golden-sunset',
+  matchDurationMinutes: 3,
+  matchHalves: 2,
+  extraTimeEnabled: false,
+  penaltiesEnabled: true,
+  maxSubstitutions: 5,
+  turfType: 'classic',
+  selectedStadium: 'Arena Pantanal Raiz',
+  matchFormat: 'single',
+  difficulty: 'profissional',
+  p1Scheme: 'wasd',
+  touchControlsMode: 'auto',
+  inputDevice: 'auto',
+  gamepadPreset: 'standard',
+  gamepadDeadzone: 0.18,
+  gamepadVibration: true,
+};
 
-  setScreen: (screen, returnTo) =>
-    set((state) => ({
-      screen,
-      returnScreen: returnTo ?? state.returnScreen,
-    })),
-
-  setMatchMode: (matchMode) => set({ matchMode }),
-  setCurrentProfile: (currentProfile) => set({ currentProfile }),
-  setActiveTournamentId: (activeTournamentId) => set({ activeTournamentId }),
-
-  setManagingSide: (side) => set({ managingSide: side }),
-
-  selectHomeTeam: (teamId) => {
-    const team = getTeamById(teamId);
-    set({
-      homeTeamId: teamId,
-      homeFormation: team.defaultFormation,
+export const useGameStore = create<GameState>()(
+  persist(
+    (set, get) => ({
+      screen: 'SPLASH',
+      returnScreen: 'MAIN_MENU',
+      activePlayScreen: 'MATCH',
+      matchMode: '1P_CPU',
+      homeTeamId: 'coxipo',
+      awayTeamId: 'vg-united',
       homeKitIndex: 0,
-    });
-  },
+      awayKitIndex: 0,
+      homeFormation: '4-3-3',
+      awayFormation: '4-4-2',
+      managingSide: 'home',
+      squads: initialSquads,
+      matchNonce: 0,
+      currentProfile: null,
+      activeTournamentId: null,
+      autoQuality: true,
+      deviceProfile: detectedDevice,
+      options: DEFAULT_OPTIONS,
 
-  selectAwayTeam: (teamId) => {
-    const team = getTeamById(teamId);
-    const sameTeam = teamId === get().homeTeamId;
-    set({
-      awayTeamId: teamId,
-      awayFormation: team.defaultFormation,
-      awayKitIndex: sameTeam ? 1 : 0,
-    });
-  },
+      setScreen: (screen, returnTo) =>
+        set((state) => ({
+          screen,
+          returnScreen: returnTo ?? state.returnScreen,
+          activePlayScreen:
+            screen === 'TRAINING'
+              ? 'TRAINING'
+              : screen === 'MATCH'
+                ? 'MATCH'
+                : state.activePlayScreen,
+        })),
 
-  setHomeKit: (index) => set({ homeKitIndex: index }),
-  setAwayKit: (index) => set({ awayKitIndex: index }),
+      setMatchMode: (matchMode) => set({ matchMode }),
+      setCurrentProfile: (currentProfile) => set({ currentProfile }),
+      setActiveTournamentId: (activeTournamentId) => set({ activeTournamentId }),
 
-  setFormation: (side, formation) =>
-    set(side === 'home' ? { homeFormation: formation } : { awayFormation: formation }),
+      setManagingSide: (side) => set({ managingSide: side }),
 
-  swapPlayers: (teamId, indexA, indexB) =>
-    set((state) => {
-      const current = [...(state.squads[teamId] ?? [])];
-      if (!current[indexA] || !current[indexB]) return state;
-      const temp = current[indexA];
-      current[indexA] = current[indexB];
-      current[indexB] = temp;
-      return {
-        squads: {
-          ...state.squads,
-          [teamId]: current,
-        },
-      };
+      selectHomeTeam: (teamId) => {
+        const team = getTeamById(teamId);
+        set({
+          homeTeamId: teamId,
+          homeFormation: team.defaultFormation,
+          homeKitIndex: 0,
+        });
+      },
+
+      selectAwayTeam: (teamId) => {
+        const team = getTeamById(teamId);
+        const sameTeam = teamId === get().homeTeamId;
+        set({
+          awayTeamId: teamId,
+          awayFormation: team.defaultFormation,
+          awayKitIndex: sameTeam ? 1 : 0,
+        });
+      },
+
+      setHomeKit: (index) => set({ homeKitIndex: index }),
+      setAwayKit: (index) => set({ awayKitIndex: index }),
+
+      setFormation: (side, formation) =>
+        set(side === 'home' ? { homeFormation: formation } : { awayFormation: formation }),
+
+      swapPlayers: (teamId, indexA, indexB) =>
+        set((state) => {
+          const current = [...(state.squads[teamId] ?? [])];
+          if (!current[indexA] || !current[indexB]) return state;
+          const temp = current[indexA];
+          current[indexA] = current[indexB];
+          current[indexB] = temp;
+          return {
+            squads: {
+              ...state.squads,
+              [teamId]: current,
+            },
+          };
+        }),
+
+      setTeamSquad: (teamId, squad) =>
+        set((state) => ({
+          squads: {
+            ...state.squads,
+            [teamId]: squad.map((p) => ({ ...p })),
+          },
+        })),
+
+      updateOptions: (partial) =>
+        set((state) => ({
+          autoQuality: partial.graphicsQuality ? false : state.autoQuality,
+          options: { ...state.options, ...partial },
+        })),
+
+      setAutoQuality: (auto) =>
+        set((state) => ({
+          autoQuality: auto,
+          options: auto
+            ? { ...state.options, graphicsQuality: state.deviceProfile.recommendedQuality }
+            : state.options,
+        })),
+
+      bumpMatchNonce: () => set((state) => ({ matchNonce: state.matchNonce + 1 })),
     }),
-
-  updateOptions: (partial) =>
-    set((state) => ({
-      autoQuality: partial.graphicsQuality ? false : state.autoQuality,
-      options: { ...state.options, ...partial },
-    })),
-
-  setAutoQuality: (auto) =>
-    set((state) => ({
-      autoQuality: auto,
-      options: auto
-        ? { ...state.options, graphicsQuality: state.deviceProfile.recommendedQuality }
-        : state.options,
-    })),
-
-  bumpMatchNonce: () => set((state) => ({ matchNonce: state.matchNonce + 1 })),
-}));
+    {
+      name: 'superball_game_options_v1',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        options: {
+          ...state.options,
+          // Always start with radio off until user explicitly clicks play
+          radioEnabled: false,
+        },
+        autoQuality: state.autoQuality,
+      }),
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState as Partial<GameState> | undefined;
+        if (!persisted) return currentState;
+        const autoQ = persisted.autoQuality ?? currentState.autoQuality;
+        return {
+          ...currentState,
+          autoQuality: autoQ,
+          options: {
+            ...currentState.options,
+            ...(persisted.options ?? {}),
+            radioEnabled: false,
+            graphicsQuality: autoQ
+              ? currentState.deviceProfile.recommendedQuality
+              : persisted.options?.graphicsQuality ?? currentState.options.graphicsQuality,
+          },
+        };
+      },
+    }
+  )
+);

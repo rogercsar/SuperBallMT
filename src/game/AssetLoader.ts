@@ -72,9 +72,18 @@ export async function preloadCharacterAssets(
   onProgress?: (progress: number, label: string) => void
 ): Promise<void> {
   const roles: CharacterAssetRole[] = ['player', 'goalkeeper', 'referee'];
+  const checkedUrls = new Set<string>();
   for (let i = 0; i < roles.length; i++) {
     const role = roles[i];
-    onProgress?.(((i + 0.5) / roles.length) * 100, `Verificando modelo: ${role}.glb`);
+    const url = MODEL_PATHS[role];
+    const fileLabel = url.split('/').pop() || `${role}.glb`;
+    if (checkedUrls.has(url)) {
+      availabilityCache[role] = availabilityCache['player'];
+      onProgress?.(((i + 1) / roles.length) * 100, `Asset ${role} pronto`);
+      continue;
+    }
+    checkedUrls.add(url);
+    onProgress?.(((i + 0.5) / roles.length) * 100, `Verificando modelo: ${fileLabel}`);
     await checkModelAvailable(role);
     onProgress?.(((i + 1) / roles.length) * 100, `Asset ${role} pronto`);
   }
@@ -115,7 +124,11 @@ export interface KitColors {
  * Recolors a cloned uniform GLB (sports-jersey.glb, t-shirt.glb, athletic-shorts.glb)
  * to match the team's kit colors.
  */
-export function recolorUniformScene(scene: THREE.Object3D, kit: KitColors): void {
+export function recolorUniformScene(
+  scene: THREE.Object3D,
+  kit: KitColors,
+  createdMats?: THREE.Material[]
+): void {
   scene.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
@@ -124,6 +137,7 @@ export function recolorUniformScene(scene: THREE.Object3D, kit: KitColors): void
 
       const recolorMat = (m: THREE.Material): THREE.Material => {
         const cloned = m.clone();
+        createdMats?.push(cloned);
         const name = (cloned.name || '').toLowerCase();
         if ('color' in cloned) {
           const std = cloned as THREE.MeshStandardMaterial;
@@ -149,33 +163,39 @@ export function recolorUniformScene(scene: THREE.Object3D, kit: KitColors): void
   });
 }
 
+const trimmedGeometryCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
 /**
  * Removes static T-pose sleeve triangles beyond maxAbsX from a cloned jersey mesh
- * so the torso fits cleanly while animated sleeves are attached to the arm bones.
+ * and caches the trimmed geometry per source BufferGeometry to reduce GPU memory.
  */
 function trimStaticJerseySleeves(scene: THREE.Object3D, maxAbsX = 0.21): void {
   scene.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
-      const geom = mesh.geometry.clone();
-      const pos = geom.getAttribute('position');
-      const index = geom.getIndex();
-      if (pos && index) {
-        const arr = index.array;
-        const kept: number[] = [];
-        for (let i = 0; i < arr.length; i += 3) {
-          const a = arr[i];
-          const b = arr[i + 1];
-          const c = arr[i + 2];
-          if (
-            Math.abs(pos.getX(a)) <= maxAbsX &&
-            Math.abs(pos.getX(b)) <= maxAbsX &&
-            Math.abs(pos.getX(c)) <= maxAbsX
-          ) {
-            kept.push(a, b, c);
+      let geom = trimmedGeometryCache.get(mesh.geometry);
+      if (!geom) {
+        geom = mesh.geometry.clone();
+        const pos = geom.getAttribute('position');
+        const index = geom.getIndex();
+        if (pos && index) {
+          const arr = index.array;
+          const kept: number[] = [];
+          for (let i = 0; i < arr.length; i += 3) {
+            const a = arr[i];
+            const b = arr[i + 1];
+            const c = arr[i + 2];
+            if (
+              Math.abs(pos.getX(a)) <= maxAbsX &&
+              Math.abs(pos.getX(b)) <= maxAbsX &&
+              Math.abs(pos.getX(c)) <= maxAbsX
+            ) {
+              kept.push(a, b, c);
+            }
           }
+          geom.setIndex(kept);
         }
-        geom.setIndex(kept);
+        trimmedGeometryCache.set(mesh.geometry, geom);
       }
       mesh.geometry = geom;
     }
@@ -185,6 +205,7 @@ function trimStaticJerseySleeves(scene: THREE.Object3D, maxAbsX = 0.21): void {
 /**
  * Keeps the studio-mannequin avatar in its original default colors and attaches
  * the downloaded 3D jersey & shorts GLBs (plus animated sleeves, socks & boots) to its skeleton bones.
+ * Returns a cleanup callback that disposes per-instance materials and geometries.
  */
 export function attachUniformGLBToMannequin(
   mannequinScene: THREE.Object3D,
@@ -192,7 +213,10 @@ export function attachUniformGLBToMannequin(
   shortsScene: THREE.Object3D | null,
   cleatScene: THREE.Object3D | null,
   kit: KitColors
-): void {
+): () => void {
+  const disposableMats: THREE.Material[] = [];
+  const disposableGeoms: THREE.BufferGeometry[] = [];
+
   mannequinScene.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
@@ -220,32 +244,36 @@ export function attachUniformGLBToMannequin(
     roughness: 0.35,
     metalness: 0.15,
   });
+  disposableMats.push(shirtMat, secondaryMat, socksMat, bootMat);
 
   // 1. Camisa GLB no osso Spine (sem mangas estáticas em T-pose, gola proporcional)
   const spine = mannequinScene.getObjectByName('Spine');
   if (spine && jerseyScene) {
     const jerseyClone = jerseyScene.clone(true);
     trimStaticJerseySleeves(jerseyClone, 0.21);
-    recolorUniformScene(jerseyClone, kit);
+    recolorUniformScene(jerseyClone, kit, disposableMats);
     jerseyClone.position.set(0, -0.05, 0);
     jerseyClone.scale.set(0.76, 0.70, 1.12);
     spine.add(jerseyClone);
   }
 
   // 1b. Mangas curtas alinhadas ao eixo X dos ossos LeftArm (+X) e RightArm (-X)
+  const sleeveGeom = new THREE.CylinderGeometry(0.068, 0.075, 0.16, 12);
+  const cuffGeom = new THREE.CylinderGeometry(0.07, 0.07, 0.022, 12);
+  disposableGeoms.push(sleeveGeom, cuffGeom);
   for (const [armName, dir] of [
     ['LeftArm', 1],
     ['RightArm', -1],
   ] as const) {
     const arm = mannequinScene.getObjectByName(armName);
     if (arm) {
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.16, 12), shirtMat);
+      const sleeve = new THREE.Mesh(sleeveGeom, shirtMat);
       sleeve.rotation.z = Math.PI / 2;
       sleeve.position.set(dir * 0.075, 0, 0);
       sleeve.castShadow = true;
       arm.add(sleeve);
 
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.022, 12), secondaryMat);
+      const cuff = new THREE.Mesh(cuffGeom, secondaryMat);
       cuff.rotation.z = Math.PI / 2;
       cuff.position.set(dir * 0.15, 0, 0);
       arm.add(cuff);
@@ -256,28 +284,33 @@ export function attachUniformGLBToMannequin(
   const hips = mannequinScene.getObjectByName('Hips');
   if (hips && shortsScene) {
     const shortsClone = shortsScene.clone(true);
-    recolorUniformScene(shortsClone, kit);
+    recolorUniformScene(shortsClone, kit, disposableMats);
     shortsClone.position.set(0, -0.34, 0.01);
     shortsClone.scale.set(1.04, 1.0, 1.12);
     hips.add(shortsClone);
   }
 
   // 3. Meiões (LeftLeg / RightLeg)
+  const sockGeom = new THREE.CylinderGeometry(0.072, 0.062, 0.27, 14);
+  const sockBandGeom = new THREE.CylinderGeometry(0.074, 0.073, 0.035, 14);
+  disposableGeoms.push(sockGeom, sockBandGeom);
   for (const shinName of ['LeftLeg', 'RightLeg']) {
     const shin = mannequinScene.getObjectByName(shinName);
     if (shin) {
-      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.27, 14), socksMat);
+      const sock = new THREE.Mesh(sockGeom, socksMat);
       sock.position.set(0, -0.22, 0);
       sock.castShadow = true;
       shin.add(sock);
 
-      const sockBand = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.073, 0.035, 14), secondaryMat);
+      const sockBand = new THREE.Mesh(sockBandGeom, secondaryMat);
       sockBand.position.set(0, -0.095, 0);
       shin.add(sockBand);
     }
   }
 
   // 4. Chuteiras (football-cleat.glb no LeftFoot / RightFoot)
+  const bootGeom = cleatScene ? null : new THREE.BoxGeometry(0.105, 0.08, 0.23);
+  if (bootGeom) disposableGeoms.push(bootGeom);
   for (const footName of ['LeftFoot', 'RightFoot']) {
     const foot = mannequinScene.getObjectByName(footName);
     if (foot) {
@@ -291,14 +324,19 @@ export function attachUniformGLBToMannequin(
         cleat.position.set(0, -0.095, 0.045);
         cleat.scale.setScalar(0.92);
         foot.add(cleat);
-      } else {
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.08, 0.23), bootMat);
+      } else if (bootGeom) {
+        const boot = new THREE.Mesh(bootGeom, bootMat);
         boot.position.set(0, -0.035, 0.055);
         boot.castShadow = true;
         foot.add(boot);
       }
     }
   }
+
+  return () => {
+    disposableMats.forEach((m) => m.dispose());
+    disposableGeoms.forEach((g) => g.dispose());
+  };
 }
 
 /**

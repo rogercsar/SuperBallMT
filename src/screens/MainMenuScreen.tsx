@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Trophy, Dumbbell, Settings, LogOut, User, LucideIcon } from 'lucide-react';
+import { p2pManager } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
 import { syncTeamsToSupabase } from '../services/database';
 import { useGameStore } from '../store/gameStore';
@@ -31,6 +32,7 @@ export const MainMenuScreen: React.FC = () => {
       Icon: Play,
       action: () => {
         audioManager.playMenuConfirm();
+        useGameStore.getState().setActiveTournamentId(null);
         setScreen('TEAM_SELECT');
       },
     },
@@ -51,6 +53,7 @@ export const MainMenuScreen: React.FC = () => {
       Icon: Dumbbell,
       action: () => {
         audioManager.playMenuConfirm();
+        useGameStore.getState().setActiveTournamentId(null);
         useGameStore.getState().bumpMatchNonce();
         setScreen('TRAINING');
       },
@@ -76,6 +79,7 @@ export const MainMenuScreen: React.FC = () => {
           window.electronAPI.quitApp();
         } else {
           audioManager.stopRadio();
+          p2pManager.disconnectLobby();
           setCurrentProfile(null);
           setScreen('AUTH');
         }
@@ -104,7 +108,7 @@ export const MainMenuScreen: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusedIdx]);
+  }, [focusedIdx, entries.length]);
 
   return (
     <div className="ui-backdrop-left" style={{ zIndex: 25, padding: '24px 36px' }}>

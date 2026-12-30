@@ -1,38 +1,40 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, UserPlus, Eye, EyeOff, KeyRound } from 'lucide-react';
-import { MT_TEAMS } from '../data/teams';
-import { loginUser, registerUser, resetUserPassword } from '../services/database';
+import { MT_TEAMS, TEAM_REGIONS } from '../data/teams';
+import {
+  createGuestProfileId,
+  loginUser,
+  registerUser,
+  resetUserPassword,
+} from '../services/database';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
-const SAVED_AUTH_KEY = 'superball_saved_auth';
+const SAVED_IDENTIFIER_KEY = 'superball_saved_identifier';
 
-function saveCredentials(identifier: string, password: string) {
+function saveIdentifier(identifier: string) {
   try {
-    const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ identifier, password }))));
-    localStorage.setItem(SAVED_AUTH_KEY, payload);
+    localStorage.setItem(SAVED_IDENTIFIER_KEY, identifier.trim());
+    // Ensure any legacy Base64 password entry is wiped
+    localStorage.removeItem('superball_saved_auth');
   } catch {
     // ignore storage errors
   }
 }
 
-function loadCredentials(): { identifier: string; password: string } | null {
+function loadIdentifier(): string {
   try {
-    const raw = localStorage.getItem(SAVED_AUTH_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
-    if (parsed && typeof parsed.identifier === 'string' && typeof parsed.password === 'string') {
-      return parsed;
-    }
-    return null;
+    localStorage.removeItem('superball_saved_auth');
+    return localStorage.getItem(SAVED_IDENTIFIER_KEY) || '';
   } catch {
-    return null;
+    return '';
   }
 }
 
-function clearCredentials() {
+function clearIdentifier() {
   try {
-    localStorage.removeItem(SAVED_AUTH_KEY);
+    localStorage.removeItem(SAVED_IDENTIFIER_KEY);
+    localStorage.removeItem('superball_saved_auth');
   } catch {
     // ignore
   }
@@ -58,38 +60,30 @@ export const AuthScreen: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = loadCredentials();
+    const saved = loadIdentifier();
     if (saved) {
-      setIdentifier(saved.identifier);
-      setPassword(saved.password);
+      setIdentifier(saved);
       setRememberMe(true);
     }
   }, []);
 
-  const performLogin = async (loginId: string, loginPass: string) => {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
-    const res = await loginUser({ identifier: loginId, password: loginPass });
+    const res = await loginUser({ identifier, password });
     setLoading(false);
     if (res.error || !res.profile) {
       setErrorMsg(res.error || 'Erro ao entrar.');
       return;
     }
-    if (rememberMe) {
-      saveCredentials(loginId, loginPass);
-    } else {
-      clearCredentials();
-    }
+    if (rememberMe) saveIdentifier(identifier);
+    else clearIdentifier();
     audioManager.playMenuConfirm();
     setCurrentProfile(res.profile);
     if (res.profile.favorite_team_id) selectHomeTeam(res.profile.favorite_team_id);
     setScreen('TITLE');
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await performLogin(identifier, password);
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -97,15 +91,20 @@ export const AuthScreen: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
-    const res = await registerUser({ username, fullName, birthDate, email, password, favoriteTeamId });
+    const res = await registerUser({
+      username,
+      fullName,
+      birthDate,
+      email,
+      password,
+      favoriteTeamId,
+    });
     setLoading(false);
     if (res.error || !res.profile) {
       setErrorMsg(res.error || 'Erro ao cadastrar.');
       return;
     }
-    if (rememberMe) {
-      saveCredentials(username || email, password);
-    }
+    if (rememberMe) saveIdentifier(username || email);
     audioManager.playMenuConfirm();
     setCurrentProfile(res.profile);
     selectHomeTeam(favoriteTeamId);
@@ -117,22 +116,21 @@ export const AuthScreen: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setLoading(true);
-    const res = await resetUserPassword({ identifier, newPassword: password });
+    const res = await resetUserPassword({ identifier });
     setLoading(false);
     if (res.error) {
       setErrorMsg(res.error);
       return;
     }
     audioManager.playMenuConfirm();
-    setPassword('');
-    setSuccessMsg('Senha redefinida! Faça login.');
+    setSuccessMsg('Enviamos um link de redefinição para seu e-mail.');
     setMode('login');
   };
 
   const handleGuest = () => {
     audioManager.playMenuClick();
     setCurrentProfile({
-      id: 'local-convidado',
+      id: createGuestProfileId(),
       username: 'Convidado MT',
       favorite_team_id: 'coxipo',
       wins: 0,
@@ -154,7 +152,10 @@ export const AuthScreen: React.FC = () => {
     outline: 'none',
   };
 
-  const renderPasswordField = (placeholder: string, autoCompleteValue: 'current-password' | 'new-password') => (
+  const renderPasswordField = (
+    placeholder: string,
+    autoCompleteValue: 'current-password' | 'new-password'
+  ) => (
     <div style={{ position: 'relative' }}>
       <input
         type={showPassword ? 'text' : 'password'}
@@ -167,6 +168,7 @@ export const AuthScreen: React.FC = () => {
       />
       <button
         type="button"
+        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
         onClick={() => setShowPassword((v) => !v)}
         style={{
           position: 'absolute',
@@ -204,10 +206,11 @@ export const AuthScreen: React.FC = () => {
             gap: 12,
           }}
         >
-          {/* Minimal Pill Tabs */}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+          <div role="tablist" style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
               className={`ui-pill ${mode === 'login' ? 'ui-pill-primary' : ''}`}
               style={{ flex: 1 }}
               onClick={() => {
@@ -222,6 +225,8 @@ export const AuthScreen: React.FC = () => {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
               className={`ui-pill ${mode === 'register' ? 'ui-pill-primary' : ''}`}
               style={{ flex: 1 }}
               onClick={() => {
@@ -236,7 +241,7 @@ export const AuthScreen: React.FC = () => {
             </button>
           </div>
 
-          {errorMsg && <div style={{ color: '#fca5a5', fontSize: 12, textAlign: 'center' }}>{errorMsg}</div>}
+          {errorMsg && <div role="alert" style={{ color: '#fca5a5', fontSize: 12, textAlign: 'center' }}>{errorMsg}</div>}
           {successMsg && <div style={{ color: '#86efac', fontSize: 12, textAlign: 'center' }}>{successMsg}</div>}
 
           {mode === 'login' && (
@@ -260,7 +265,6 @@ export const AuthScreen: React.FC = () => {
                     fontSize: 12,
                     color: '#cbd5e1',
                     cursor: 'pointer',
-                    userSelect: 'none',
                   }}
                 >
                   <input
@@ -269,13 +273,11 @@ export const AuthScreen: React.FC = () => {
                     onChange={(e) => {
                       const next = e.target.checked;
                       setRememberMe(next);
-                      if (!next) {
-                        clearCredentials();
-                      }
+                      if (!next) clearIdentifier();
                     }}
                     style={{ accentColor: '#facc15', width: 14, height: 14, cursor: 'pointer' }}
                   />
-                  <span>Lembrar acesso</span>
+                  <span>Lembrar usuário</span>
                 </label>
                 <button
                   type="button"
@@ -340,12 +342,16 @@ export const AuthScreen: React.FC = () => {
                 style={inputStyle}
                 required
               />
-              {renderPasswordField('Criar senha', 'new-password')}
+              {renderPasswordField('Criar senha (mín. 6 caracteres)', 'new-password')}
               <select value={favoriteTeamId} onChange={(e) => setFavoriteTeamId(e.target.value)} style={inputStyle}>
-                {MT_TEAMS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.city})
-                  </option>
+                {TEAM_REGIONS.map((region) => (
+                  <optgroup key={region} label={region}>
+                    {MT_TEAMS.filter((t) => (t.region ?? 'Clássicos MT') === region).map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.city})
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               <button type="submit" className="ui-pill ui-pill-green" disabled={loading} style={{ marginTop: 2 }}>
@@ -358,24 +364,23 @@ export const AuthScreen: React.FC = () => {
             <form onSubmit={handleResetPassword} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 13, color: '#facc15', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <KeyRound size={15} />
-                <span>Redefinir senha</span>
+                <span>Recuperar senha por e-mail</span>
               </div>
               <input
-                type="text"
-                placeholder="Apelido ou e-mail cadastrado"
+                type="email"
+                placeholder="E-mail cadastrado"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                autoComplete="username"
+                autoComplete="email"
                 style={inputStyle}
                 required
               />
-              {renderPasswordField('Nova senha', 'new-password')}
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="ui-pill" style={{ flex: 1 }} onClick={() => setMode('login')}>
                   Voltar
                 </button>
                 <button type="submit" className="ui-pill ui-pill-green" disabled={loading} style={{ flex: 1 }}>
-                  {loading ? 'Salvando...' : 'Salvar'}
+                  {loading ? 'Enviando...' : 'Enviar link'}
                 </button>
               </div>
             </form>

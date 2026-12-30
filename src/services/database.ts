@@ -1,11 +1,9 @@
-import { MT_TEAMS } from '../data/teams';
+import { CLASSIC_MT_TEAMS, MT_TEAMS } from '../data/teams';
 import { supabase } from '../lib/supabase';
 
 export interface UserProfile {
   id: string;
   username: string;
-  full_name?: string;
-  birth_date?: string;
   favorite_team_id: string;
   wins: number;
   draws: number;
@@ -18,6 +16,8 @@ export interface TournamentMatchSlot {
   awayId: string;
   homeScore?: number;
   awayScore?: number;
+  penaltyHomeScore?: number;
+  penaltyAwayScore?: number;
   winnerId?: string;
 }
 
@@ -44,6 +44,9 @@ export interface MatchHistoryRecord {
   away_team_id: string;
   home_score: number;
   away_score: number;
+  penalty_home_score?: number | null;
+  penalty_away_score?: number | null;
+  penalty_winner?: 'home' | 'away' | null;
   home_possession: number;
   home_shots: number;
   away_shots: number;
@@ -53,16 +56,110 @@ export interface MatchHistoryRecord {
 
 let teamsSynced = false;
 
-async function hashPassword(password: string): Promise<string> {
+const PROFILE_PUBLIC_COLUMNS =
+  'id, username, favorite_team_id, wins, draws, losses, goals_scored';
+
+function getLocalTournamentKey(profileId?: string | null): string {
+  const scope = profileId && profileId.trim() ? profileId.trim() : 'anon';
+  return `superball_active_tournament:${scope}`;
+}
+
+function readLocalTournament(profileId?: string | null): TournamentRecord | null {
   try {
-    const enc = new TextEncoder().encode(password);
-    const buf = await crypto.subtle.digest('SHA-256', enc);
-    return Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+    const raw = localStorage.getItem(getLocalTournamentKey(profileId));
+    if (!raw) return null;
+    return JSON.parse(raw) as TournamentRecord;
   } catch {
-    return password;
+    return null;
   }
+}
+
+function writeLocalTournament(
+  profileId: string | null | undefined,
+  record: TournamentRecord | null
+): void {
+  try {
+    const key = getLocalTournamentKey(profileId);
+    if (record) {
+      localStorage.setItem(key, JSON.stringify(record));
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Generates a unique local guest identifier to prevent P2P lobby presence collisions.
+ */
+export function createGuestProfileId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `local-guest-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `local-guest-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+async function hashPassword(password: string): Promise<string> {
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    throw new Error('Criptografia segura indisponível neste navegador (use HTTPS ou localhost).');
+  }
+  const enc = new TextEncoder().encode(password);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function findProfileByIdentifier(
+  identifier: string,
+  columns: string
+): Promise<{ row: Record<string, unknown> | null; error?: string }> {
+  const clean = identifier.trim();
+  if (!clean) return { row: null };
+
+  // Separate parameterized .eq() calls eliminate PostgREST .or() filter injection
+  if (clean.includes('@')) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(columns)
+      .eq('email', clean.toLowerCase())
+      .maybeSingle();
+    if (error) return { row: null, error: error.message };
+    if (data) return { row: data as unknown as Record<string, unknown> };
+  }
+
+  const { data: byUser, error: userErr } = await supabase
+    .from('profiles')
+    .select(columns)
+    .eq('username', clean)
+    .maybeSingle();
+  if (userErr) return { row: null, error: userErr.message };
+  if (byUser) return { row: byUser as unknown as Record<string, unknown> };
+
+  if (!clean.includes('@')) {
+    const { data: byEmail, error: emailErr } = await supabase
+      .from('profiles')
+      .select(columns)
+      .eq('email', clean.toLowerCase())
+      .maybeSingle();
+    if (emailErr) return { row: null, error: emailErr.message };
+    if (byEmail) return { row: byEmail as unknown as Record<string, unknown> };
+  }
+
+  return { row: null };
+}
+
+function toPublicProfile(row: Record<string, unknown>): UserProfile {
+  return {
+    id: String(row.id ?? ''),
+    username: String(row.username ?? 'Jogador'),
+    favorite_team_id: String(row.favorite_team_id ?? 'coxipo'),
+    wins: Number(row.wins ?? 0),
+    draws: Number(row.draws ?? 0),
+    losses: Number(row.losses ?? 0),
+    goals_scored: Number(row.goals_scored ?? 0),
+  };
 }
 
 export async function registerUser(params: {
@@ -80,16 +177,79 @@ export async function registerUser(params: {
   if (!username || !fullName || !birthDate || !email || !params.password) {
     return { error: 'Preencha nome completo, data de nascimento, apelido, e-mail e senha.' };
   }
-  const passwordHash = await hashPassword(params.password);
+  if (params.password.length < 6) {
+    return { error: 'A senha deve ter pelo menos 6 caracteres.' };
+  }
+
+  // Try Supabase Auth signUp first (works when strict RLS/Auth migration is active)
+  try {
+    const { data: authData, error: authErr } = await supabase.auth.signUp({
+      email,
+      password: params.password,
+      options: {
+        data: {
+          username,
+          full_name: fullName,
+          birth_date: birthDate,
+          favorite_team_id: params.favoriteTeamId,
+        },
+      },
+    });
+    if (!authErr && authData.user) {
+      if (authData.session) {
+        const { data: created } = await supabase
+          .from('profiles')
+          .insert({
+            auth_user_id: authData.user.id,
+            username,
+            full_name: fullName,
+            birth_date: birthDate,
+            email,
+            favorite_team_id: params.favoriteTeamId,
+          })
+          .select(PROFILE_PUBLIC_COLUMNS)
+          .single();
+        if (created) {
+          return { profile: toPublicProfile(created as unknown as Record<string, unknown>) };
+        }
+        return {
+          profile: {
+            id: authData.user.id,
+            username,
+            favorite_team_id: params.favoriteTeamId,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goals_scored: 0,
+          },
+        };
+      }
+      return {
+        error:
+          'Conta criada no Supabase Auth! Confirme seu e-mail antes de entrar (ou desative confirmação no painel Supabase).',
+      };
+    }
+    if (authErr && authErr.message.toLowerCase().includes('already registered')) {
+      return { error: 'Este e-mail já está cadastrado. Tente entrar ou recuperar a senha.' };
+    }
+  } catch {
+    // Fall through to legacy table insert
+  }
+
+  let passwordHash: string;
+  try {
+    passwordHash = await hashPassword(params.password);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Erro ao proteger senha.' };
+  }
 
   try {
-    const { data: existing } = await supabase
-      .from('profiles')
-      .select('id')
-      .or(`username.eq.${username},email.eq.${email}`)
-      .maybeSingle();
+    const [{ data: existingUser }, { data: existingEmail }] = await Promise.all([
+      supabase.from('profiles').select('id').eq('username', username).maybeSingle(),
+      supabase.from('profiles').select('id').eq('email', email).maybeSingle(),
+    ]);
 
-    if (existing) {
+    if (existingUser || existingEmail) {
       return { error: 'Apelido ou e-mail já cadastrado.' };
     }
 
@@ -103,27 +263,15 @@ export async function registerUser(params: {
         password_hash: passwordHash,
         favorite_team_id: params.favoriteTeamId,
       })
-      .select()
+      .select(PROFILE_PUBLIC_COLUMNS)
       .single();
 
     if (!error && created) {
-      return { profile: created as UserProfile };
+      return { profile: toPublicProfile(created as unknown as Record<string, unknown>) };
     }
     return { error: error?.message || 'Erro ao cadastrar no banco.' };
   } catch {
-    return {
-      profile: {
-        id: `local-${username.toLowerCase()}`,
-        username,
-        full_name: fullName,
-        birth_date: birthDate,
-        favorite_team_id: params.favoriteTeamId,
-        wins: 0,
-        draws: 0,
-        losses: 0,
-        goals_scored: 0,
-      },
-    };
+    return { error: 'Sem conexão com o servidor Supabase. Use "Entrar como Convidado" para jogar offline.' };
   }
 }
 
@@ -135,58 +283,112 @@ export async function loginUser(params: {
   if (!idClean || !params.password) {
     return { error: 'Informe seu apelido/e-mail e senha.' };
   }
-  const passwordHash = await hashPassword(params.password);
+
+  // Support Supabase Auth if the project migrated to strict RLS (001_security_hardening.sql)
+  let authErrorMsg: string | null = null;
+  if (idClean.includes('@')) {
+    try {
+      const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({
+        email: idClean.toLowerCase(),
+        password: params.password,
+      });
+      if (!authErr && authData.user) {
+        const { data: ownProfile } = await supabase
+          .from('profiles')
+          .select(PROFILE_PUBLIC_COLUMNS)
+          .eq('auth_user_id', authData.user.id)
+          .maybeSingle();
+        if (ownProfile) {
+          return { profile: toPublicProfile(ownProfile as unknown as Record<string, unknown>) };
+        }
+        return {
+          profile: {
+            id: authData.user.id,
+            username:
+              String(authData.user.user_metadata?.username || '') ||
+              idClean.split('@')[0],
+            favorite_team_id: String(authData.user.user_metadata?.favorite_team_id || 'coxipo'),
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goals_scored: 0,
+          },
+        };
+      }
+      if (authErr) {
+        authErrorMsg = authErr.message;
+        if (authErr.message.toLowerCase().includes('email not confirmed')) {
+          return { error: 'Confirme seu e-mail antes de entrar (ou desative confirmação no Supabase Auth).' };
+        }
+      }
+    } catch {
+      // Fall through to legacy table login check
+    }
+  }
+
+  let passwordHash: string;
+  try {
+    passwordHash = await hashPassword(params.password);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Erro ao validar senha.' };
+  }
 
   try {
-    const { data: found, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .or(`username.eq.${idClean},email.eq.${idClean.toLowerCase()}`)
-      .maybeSingle();
+    const { row: found, error } = await findProfileByIdentifier(
+      idClean,
+      `${PROFILE_PUBLIC_COLUMNS}, password_hash`
+    );
 
     if (error) {
-      return { error: 'Erro ao consultar o banco Supabase.' };
+      const lowerErr = error.toLowerCase();
+      if (lowerErr.includes('permission denied') || lowerErr.includes('401') || lowerErr.includes('jwt')) {
+        if (authErrorMsg?.toLowerCase().includes('invalid login credentials')) {
+          return {
+            error:
+              'E-mail ou senha não encontrados no Supabase Auth. Crie sua conta na aba "Cadastrar" ou adicione o usuário em Authentication → Users no Supabase.',
+          };
+        }
+        return {
+          error:
+            'Acesso negado ao Supabase (401). Crie sua conta na aba "Cadastrar" (Supabase Auth) ou entre como Convidado.',
+        };
+      }
+      return { error: `Erro ao consultar o banco Supabase: ${error}` };
     }
     if (!found) {
       return { error: 'Usuário não encontrado. Faça seu cadastro!' };
     }
-    if (found.password_hash && found.password_hash !== passwordHash) {
+
+    const storedHash = typeof found.password_hash === 'string' ? found.password_hash : '';
+    // Reject empty/null password_hash to prevent password bypass
+    if (!storedHash || storedHash !== passwordHash) {
       return { error: 'Senha incorreta.' };
     }
-    return { profile: found as UserProfile };
+
+    // Never return password_hash or PII in UserProfile
+    return { profile: toPublicProfile(found) };
   } catch {
     return { error: 'Sem conexão com o servidor Supabase.' };
   }
 }
 
+/**
+ * Triggers Supabase Auth email password reset instead of unsafe unauthenticated table overwrite.
+ */
 export async function resetUserPassword(params: {
   identifier: string;
-  newPassword: string;
 }): Promise<{ ok?: boolean; error?: string }> {
-  const idClean = params.identifier.trim();
-  if (!idClean || !params.newPassword) {
-    return { error: 'Informe seu apelido/e-mail e a nova senha.' };
+  const email = params.identifier.trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    return { error: 'Informe um e-mail válido cadastrado para receber o link de redefinição.' };
   }
-  const passwordHash = await hashPassword(params.newPassword);
-
   try {
-    const { data: found, error } = await supabase
-      .from('profiles')
-      .select('id')
-      .or(`username.eq.${idClean},email.eq.${idClean.toLowerCase()}`)
-      .maybeSingle();
-
-    if (error || !found) {
-      return { error: 'Usuário ou e-mail não encontrado.' };
-    }
-
-    const { error: updErr } = await supabase
-      .from('profiles')
-      .update({ password_hash: passwordHash })
-      .eq('id', found.id);
-
-    if (updErr) {
-      return { error: 'Erro ao atualizar a senha.' };
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    if (error) {
+      return {
+        error:
+          'Redefinição automática indisponível no modo atual. Solicite ao administrador do servidor a ativação do Supabase Auth por e-mail.',
+      };
     }
     return { ok: true };
   } catch {
@@ -198,7 +400,7 @@ export async function syncTeamsToSupabase(): Promise<void> {
   if (teamsSynced) return;
   teamsSynced = true;
   try {
-    const rows = MT_TEAMS.map((t) => ({
+    const rows = CLASSIC_MT_TEAMS.map((t) => ({
       id: t.id,
       name: t.name,
       short_name: t.shortName,
@@ -213,53 +415,8 @@ export async function syncTeamsToSupabase(): Promise<void> {
     }));
     await supabase.from('teams').upsert(rows, { onConflict: 'id' });
   } catch {
-    // Graceful fallback if offline or schema not applied yet
+    // Graceful fallback if offline or schema is read-only
   }
-}
-
-export async function loginOrCreateProfile(
-  username: string,
-  favoriteTeamId = 'coxipo'
-): Promise<UserProfile | null> {
-  const cleanName = username.trim();
-  if (!cleanName) return null;
-
-  try {
-    const { data: existing } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('username', cleanName)
-      .maybeSingle();
-
-    if (existing) {
-      return existing as UserProfile;
-    }
-
-    const { data: created, error } = await supabase
-      .from('profiles')
-      .insert({
-        username: cleanName,
-        favorite_team_id: favoriteTeamId,
-      })
-      .select()
-      .single();
-
-    if (!error && created) {
-      return created as UserProfile;
-    }
-  } catch {
-    // Fallback local profile if table isn't created yet
-  }
-
-  return {
-    id: `local-${cleanName.toLowerCase()}`,
-    username: cleanName,
-    favorite_team_id: favoriteTeamId,
-    wins: 0,
-    draws: 0,
-    losses: 0,
-    goals_scored: 0,
-  };
 }
 
 export async function saveMatchResult(params: {
@@ -273,12 +430,54 @@ export async function saveMatchResult(params: {
   homeShots: number;
   awayShots: number;
   matchMode: string;
-}): Promise<void> {
+  penaltyHomeScore?: number | null;
+  penaltyAwayScore?: number | null;
+  penaltyWinner?: 'home' | 'away' | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  const isUuid = Boolean(params.profileId && !params.profileId.startsWith('local-'));
+  const won =
+    params.homeScore > params.awayScore ||
+    (params.homeScore === params.awayScore && params.penaltyWinner === 'home')
+      ? 1
+      : 0;
+  const lost =
+    params.homeScore < params.awayScore ||
+    (params.homeScore === params.awayScore && params.penaltyWinner === 'away')
+      ? 1
+      : 0;
+  const drew = won === 0 && lost === 0 ? 1 : 0;
+
   try {
-    const isUuid = params.profileId && !params.profileId.startsWith('local-');
-    await supabase.from('matches').insert({
+    // Prefer atomic Postgres RPC when migration 001_security_hardening.sql is applied
+    const { error: rpcErr } = await supabase.rpc('record_match_result', {
+      p_profile_id: isUuid ? params.profileId : null,
+      p_tournament_id:
+        params.tournamentId && !params.tournamentId.startsWith('local-')
+          ? params.tournamentId
+          : null,
+      p_home_team_id: params.homeTeamId,
+      p_away_team_id: params.awayTeamId,
+      p_home_score: params.homeScore,
+      p_away_score: params.awayScore,
+      p_home_possession: params.homePossession,
+      p_home_shots: params.homeShots,
+      p_away_shots: params.awayShots,
+      p_match_mode: params.matchMode,
+      p_penalty_home_score: params.penaltyHomeScore ?? null,
+      p_penalty_away_score: params.penaltyAwayScore ?? null,
+      p_penalty_winner: params.penaltyWinner ?? null,
+    });
+    if (!rpcErr) {
+      return { ok: true };
+    }
+
+    // Legacy fallback before RPC migration
+    const { error: insErr } = await supabase.from('matches').insert({
       profile_id: isUuid ? params.profileId : null,
-      tournament_id: params.tournamentId ?? null,
+      tournament_id:
+        params.tournamentId && !params.tournamentId.startsWith('local-')
+          ? params.tournamentId
+          : null,
       home_team_id: params.homeTeamId,
       away_team_id: params.awayTeamId,
       home_score: params.homeScore,
@@ -288,6 +487,7 @@ export async function saveMatchResult(params: {
       away_shots: params.awayShots,
       match_mode: params.matchMode,
     });
+    if (insErr) return { ok: false, error: insErr.message };
 
     if (isUuid && params.profileId) {
       const { data: prof } = await supabase
@@ -297,9 +497,6 @@ export async function saveMatchResult(params: {
         .single();
 
       if (prof) {
-        const won = params.homeScore > params.awayScore ? 1 : 0;
-        const drew = params.homeScore === params.awayScore ? 1 : 0;
-        const lost = params.homeScore < params.awayScore ? 1 : 0;
         await supabase
           .from('profiles')
           .update({
@@ -311,8 +508,12 @@ export async function saveMatchResult(params: {
           .eq('id', params.profileId);
       }
     }
-  } catch {
-    // Non-blocking save
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Falha ao salvar partida no servidor.',
+    };
   }
 }
 
@@ -321,7 +522,9 @@ export async function fetchUserMatches(profileId: string): Promise<MatchHistoryR
   try {
     const { data, error } = await supabase
       .from('matches')
-      .select('id, home_team_id, away_team_id, home_score, away_score, home_possession, home_shots, away_shots, match_mode, played_at')
+      .select(
+        'id, home_team_id, away_team_id, home_score, away_score, home_possession, home_shots, away_shots, match_mode, played_at'
+      )
       .eq('profile_id', profileId)
       .order('played_at', { ascending: false })
       .limit(15);
@@ -334,9 +537,16 @@ export async function fetchUserMatches(profileId: string): Promise<MatchHistoryR
 
 export async function fetchGlobalRanking(): Promise<UserProfile[]> {
   try {
+    // Try hardened public view first (no PII)
+    const { data: viewData, error: viewErr } = await supabase
+      .from('public_leaderboard')
+      .select(PROFILE_PUBLIC_COLUMNS)
+      .limit(20);
+    if (!viewErr && viewData) return viewData as UserProfile[];
+
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, username, full_name, favorite_team_id, wins, draws, losses, goals_scored')
+      .select(PROFILE_PUBLIC_COLUMNS)
       .order('wins', { ascending: false })
       .order('goals_scored', { ascending: false })
       .limit(20);
@@ -362,13 +572,8 @@ export async function fetchUserTournaments(profileId: string): Promise<Tournamen
   } catch {
     // ignore
   }
-  try {
-    const raw = localStorage.getItem(LOCAL_TOURNAMENT_KEY);
-    if (raw) return [JSON.parse(raw) as TournamentRecord];
-  } catch {
-    // ignore
-  }
-  return [];
+  const local = readLocalTournament(profileId);
+  return local ? [local] : [];
 }
 
 export async function refreshUserProfile(profileId: string): Promise<UserProfile | null> {
@@ -376,7 +581,7 @@ export async function refreshUserProfile(profileId: string): Promise<UserProfile
   try {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, username, full_name, favorite_team_id, wins, draws, losses, goals_scored')
+      .select(PROFILE_PUBLIC_COLUMNS)
       .eq('id', profileId)
       .single();
     if (!error && data) return data as UserProfile;
@@ -386,20 +591,72 @@ export async function refreshUserProfile(profileId: string): Promise<UserProfile
   return null;
 }
 
-const LOCAL_TOURNAMENT_KEY = 'superball_active_tournament';
+function shuffle<T>(arr: T[], rng: () => number = Math.random): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
-export function buildInitialBracket(chosenTeamId: string): TournamentBracket {
+export function buildInitialBracket(
+  chosenTeamId: string,
+  rng: () => number = Math.random
+): TournamentBracket {
   const userTeam = MT_TEAMS.find((t) => t.id === chosenTeamId) ?? MT_TEAMS[0];
-  const others = MT_TEAMS.filter((t) => t.id !== userTeam.id);
+  const sameRegion = MT_TEAMS.filter(
+    (t) => t.id !== userTeam.id && t.region === userTeam.region
+  );
+  const fallbackPool = MT_TEAMS.filter((t) => t.id !== userTeam.id);
+  const pool = sameRegion.length >= 7 ? sameRegion : fallbackPool;
+  const others = shuffle(pool, rng).slice(0, 7);
+  const all = shuffle([userTeam, ...others], rng);
   return {
     quartas: [
-      { homeId: userTeam.id, awayId: others[0].id },
-      { homeId: others[1].id, awayId: others[2].id },
-      { homeId: others[3].id, awayId: others[4].id },
-      { homeId: others[5].id, awayId: others[6].id },
+      { homeId: all[0].id, awayId: all[1].id },
+      { homeId: all[2].id, awayId: all[3].id },
+      { homeId: all[4].id, awayId: all[5].id },
+      { homeId: all[6].id, awayId: all[7].id },
     ],
     semi: [],
     final: [],
+  };
+}
+
+export function getTeamOverallRating(teamId: string): number {
+  const team = MT_TEAMS.find((t) => t.id === teamId);
+  if (!team) return 3.5;
+  return (team.stars.attack + team.stars.midfield + team.stars.defense) / 3;
+}
+
+export function simulateCpuMatch(
+  slot: TournamentMatchSlot,
+  rng: () => number = Math.random
+): TournamentMatchSlot {
+  if (slot.winnerId) return slot;
+  const homeRating = getTeamOverallRating(slot.homeId);
+  const awayRating = getTeamOverallRating(slot.awayId);
+  const diff = (homeRating - awayRating) * 0.45;
+  const h = Math.max(0, Math.round(rng() * 2.6 + Math.max(0, diff)));
+  let a = Math.max(0, Math.round(rng() * 2.6 + Math.max(0, -diff)));
+  if (h === a) {
+    const homeEdge = 0.5 + Math.max(-0.22, Math.min(0.22, diff * 0.25));
+    const winnerId = rng() < homeEdge ? slot.homeId : slot.awayId;
+    return {
+      ...slot,
+      homeScore: h,
+      awayScore: a,
+      penaltyHomeScore: winnerId === slot.homeId ? 5 : 4,
+      penaltyAwayScore: winnerId === slot.awayId ? 5 : 4,
+      winnerId,
+    };
+  }
+  return {
+    ...slot,
+    homeScore: h,
+    awayScore: a,
+    winnerId: h > a ? slot.homeId : slot.awayId,
   };
 }
 
@@ -422,13 +679,55 @@ export async function loadActiveTournament(
   } catch {
     // fallback to local
   }
+  const local = readLocalTournament(profileId);
+  return local && local.status === 'active' ? local : null;
+}
+
+export async function loadLatestTournament(
+  profileId: string | null | undefined
+): Promise<TournamentRecord | null> {
   try {
-    const raw = localStorage.getItem(LOCAL_TOURNAMENT_KEY);
-    if (raw) return JSON.parse(raw) as TournamentRecord;
+    const isUuid = profileId && !profileId.startsWith('local-');
+    if (isUuid) {
+      const { data, error } = await supabase
+        .from('tournaments')
+        .select('*')
+        .eq('profile_id', profileId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!error && data && (data as TournamentRecord).status !== 'abandoned') {
+        return data as TournamentRecord;
+      }
+    }
+  } catch {
+    // fallback to local
+  }
+  const local = readLocalTournament(profileId);
+  return local && local.status !== 'abandoned' ? local : null;
+}
+
+export async function abandonTournament(
+  profileId: string | null | undefined,
+  tournamentId?: string | null
+): Promise<void> {
+  writeLocalTournament(profileId, null);
+  try {
+    if (tournamentId && !tournamentId.startsWith('local-')) {
+      await supabase
+        .from('tournaments')
+        .update({ status: 'abandoned' })
+        .eq('id', tournamentId);
+    } else if (profileId && !profileId.startsWith('local-')) {
+      await supabase
+        .from('tournaments')
+        .update({ status: 'abandoned' })
+        .eq('profile_id', profileId)
+        .eq('status', 'active');
+    }
   } catch {
     // ignore
   }
-  return null;
 }
 
 export async function createTournamentInSupabase(
@@ -449,7 +748,6 @@ export async function createTournamentInSupabase(
   try {
     const isUuid = profileId && !profileId.startsWith('local-');
     if (isUuid) {
-      // Mark previous active tournaments as abandoned
       await supabase
         .from('tournaments')
         .update({ status: 'abandoned' })
@@ -470,41 +768,35 @@ export async function createTournamentInSupabase(
         .single();
 
       if (!error && data) {
-        try {
-          localStorage.setItem(LOCAL_TOURNAMENT_KEY, JSON.stringify(data));
-        } catch {}
+        writeLocalTournament(profileId, data as TournamentRecord);
         return data as TournamentRecord;
       }
     }
   } catch {
     // Fallback to local
   }
-  try {
-    localStorage.setItem(LOCAL_TOURNAMENT_KEY, JSON.stringify(localRecord));
-  } catch {}
+  writeLocalTournament(profileId, localRecord);
   return localRecord;
-}
-
-function simulateCpuMatch(slot: TournamentMatchSlot): TournamentMatchSlot {
-  if (slot.winnerId) return slot;
-  const h = Math.floor(Math.random() * 3);
-  let a = Math.floor(Math.random() * 3);
-  if (h === a) a = (a + 1) % 3;
-  return {
-    ...slot,
-    homeScore: h,
-    awayScore: a,
-    winnerId: h > a ? slot.homeId : slot.awayId,
-  };
 }
 
 export async function advanceTournamentMatch(params: {
   tournamentId: string;
+  profileId?: string | null;
   userHomeScore: number;
   userAwayScore: number;
+  penaltyHomeScore?: number | null;
+  penaltyAwayScore?: number | null;
   penaltyWinner?: 'home' | 'away' | null;
 }): Promise<TournamentRecord | null> {
-  const { tournamentId, userHomeScore, userAwayScore, penaltyWinner } = params;
+  const {
+    tournamentId,
+    profileId,
+    userHomeScore,
+    userAwayScore,
+    penaltyHomeScore,
+    penaltyAwayScore,
+    penaltyWinner,
+  } = params;
   let record: TournamentRecord | null = null;
 
   try {
@@ -519,10 +811,7 @@ export async function advanceTournamentMatch(params: {
   } catch {}
 
   if (!record) {
-    try {
-      const raw = localStorage.getItem(LOCAL_TOURNAMENT_KEY);
-      if (raw) record = JSON.parse(raw) as TournamentRecord;
-    } catch {}
+    record = readLocalTournament(profileId);
   }
 
   if (!record || !record.bracket_json) return null;
@@ -536,18 +825,37 @@ export async function advanceTournamentMatch(params: {
   let nextStatus = record.status;
   const userTeamId = record.chosen_team_id;
 
+  const updateUserSlot = (m: TournamentMatchSlot): TournamentMatchSlot => {
+    const userIsHomeInSlot = m.homeId === userTeamId;
+    const slotHomeScore = userIsHomeInSlot ? userHomeScore : userAwayScore;
+    const slotAwayScore = userIsHomeInSlot ? userAwayScore : userHomeScore;
+    const opponentId = userIsHomeInSlot ? m.awayId : m.homeId;
+    return {
+      ...m,
+      homeScore: slotHomeScore,
+      awayScore: slotAwayScore,
+      penaltyHomeScore:
+        penaltyHomeScore != null
+          ? userIsHomeInSlot
+            ? penaltyHomeScore
+            : penaltyAwayScore ?? undefined
+          : undefined,
+      penaltyAwayScore:
+        penaltyAwayScore != null
+          ? userIsHomeInSlot
+            ? penaltyAwayScore
+            : penaltyHomeScore ?? undefined
+          : undefined,
+      winnerId: userWon ? userTeamId : opponentId,
+    };
+  };
+
   if (record.current_stage === 'quartas') {
-    bracket.quartas = bracket.quartas.map((m) => {
-      if (m.homeId === userTeamId || m.awayId === userTeamId) {
-        return {
-          ...m,
-          homeScore: userHomeScore,
-          awayScore: userAwayScore,
-          winnerId: userWon ? userTeamId : m.awayId === userTeamId ? m.homeId : m.awayId,
-        };
-      }
-      return simulateCpuMatch(m);
-    });
+    bracket.quartas = bracket.quartas.map((m) =>
+      m.homeId === userTeamId || m.awayId === userTeamId
+        ? updateUserSlot(m)
+        : simulateCpuMatch(m)
+    );
     if (userWon) {
       nextStage = 'semi';
       bracket.semi = [
@@ -559,17 +867,11 @@ export async function advanceTournamentMatch(params: {
       nextStatus = 'eliminated';
     }
   } else if (record.current_stage === 'semi') {
-    bracket.semi = bracket.semi.map((m) => {
-      if (m.homeId === userTeamId || m.awayId === userTeamId) {
-        return {
-          ...m,
-          homeScore: userHomeScore,
-          awayScore: userAwayScore,
-          winnerId: userWon ? userTeamId : m.awayId === userTeamId ? m.homeId : m.awayId,
-        };
-      }
-      return simulateCpuMatch(m);
-    });
+    bracket.semi = bracket.semi.map((m) =>
+      m.homeId === userTeamId || m.awayId === userTeamId
+        ? updateUserSlot(m)
+        : simulateCpuMatch(m)
+    );
     if (userWon) {
       nextStage = 'final';
       bracket.final = [
@@ -580,12 +882,7 @@ export async function advanceTournamentMatch(params: {
       nextStatus = 'eliminated';
     }
   } else if (record.current_stage === 'final') {
-    bracket.final = bracket.final.map((m) => ({
-      ...m,
-      homeScore: userHomeScore,
-      awayScore: userAwayScore,
-      winnerId: userWon ? userTeamId : m.awayId === userTeamId ? m.homeId : m.awayId,
-    }));
+    bracket.final = bracket.final.map((m) => updateUserSlot(m));
     bracket.championId = bracket.final[0].winnerId;
     nextStage = userWon ? 'champion' : 'eliminated';
     nextStatus = userWon ? 'completed' : 'eliminated';
@@ -598,13 +895,8 @@ export async function advanceTournamentMatch(params: {
     bracket_json: bracket,
   };
 
-  try {
-    if (nextStatus === 'active') {
-      localStorage.setItem(LOCAL_TOURNAMENT_KEY, JSON.stringify(updated));
-    } else {
-      localStorage.removeItem(LOCAL_TOURNAMENT_KEY);
-    }
-  } catch {}
+  // Keep finished tournament cached so CopaMTScreen shows champion/elimination summary
+  writeLocalTournament(profileId, updated);
 
   try {
     if (!tournamentId.startsWith('local-')) {

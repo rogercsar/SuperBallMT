@@ -9,7 +9,8 @@ interface TeamCrestProps {
 
 export const TeamCrest: React.FC<TeamCrestProps> = ({ team, size = 64, className = '' }) => {
   const { crest, shortName } = team;
-  const clipId = `crest-clip-${team.id}-${size}`;
+  const reactId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const clipId = `crest-clip-${team.id}-${reactId}`;
 
   const renderShapePath = () => {
     switch (crest.shape) {
@@ -57,6 +58,7 @@ export const TeamCrest: React.FC<TeamCrestProps> = ({ team, size = 64, className
       height={size}
       viewBox="0 0 100 100"
       className={className}
+      aria-label={`Escudo ${team.name}`}
       style={{ filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.6))', flexShrink: 0 }}
     >
       <defs>

@@ -4,6 +4,21 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   plugins: [
+    {
+      name: 'serve-manifest-json-dev',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const path = (req.url || '').split('?')[0];
+          if (path === '/manifest.json') {
+            delete req.headers['if-none-match'];
+            delete req.headers['if-modified-since'];
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+          }
+          next();
+        });
+      },
+    },
     react(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -13,8 +28,8 @@ export default defineConfig({
         name: 'Superball MT',
         short_name: 'Superball MT',
         description: 'Futebol 3D estilo clássico com times amadores de Mato Grosso',
-        start_url: '/',
-        scope: '/',
+        start_url: './',
+        scope: './',
         display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
         orientation: 'landscape',
@@ -23,13 +38,13 @@ export default defineConfig({
         categories: ['games', 'sports'],
         icons: [
           {
-            src: '/icons/icon-192.png',
+            src: './icons/icon-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any maskable',
           },
           {
-            src: '/icons/icon-512.png',
+            src: './icons/icon-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable',
