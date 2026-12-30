@@ -31,6 +31,7 @@ export interface PenaltyState {
   awayScore: number;
   turn: 'home' | 'away';
   winner: 'home' | 'away' | null;
+  introActive?: boolean;
 }
 
 export interface CardRecord {

@@ -364,6 +364,55 @@ export const HUD: React.FC = () => {
           );
         })()}
 
+      {/* Penalty Shootout Intro Screen */}
+      {penalties?.introActive && (
+        <div
+          className="ui-fade-up"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 35,
+            background: 'rgba(7, 24, 15, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <div
+            className="ui-surface"
+            style={{
+              padding: '22px 30px',
+              maxWidth: 420,
+              width: '100%',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 10,
+              border: '1px solid rgba(232, 184, 75, 0.6)',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#e8b84b', letterSpacing: 2 }}>
+              EMPATE NO TEMPO REGULAMENTAR
+            </div>
+            <h2 className="font-display" style={{ fontSize: 32, color: '#fff', lineHeight: 1 }}>
+              DISPUTA DE PÊNALTIS
+            </h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 4 }}>
+              <TeamCrest team={homeTeam} size={38} />
+              <span className="font-display tabular" style={{ fontSize: 26, color: '#e8b84b' }}>
+                {homeTeam.shortName} {homeScore} - {awayScore} {awayTeam.shortName}
+              </span>
+              <TeamCrest team={awayTeam} size={38} />
+            </div>
+            <div style={{ fontSize: 12, color: '#aeb9ad' }}>
+              Prepare-se! Use ←/→ para mirar ou defender.
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Penalty Dots Strip */}
       {penalties && (
         <div

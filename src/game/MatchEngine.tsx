@@ -243,7 +243,7 @@ export const MatchEngine: React.FC = () => {
   const penaltyKickNumRef = useRef<number>(0);
 
   const penaltySimRef = useRef<{
-    stage: 'ready' | 'flight' | 'result';
+    stage: 'intro' | 'ready' | 'flight' | 'result';
     timer: number;
     home: ('goal' | 'miss')[];
     away: ('goal' | 'miss')[];
@@ -1366,8 +1366,8 @@ export const MatchEngine: React.FC = () => {
     penaltyKickNumRef.current = 0;
     const defendingEnd: 1 | -1 = homeAttackDirRef.current;
     penaltySimRef.current = {
-      stage: 'ready',
-      timer: 2.2,
+      stage: 'intro',
+      timer: 2.4,
       home: [],
       away: [],
       homeScore: 0,
@@ -1387,6 +1387,7 @@ export const MatchEngine: React.FC = () => {
       awayScore: 0,
       turn: 'home' as const,
       winner: null,
+      introActive: true,
     };
     const store = useMatchStore.getState();
     store.setElapsedSeconds(virtualSeconds, 'PEN');
@@ -1601,7 +1602,26 @@ export const MatchEngine: React.FC = () => {
     if (isPaused || store.isHalfTime) return;
 
     // Camera tracking (hoisted temporaries, zero allocations)
-    if (camMode === 'first_person' && camFocusPlayer) {
+    if (matchPhaseRef.current === 'penalties') {
+      const pen = penaltySimRef.current;
+      const goalZ = pen.defendingEnd * HALF_L;
+      const spotZ = getPenaltySpotZ(pen.defendingEnd);
+      const kickDirZ = pen.defendingEnd;
+      const playerIsKicking =
+        (pen.turn === 'home' && !isP2PGuest) || (pen.turn === 'away' && isP2PGuest);
+
+      if (playerIsKicking) {
+        // 3rd-person camera behind the kicker looking toward the goal
+        _camTarget.set(0, 2.85, spotZ - kickDirZ * 6.4);
+        camera.position.lerp(_camTarget, 0.16);
+        camera.lookAt(0, 1.15, goalZ);
+      } else {
+        // 3rd-person camera behind the goalkeeper looking toward the penalty spot
+        _camTarget.set(0, 2.65, goalZ + kickDirZ * 4.4);
+        camera.position.lerp(_camTarget, 0.16);
+        camera.lookAt(0, 1.1, spotZ);
+      }
+    } else if (camMode === 'first_person' && camFocusPlayer) {
       const lookDirX = Math.sin(camFocusPlayer.rotY);
       const lookDirZ = Math.cos(camFocusPlayer.rotY);
       _camTarget.set(
@@ -2418,7 +2438,34 @@ export const MatchEngine: React.FC = () => {
           p.animState.current.isMoving = false;
         });
 
-        if (pen.stage === 'ready') {
+        if (pen.stage === 'intro') {
+          ballPos.current.set(0, BALL_RADIUS, spotZ);
+          ballVel.current.set(0, 0, 0);
+          if (gk) {
+            gk.pos.set(0, 0, goalZ - kickDirZ * 0.6);
+            gk.rotY = kickDirZ === 1 ? Math.PI : 0;
+            gk.gkDiveTimer = 0;
+          }
+          if (kicker) {
+            kicker.pos.set(0, 0, spotZ - kickDirZ * 3.8);
+            kicker.rotY = kickDirZ === 1 ? 0 : Math.PI;
+          }
+          if (pen.timer <= 0) {
+            pen.stage = 'ready';
+            pen.timer = 2.0;
+            const penState = {
+              home: [...pen.home],
+              away: [...pen.away],
+              homeScore: pen.homeScore,
+              awayScore: pen.awayScore,
+              turn: pen.turn,
+              winner: pen.winner,
+              introActive: false,
+            };
+            store.setPenalties(penState);
+            emitHostEvent('penalties', { penalties: penState });
+          }
+        } else if (pen.stage === 'ready') {
           ballPos.current.set(0, BALL_RADIUS, spotZ);
           ballVel.current.set(0, 0, 0);
           if (gk) {
