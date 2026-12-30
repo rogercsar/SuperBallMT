@@ -915,6 +915,10 @@ export const MatchEngine: React.FC = () => {
 
     const kIdx = playersRef.current.indexOf(player);
     const tCfgNow = useGameStore.getState().trainingConfig;
+    const wasTrainingSetPiece =
+      isTraining &&
+      !trainingAttemptStartedRef.current &&
+      (tCfgNow.drill === 'free_kick' || tCfgNow.drill === 'corner' || tCfgNow.drill === 'penalty');
     if (isTraining) {
       trainingAttemptStartedRef.current = true;
     }
@@ -1042,11 +1046,7 @@ export const MatchEngine: React.FC = () => {
       ballSpinRef.current = 0;
       ballVel.current.set(_tmpDir.x * speed, 7.2 + power * 6.8, _tmpDir.z * speed);
     } else if (type === 'cross') {
-      const isSetPieceKick =
-        setPieceRef.current.active ||
-        (isTraining &&
-          !trainingAttemptStartedRef.current &&
-          (tCfgNow.drill === 'free_kick' || tCfgNow.drill === 'corner' || tCfgNow.drill === 'penalty'));
+      const isSetPieceKick = setPieceRef.current.active || wasTrainingSetPiece;
 
       if (isSetPieceKick) {
         const dirX = Math.sin(player.rotY);
@@ -1103,56 +1103,60 @@ export const MatchEngine: React.FC = () => {
         player.team === 'away' &&
         player.index === controlledAwayIdxRef.current;
 
-      let aimSide = (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 1.7;
-      const isSetPieceShot =
-        setPieceRef.current.active ||
-        (isTraining &&
-          !trainingAttemptStartedRef.current &&
-          (useGameStore.getState().trainingConfig.drill === 'free_kick' ||
-            useGameStore.getState().trainingConfig.drill === 'penalty'));
-      if (isSetPieceShot && (isHumanP1 || isHumanP2)) {
-        const distToGoalZ = Math.max(4, Math.abs(targetZ - ballPos.current.z));
-        const projectedX =
-          ballPos.current.x + Math.tan(THREE.MathUtils.clamp(Math.sin(player.rotY), -0.75, 0.75)) * distToGoalZ;
-        aimSide = THREE.MathUtils.clamp(projectedX / GOAL_HALF_W, -1.05, 1.05);
-      } else if (isHumanP1) {
-        aimSide =
-          Math.abs(aimInputRef.current.aimSide) > 0.08
-            ? THREE.MathUtils.clamp(aimInputRef.current.aimSide, -1, 1)
-            : (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 0.85;
-      } else if (isHumanP2) {
-        const gi = p2pManager.latestGuestInput;
-        aimSide =
-          Math.abs(gi.u) > 0.08
-            ? THREE.MathUtils.clamp(gi.u, -1, 1)
-            : (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 0.9;
-      }
-
-      // High-power / fatigued shots can occasionally drift wide or hit the post/crossbar
-      const errSpread =
-        ((100 - player.data.shooting) / 100) * 0.55 +
-        (power > 0.88 ? 0.38 : 0) +
-        (1 - fatigueFactor) * 0.35;
-      const aimX =
-        aimSide * (GOAL_HALF_W - 0.15) + (nextDeterministicRandom(aiRandomRef.current) - 0.5) * errSpread * 2.1;
+      const isSetPieceShot = setPieceRef.current.active || wasTrainingSetPiece;
       const targetY =
         power < 0.35
           ? 0.28
           : power < 0.72
             ? 0.85 + (power - 0.35) * 1.4
             : Math.min(GOAL_HEIGHT + 0.35, 1.42 + (power - 0.72) * 1.5);
-
-      const dx = aimX - ballPos.current.x;
-      const dz = targetZ - ballPos.current.z;
-      const horizDist = Math.max(2, Math.hypot(dx, dz));
       const shotStatMult = (0.9 + (player.data.shooting / 100) * 0.26) * fatigueFactor;
       const speed = (18 + power * 24) * shotStatMult;
-      const yVel = solveShotVerticalVelocity(ballPos.current.y, targetY, horizDist, speed);
 
-      player.rotY = Math.atan2(dx, dz);
-      ballSpinRef.current = THREE.MathUtils.clamp(-aimSide * (2.6 + power * 3.0), -5.0, 5.0);
-      ballVel.current.set((dx / horizDist) * speed, yVel, (dz / horizDist) * speed);
-      useMatchStore.getState().addShot(player.team);
+      if (isSetPieceShot && (isHumanP1 || isHumanP2)) {
+        const dirX = Math.sin(player.rotY);
+        const dirZ = Math.cos(player.rotY);
+        const towardGoal = dirZ * attackDirZ > 0.12;
+        const horizDist = towardGoal
+          ? Math.max(4, Math.abs(targetZ - ballPos.current.z) / Math.max(0.25, Math.abs(dirZ)))
+          : 22;
+        const yVel = solveShotVerticalVelocity(ballPos.current.y, targetY, horizDist, speed);
+        ballSpinRef.current = THREE.MathUtils.clamp(-dirX * (1.5 + power * 2.0), -3.5, 3.5);
+        ballVel.current.set(dirX * speed, yVel, dirZ * speed);
+        useMatchStore.getState().addShot(player.team);
+      } else {
+        let aimSide = (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 1.7;
+        if (isHumanP1) {
+          aimSide =
+            Math.abs(aimInputRef.current.aimSide) > 0.08
+              ? THREE.MathUtils.clamp(aimInputRef.current.aimSide, -1, 1)
+              : (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 0.85;
+        } else if (isHumanP2) {
+          const gi = p2pManager.latestGuestInput;
+          aimSide =
+            Math.abs(gi.u) > 0.08
+              ? THREE.MathUtils.clamp(gi.u, -1, 1)
+              : (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 0.9;
+        }
+
+        // High-power / fatigued shots can occasionally drift wide or hit the post/crossbar
+        const errSpread =
+          ((100 - player.data.shooting) / 100) * 0.55 +
+          (power > 0.88 ? 0.38 : 0) +
+          (1 - fatigueFactor) * 0.35;
+        const aimX =
+          aimSide * (GOAL_HALF_W - 0.15) + (nextDeterministicRandom(aiRandomRef.current) - 0.5) * errSpread * 2.1;
+
+        const dx = aimX - ballPos.current.x;
+        const dz = targetZ - ballPos.current.z;
+        const horizDist = Math.max(2, Math.hypot(dx, dz));
+        const yVel = solveShotVerticalVelocity(ballPos.current.y, targetY, horizDist, speed);
+
+        player.rotY = Math.atan2(dx, dz);
+        ballSpinRef.current = THREE.MathUtils.clamp(-aimSide * (2.6 + power * 3.0), -5.0, 5.0);
+        ballVel.current.set((dx / horizDist) * speed, yVel, (dz / horizDist) * speed);
+        useMatchStore.getState().addShot(player.team);
+      }
       if (isHumanP1) triggerHaptic(55, 0.2, 0.5);
     }
     return true;
