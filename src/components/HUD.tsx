@@ -128,11 +128,15 @@ export const HUD: React.FC = () => {
           </span>
           <span style={{ width: 6, height: 6, borderRadius: '50%', background: homeKit.shirt }} />
           <span>{homeTeam.shortName}</span>
-          <span style={{ color: '#e8b84b', fontSize: 14 }}>
-            {homeScore} - {awayScore}
-          </span>
-          <span>{awayTeam.shortName}</span>
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: awayKit.shirt }} />
+          {screen !== 'TRAINING' && (
+            <>
+              <span style={{ color: '#e8b84b', fontSize: 14 }}>
+                {homeScore} - {awayScore}
+              </span>
+              <span>{awayTeam.shortName}</span>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: awayKit.shirt }} />
+            </>
+          )}
           {penalties && (
             <span style={{ color: '#258a55', fontSize: 11, marginLeft: 2 }}>
               (Pên {penalties.homeScore}-{penalties.awayScore})
