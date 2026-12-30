@@ -463,12 +463,12 @@ export const MatchEngine: React.FC = () => {
       }
     } else if (drill === 'corner') {
       const side = attempt % 2 === 0 ? 1 : -1;
-      const cornerX = side * (HALF_W - 0.8);
-      const cornerZ = HALF_L - 0.8;
+      const cornerX = side * (HALF_W - 0.18);
+      const cornerZ = HALF_L - 0.18;
       ballPos.current.set(cornerX, BALL_RADIUS, cornerZ);
       if (striker) {
-        striker.pos.set(cornerX - side * 0.4, 0, cornerZ - 0.4);
-        striker.rotY = Math.atan2(-side, -0.35);
+        striker.pos.set(cornerX + side * 0.72, 0, cornerZ + 0.72);
+        striker.rotY = Math.atan2(-side, -0.45);
         dribblerIdxRef.current = 10;
       }
       // Attackers in the box
@@ -2085,7 +2085,15 @@ export const MatchEngine: React.FC = () => {
 
       const taker = playersRef.current[sp.takerGlobalIdx];
       if (taker) {
-        taker.pos.set(sp.spot.x, 0, sp.spot.z);
+        if (sp.type === 'escanteio') {
+          taker.pos.set(
+            sp.spot.x + Math.sign(sp.spot.x || 1) * 0.72,
+            0,
+            sp.spot.z + Math.sign(sp.spot.z || 1) * 0.72
+          );
+        } else {
+          taker.pos.set(sp.spot.x, 0, sp.spot.z);
+        }
         if (sp.type === 'lateral') {
           taker.animState.current.isThrowIn = true;
           ballPos.current.set(
@@ -2140,10 +2148,11 @@ export const MatchEngine: React.FC = () => {
               az = _camDir.z * rawUpDown + _camRight.z * rawLeftRight;
             }
             const rawAngle = Math.atan2(ax, az);
-            taker.rotY =
+            const targetRot =
               sp.type === 'lateral'
                 ? clampThrowInRotation(rawAngle, sp.spot.x)
                 : rawAngle;
+            taker.rotY = lerpAngle(taker.rotY, targetRot, 1 - Math.exp(-3.2 * dt));
           }
 
           if (aimArrowRef.current) {
@@ -3153,12 +3162,12 @@ export const MatchEngine: React.FC = () => {
         const uZ = isControlled ? inZ : p2InZ;
         const uSprint = isControlled ? sprint : p2Sprint;
         if (isTrainingSetPieceHold && isControlled) {
-          // Lock taker at the set-piece spot until they kick/cross (allow aiming only)
+          // Lock taker at the set-piece spot until they kick/cross (smooth 360-degree aiming)
           moveX = 0;
           moveZ = 0;
           targetSpeed = 0;
           if (Math.hypot(uX, uZ) > 0.05) {
-            p.rotY = Math.atan2(uX, uZ);
+            p.rotY = lerpAngle(p.rotY, Math.atan2(uX, uZ), 1 - Math.exp(-3.2 * dt));
           }
         } else if (p.slideTimer > 0) {
           moveX = Math.sin(p.rotY);
@@ -3878,8 +3887,8 @@ export const MatchEngine: React.FC = () => {
           boundary.end === homeAttackDirRef.current ? 'away' : 'home';
         const attackingTeam: 'home' | 'away' = defendingTeam === 'home' ? 'away' : 'home';
         if (lastTouchTeam.current === defendingTeam) {
-          const cornerX = boundary.x >= 0 ? HALF_W - 0.8 : -HALF_W + 0.8;
-          const cornerZ = boundary.end * (HALF_L - 0.8);
+          const cornerX = boundary.x >= 0 ? HALF_W - 0.18 : -HALF_W + 0.18;
+          const cornerZ = boundary.end * (HALF_L - 0.18);
           triggerSetPiece('escanteio', attackingTeam, cornerX, cornerZ);
         } else {
           const gkZ = boundary.end * (HALF_L - 5.5);
