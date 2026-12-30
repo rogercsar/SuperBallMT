@@ -36,9 +36,44 @@ class AudioManager {
   private crowdBurstTimer: number | null = null;
   private lastNarrationAt = 0;
   private unlockBound = false;
+  private wasRadioPlayingBeforeHide = false;
 
   constructor() {
     this.bindUnlockHandler();
+    this.bindVisibilityHandler();
+  }
+
+  private bindVisibilityHandler() {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => {
+      if (document.hidden) {
+        this.wasRadioPlayingBeforeHide = Boolean(this.radioAudio && !this.radioAudio.paused);
+        this.introAudio?.pause();
+        this.crowdLoopAudio?.pause();
+        this.radioAudio?.pause();
+        if (this.crowdBurstTimer !== null) {
+          window.clearTimeout(this.crowdBurstTimer);
+          this.crowdBurstTimer = null;
+        }
+        if (this.ctx && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+      } else {
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this.wasRadioPlayingBeforeHide && useGameStore.getState().options.radioEnabled && this.radioAudio) {
+          this.radioAudio.play().catch(() => {});
+        }
+        this.syncScreenAudio(useGameStore.getState().screen);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', () => {
+      this.introAudio?.pause();
+      this.crowdLoopAudio?.pause();
+      this.radioAudio?.pause();
+    });
   }
 
   private bindUnlockHandler() {

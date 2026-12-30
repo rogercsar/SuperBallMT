@@ -1119,9 +1119,11 @@ export const MatchEngine: React.FC = () => {
 
         if (half === 2 && !halfTwoStartedRef.current) {
           halfTwoStartedRef.current = true;
-          audioManager.playWhistle(false);
-          store.setEventBanner({ label: '2º TEMPO', teamShort: 'INÍCIO', color: '#facc15' });
+          audioManager.playWhistle('long');
           resetPositionsForKickoff();
+          kickoffPauseTimerRef.current = 1.7;
+          store.setEventBanner({ label: '2º TEMPO', teamShort: 'PREPARE-SE', color: '#facc15' });
+          return;
         }
 
         if (matchClockRef.current >= totalRealSeconds) {
@@ -1129,9 +1131,10 @@ export const MatchEngine: React.FC = () => {
           if (isTied && options.extraTimeEnabled) {
             matchPhaseRef.current = 'extra';
             matchClockRef.current = 0;
-            audioManager.playWhistle(false);
-            store.setEventBanner({ label: 'PRORROGAÇÃO', teamShort: 'EMPATE', color: '#facc15' });
+            audioManager.playWhistle('long');
             resetPositionsForKickoff();
+            kickoffPauseTimerRef.current = 1.7;
+            store.setEventBanner({ label: 'PRORROGAÇÃO', teamShort: 'PREPARE-SE', color: '#facc15' });
             return;
           }
           if (isTied && options.penaltiesEnabled) {
