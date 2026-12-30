@@ -135,13 +135,13 @@ export const PostMatchScreen: React.FC = () => {
     const total = Math.max(1, leftVal + rightVal);
     const leftPct = Math.round((leftVal / total) * 100);
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
           <span style={{ color: '#e8b84b', fontWeight: 700 }}>{leftVal}{suffix}</span>
-          <span style={{ color: '#aeb9ad', fontSize: 11 }}>{label}</span>
+          <span style={{ color: '#aeb9ad', fontSize: 10 }}>{label}</span>
           <span style={{ color: '#258a55', fontWeight: 700 }}>{rightVal}{suffix}</span>
         </div>
-        <div style={{ height: 4, borderRadius: 99, background: '#258a55', display: 'flex', overflow: 'hidden' }}>
+        <div style={{ height: 3, borderRadius: 99, background: '#258a55', display: 'flex', overflow: 'hidden' }}>
           <div style={{ width: `${leftPct}%`, height: '100%', background: '#e8b84b' }} />
         </div>
       </div>
@@ -149,36 +149,55 @@ export const PostMatchScreen: React.FC = () => {
   };
 
   return (
-    <div className="ui-backdrop" style={{ zIndex: 30, alignItems: 'center', padding: '36px 24px' }}>
-      <div className="font-display" style={{ fontSize: 22, color: '#aeb9ad', letterSpacing: 3 }}>
+    <div
+      className="ui-backdrop"
+      style={{
+        zIndex: 30,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 'clamp(10px, 2.5dvh, 28px) clamp(14px, 3vw, 24px)',
+        gap: 'clamp(6px, 1.5dvh, 14px)',
+      }}
+    >
+      <div className="font-display" style={{ fontSize: 'clamp(16px, 3vw, 22px)', color: '#aeb9ad', letterSpacing: 2.5, flexShrink: 0 }}>
         FIM DE JOGO
       </div>
 
-      <div style={{ width: 'min(480px, 90vw)', display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around' }}>
-          <div style={{ textAlign: 'center' }}>
-            <TeamCrest team={homeTeam} size={64} />
-            <div className="font-display" style={{ fontSize: 15, marginTop: 6 }}>{homeTeam.name}</div>
+      <div style={{ width: 'min(540px, 94vw)', display: 'flex', flexDirection: 'column', gap: 'clamp(8px, 2dvh, 18px)', minHeight: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: 8 }}>
+          <div style={{ textAlign: 'center', minWidth: 0, flex: 1 }}>
+            <TeamCrest team={homeTeam} size={42} />
+            <div className="font-display" style={{ fontSize: 'clamp(12px, 2.5vw, 15px)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {homeTeam.name}
+            </div>
           </div>
 
-          <div style={{ textAlign: 'center' }}>
-            <div className="font-display tabular" style={{ fontSize: 54, color: '#e8b84b', lineHeight: 1 }}>
+          <div style={{ textAlign: 'center', flexShrink: 0 }}>
+            <div className="font-display tabular" style={{ fontSize: 'clamp(34px, 7dvh, 52px)', color: '#e8b84b', lineHeight: 1 }}>
               {homeScore} - {awayScore}
             </div>
             {penalties && (
-              <div className="tabular" style={{ fontSize: 13, color: '#258a55', fontWeight: 700, marginTop: 4 }}>
+              <div className="tabular" style={{ fontSize: 12, color: '#258a55', fontWeight: 700, marginTop: 2 }}>
                 Pênaltis: {penalties.homeScore} - {penalties.awayScore}
               </div>
             )}
           </div>
 
-          <div style={{ textAlign: 'center' }}>
-            <TeamCrest team={awayTeam} size={64} />
-            <div className="font-display" style={{ fontSize: 15, marginTop: 6 }}>{awayTeam.name}</div>
+          <div style={{ textAlign: 'center', minWidth: 0, flex: 1 }}>
+            <TeamCrest team={awayTeam} size={42} />
+            <div className="font-display" style={{ fontSize: 'clamp(12px, 2.5vw, 15px)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {awayTeam.name}
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
+            gap: '8px 18px',
+          }}
+        >
           {renderStatBar('POSSE DE BOLA', homePossPct, awayPossPct, '%')}
           {renderStatBar('FINALIZAÇÕES', stats.homeShots, stats.awayShots)}
           {renderStatBar('FALTAS', stats.homeFouls, stats.awayFouls)}
@@ -195,10 +214,11 @@ export const PostMatchScreen: React.FC = () => {
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
         <button
           type="button"
           className={`ui-pill ${focusedBtn === 0 ? 'ui-pill-green' : ''}`}
+          style={{ padding: '7px 16px', fontSize: 12 }}
           onMouseEnter={() => setFocusedBtn(0)}
           onClick={goPrimary}
         >
@@ -209,6 +229,7 @@ export const PostMatchScreen: React.FC = () => {
         <button
           type="button"
           className={`ui-pill ${focusedBtn === 1 ? 'ui-pill-primary' : ''}`}
+          style={{ padding: '7px 16px', fontSize: 12 }}
           onMouseEnter={() => setFocusedBtn(1)}
           onClick={goMainMenu}
         >
