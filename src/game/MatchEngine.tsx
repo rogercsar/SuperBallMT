@@ -789,25 +789,21 @@ export const MatchEngine: React.FC = () => {
       return;
     }
 
-    // Goal celebration run (5.4s -> 3.2s) + Goal Replay (3.2s -> 0s)
+    // Goal celebration run (8.0s -> 5.8s) + Goal Replay (5.8s -> 0s)
     if (goalResetTimerRef.current > 0) {
       goalResetTimerRef.current -= dt;
 
-      // Allow skipping celebration/replay with Skip button, Space, Enter, X, or Shift
+      // Allow skipping only during the Replay phase via Skip button or Enter
       const skipRequested =
         store.skipReplayNonce !== lastSkipNonceRef.current ||
-        keysRef.current['Space'] ||
-        keysRef.current['Enter'] ||
-        virtualInput.passJustReleased ||
-        virtualInput.shootJustReleased;
-      if (skipRequested && goalResetTimerRef.current < 4.6) {
+        keysRef.current['Enter'];
+      if (skipRequested && goalResetTimerRef.current < 5.2) {
         lastSkipNonceRef.current = store.skipReplayNonce;
-        virtualInput.passJustReleased = false;
-        virtualInput.shootJustReleased = false;
+        keysRef.current['Enter'] = false;
         goalResetTimerRef.current = 0;
       }
 
-      if (goalResetTimerRef.current > 3.2) {
+      if (goalResetTimerRef.current > 5.8) {
         // Phase 1: Scorer Celebration Run toward corner flag!
         const scorer = playersRef.current[lastTouchIdxRef.current];
         if (scorer) {
@@ -868,7 +864,7 @@ export const MatchEngine: React.FC = () => {
       }
 
       // Keep ball bouncing inside the goal net during Phase 1
-      if (goalResetTimerRef.current > 3.2) {
+      if (goalResetTimerRef.current > 5.8) {
         ballVel.current.y -= 22 * dt;
         ballPos.current.addScaledVector(ballVel.current, dt);
         if (ballPos.current.y <= BALL_RADIUS) {
@@ -2111,7 +2107,7 @@ export const MatchEngine: React.FC = () => {
       audioManager.playWhistle('long');
       audioManager.playGoalRoar(true);
       store.addGoal('home', lastTouchName.current, homeTeam.name);
-      goalResetTimerRef.current = 5.4;
+      goalResetTimerRef.current = 8.0;
     } else if (ballPos.current.z < -HALF_L && inGoalX && underCrossbar) {
       // Away Goal!
       dribblerIdxRef.current = null;
@@ -2121,7 +2117,7 @@ export const MatchEngine: React.FC = () => {
       audioManager.playWhistle('long');
       audioManager.playGoalRoar(false);
       store.addGoal('away', lastTouchName.current, awayTeam.name);
-      goalResetTimerRef.current = 5.4;
+      goalResetTimerRef.current = 8.0;
     } else if (!isTraining) {
       // Match Set-Piece Rules: Lateral, Escanteio, Tiro de Meta, Falta
       const triggerSetPiece = (
