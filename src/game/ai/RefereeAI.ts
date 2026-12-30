@@ -97,8 +97,15 @@ export function getAssistantTargetZ(
   defendingTeam: TacticalSide,
   attackDir: 1 | -1,
   minZ: number,
-  maxZ: number
+  maxZ: number,
+  ballZ = Number.NaN
 ): number {
   const lineZ = getSecondLastDefenderZ(players, defendingTeam, attackDir);
-  return Math.max(minZ, Math.min(maxZ, lineZ));
+  let effective = lineZ;
+  if (Number.isFinite(ballZ)) {
+    // The flag line is whichever of the ball and the penultimate defender
+    // is closer to the goal being attacked.
+    effective = attackDir === 1 ? Math.max(lineZ, ballZ) : Math.min(lineZ, ballZ);
+  }
+  return Math.max(minZ, Math.min(maxZ, effective));
 }

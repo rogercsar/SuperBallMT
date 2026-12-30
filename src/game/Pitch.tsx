@@ -72,7 +72,7 @@ function createPitchTexture(turfType: TurfType): THREE.CanvasTexture {
         turfType === 'striped'
           ? i % 2 === 0
             ? '#15803d'
-            : '#22c55e'
+            : '#258a55'
           : i % 2 === 0
           ? '#1e8c3a'
           : '#25a346';
@@ -89,9 +89,12 @@ function createPitchTexture(turfType: TurfType): THREE.CanvasTexture {
   }
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
 }
 
@@ -100,7 +103,7 @@ const GoalStructure: React.FC<{
   flip?: boolean;
   postColor?: string;
   netColor?: string;
-}> = ({ zPos, flip = false, postColor = '#f8fafc', netColor = '#e2e8f0' }) => {
+}> = ({ zPos, flip = false, postColor = '#f4f0e2', netColor = '#e6e1d3' }) => {
   const dir = flip ? -1 : 1;
   const backZ = zPos + dir * GOAL_DEPTH;
 
@@ -125,11 +128,11 @@ const GoalStructure: React.FC<{
       {/* Back Support Poles */}
       <mesh position={[-GOAL_HALF_W, GOAL_HEIGHT / 2, backZ]} castShadow>
         <cylinderGeometry args={[0.05, 0.05, GOAL_HEIGHT, 8]} />
-        <meshStandardMaterial color="#cbd5e1" />
+        <meshStandardMaterial color="#d6d3c4" />
       </mesh>
       <mesh position={[GOAL_HALF_W, GOAL_HEIGHT / 2, backZ]} castShadow>
         <cylinderGeometry args={[0.05, 0.05, GOAL_HEIGHT, 8]} />
-        <meshStandardMaterial color="#cbd5e1" />
+        <meshStandardMaterial color="#d6d3c4" />
       </mesh>
 
       {/* Net Back */}
@@ -161,7 +164,7 @@ const GLTFGoal: React.FC<{
   flip?: boolean;
   postColor?: string;
   netColor?: string;
-}> = ({ zPos, flip = false, postColor = '#f8fafc', netColor = '#e2e8f0' }) => {
+}> = ({ zPos, flip = false, postColor = '#f4f0e2', netColor = '#e6e1d3' }) => {
   const gltf = useGLTF(FOOTBALL_PATHS.goal);
   const { cloned, mats } = useMemo(() => {
     const c = gltf.scene.clone(true);
@@ -229,7 +232,7 @@ const SubstitutionBoardProp: React.FC = () => {
       {/* Small touchline table stand */}
       <mesh position={[0, 0.45, 0]} castShadow>
         <boxGeometry args={[0.9, 0.9, 0.35]} />
-        <meshStandardMaterial color="#1e293b" />
+        <meshStandardMaterial color="#10291b" />
       </mesh>
       <primitive object={cloned} position={[0, 0.9, 0]} scale={[1.25, 1.25, 1.25]} />
     </group>
@@ -262,7 +265,7 @@ export const Pitch: React.FC = () => {
 
   // Share a single MeshBasicMaterial instance across all pitch markings
   const lineMaterial = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: '#f8fafc', side: THREE.DoubleSide }),
+    () => new THREE.MeshBasicMaterial({ color: '#f4f0e2', side: THREE.DoubleSide }),
     []
   );
 
@@ -339,7 +342,7 @@ export const Pitch: React.FC = () => {
       {/* Main Regulation Pitch */}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[PITCH_WIDTH, PITCH_LENGTH]} />
-        <meshStandardMaterial map={grassTexture} roughness={0.85} />
+        <meshStandardMaterial map={grassTexture} roughness={0.94} metalness={0} envMapIntensity={0.28} />
       </mesh>
 
       {/* Touchlines */}

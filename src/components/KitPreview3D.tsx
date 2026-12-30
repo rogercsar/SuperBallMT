@@ -76,7 +76,7 @@ export const KitPreview3D: React.FC<{ kit: KitData }> = ({ kit }) => {
           fontSize="44"
           fontWeight="900"
           fontFamily="Russo One, Impact, sans-serif"
-          stroke="rgba(2,6,23,0.45)"
+          stroke="rgba(7,24,15,0.45)"
           strokeWidth="2"
         >
           10

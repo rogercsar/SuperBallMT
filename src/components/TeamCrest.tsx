@@ -68,7 +68,7 @@ export const TeamCrest: React.FC<TeamCrestProps> = ({ team, size = 64, className
       <g clipPath={`url(#${clipId})`}>
         <rect x="0" y="0" width="100" height="100" fill={crest.primary} />
         {renderPattern()}
-        <rect x="0" y="34" width="100" height="30" fill="rgba(2, 6, 23, 0.72)" />
+        <rect x="0" y="34" width="100" height="30" fill="rgba(7, 24, 15, 0.72)" />
       </g>
 
       <g fill="none" stroke={crest.accent} strokeWidth="4.5">

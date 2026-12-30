@@ -123,7 +123,7 @@ export const MainMenuScreen: React.FC = () => {
           }}
           className="ui-pill"
         >
-          <User size={14} color="#facc15" />
+          <User size={14} color="#e8b84b" />
           <span className="tabular">
             {currentProfile
               ? `${currentProfile.username} • ${currentProfile.wins}V ${currentProfile.goals_scored}G`
@@ -149,7 +149,7 @@ export const MainMenuScreen: React.FC = () => {
                   width: 3,
                   height: 22,
                   borderRadius: 99,
-                  background: isActive ? '#facc15' : 'transparent',
+                  background: isActive ? '#e8b84b' : 'transparent',
                 }}
               />
               <Icon size={20} />
@@ -158,7 +158,7 @@ export const MainMenuScreen: React.FC = () => {
                   {item.label}
                 </div>
                 {isActive && (
-                  <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>{item.subtitle}</div>
+                  <div style={{ fontSize: 11, color: '#d6d3c4', marginTop: 2 }}>{item.subtitle}</div>
                 )}
               </div>
             </button>

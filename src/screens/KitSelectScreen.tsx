@@ -115,7 +115,7 @@ export const KitSelectScreen: React.FC = () => {
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: kit.shirt, border: '1px solid #fff' }} />
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: kit.shorts, border: '1px solid #fff' }} />
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: kit.socks, border: '1px solid #fff' }} />
-            <span style={{ fontSize: 12, color: '#facc15', fontWeight: 600, marginLeft: 4 }}>
+            <span style={{ fontSize: 12, color: '#e8b84b', fontWeight: 600, marginLeft: 4 }}>
               Uniforme {kitIdx + 1}
             </span>
           </div>

@@ -137,12 +137,12 @@ export const PostMatchScreen: React.FC = () => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div className="tabular" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-          <span style={{ color: '#facc15', fontWeight: 700 }}>{leftVal}{suffix}</span>
-          <span style={{ color: '#94a3b8', fontSize: 11 }}>{label}</span>
-          <span style={{ color: '#38bdf8', fontWeight: 700 }}>{rightVal}{suffix}</span>
+          <span style={{ color: '#e8b84b', fontWeight: 700 }}>{leftVal}{suffix}</span>
+          <span style={{ color: '#aeb9ad', fontSize: 11 }}>{label}</span>
+          <span style={{ color: '#258a55', fontWeight: 700 }}>{rightVal}{suffix}</span>
         </div>
-        <div style={{ height: 4, borderRadius: 99, background: '#38bdf8', display: 'flex', overflow: 'hidden' }}>
-          <div style={{ width: `${leftPct}%`, height: '100%', background: '#facc15' }} />
+        <div style={{ height: 4, borderRadius: 99, background: '#258a55', display: 'flex', overflow: 'hidden' }}>
+          <div style={{ width: `${leftPct}%`, height: '100%', background: '#e8b84b' }} />
         </div>
       </div>
     );
@@ -150,7 +150,7 @@ export const PostMatchScreen: React.FC = () => {
 
   return (
     <div className="ui-backdrop" style={{ zIndex: 30, alignItems: 'center', padding: '36px 24px' }}>
-      <div className="font-display" style={{ fontSize: 22, color: '#94a3b8', letterSpacing: 3 }}>
+      <div className="font-display" style={{ fontSize: 22, color: '#aeb9ad', letterSpacing: 3 }}>
         FIM DE JOGO
       </div>
 
@@ -162,11 +162,11 @@ export const PostMatchScreen: React.FC = () => {
           </div>
 
           <div style={{ textAlign: 'center' }}>
-            <div className="font-display tabular" style={{ fontSize: 54, color: '#facc15', lineHeight: 1 }}>
+            <div className="font-display tabular" style={{ fontSize: 54, color: '#e8b84b', lineHeight: 1 }}>
               {homeScore} - {awayScore}
             </div>
             {penalties && (
-              <div className="tabular" style={{ fontSize: 13, color: '#38bdf8', fontWeight: 700, marginTop: 4 }}>
+              <div className="tabular" style={{ fontSize: 13, color: '#258a55', fontWeight: 700, marginTop: 4 }}>
                 Pênaltis: {penalties.homeScore} - {penalties.awayScore}
               </div>
             )}

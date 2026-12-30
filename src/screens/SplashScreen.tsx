@@ -38,11 +38,11 @@ export const SplashScreen: React.FC = () => {
       </div>
 
       <div style={{ position: 'absolute', bottom: 24, right: 28, display: 'flex', alignItems: 'center', gap: 10 }}>
-        <svg width="22" height="22" viewBox="0 0 24 24" className="animate-spin-slow" fill="none" stroke="#facc15" strokeWidth="2">
+        <svg width="22" height="22" viewBox="0 0 24 24" className="animate-spin-slow" fill="none" stroke="#e8b84b" strokeWidth="2">
           <circle cx="12" cy="12" r="10" />
-          <polygon points="12,7 16,10 14.5,15 9.5,15 8,10" fill="#facc15" />
+          <polygon points="12,7 16,10 14.5,15 9.5,15 8,10" fill="#e8b84b" />
         </svg>
-        <span style={{ fontSize: 12, color: '#e2e8f0', letterSpacing: 2, fontWeight: 600 }}>
+        <span style={{ fontSize: 12, color: '#e6e1d3', letterSpacing: 2, fontWeight: 600 }}>
           CARREGANDO...
         </span>
       </div>

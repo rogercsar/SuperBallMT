@@ -55,9 +55,9 @@ export const HUD: React.FC = () => {
   const activeNum = ballOwner ? ballOwner.number : selectedPlayerNumber;
   const activeColor = ballOwner
     ? ballOwner.team === 'home'
-      ? '#facc15'
-      : '#38bdf8'
-    : '#facc15';
+      ? '#e8b84b'
+      : '#258a55'
+    : '#e8b84b';
 
   const camLabel =
     cameraMode === 'broadcast'
@@ -112,24 +112,24 @@ export const HUD: React.FC = () => {
             gap: 8,
             padding: '4px 12px',
             borderRadius: 9999,
-            background: 'rgba(2, 6, 23, 0.6)',
+            background: 'rgba(7, 24, 15, 0.6)',
             border: '1px solid rgba(255, 255, 255, 0.14)',
             fontSize: 12,
             fontWeight: 700,
           }}
         >
-          <span style={{ color: screen === 'TRAINING' ? '#fb923c' : '#4ade80', fontSize: 11 }}>
+          <span style={{ color: screen === 'TRAINING' ? '#d6a53f' : '#4bb878', fontSize: 11 }}>
             {screen === 'TRAINING' ? 'TREINO' : halfLabel}
           </span>
           <span style={{ width: 6, height: 6, borderRadius: '50%', background: homeKit.shirt }} />
           <span>{homeTeam.shortName}</span>
-          <span style={{ color: '#facc15', fontSize: 14 }}>
+          <span style={{ color: '#e8b84b', fontSize: 14 }}>
             {homeScore} - {awayScore}
           </span>
           <span>{awayTeam.shortName}</span>
           <span style={{ width: 6, height: 6, borderRadius: '50%', background: awayKit.shirt }} />
           {penalties && (
-            <span style={{ color: '#38bdf8', fontSize: 11, marginLeft: 2 }}>
+            <span style={{ color: '#258a55', fontSize: 11, marginLeft: 2 }}>
               (Pên {penalties.homeScore}-{penalties.awayScore})
             </span>
           )}
@@ -153,7 +153,7 @@ export const HUD: React.FC = () => {
                 gap: 6,
                 padding: '4px 10px',
                 borderRadius: 9999,
-                background: 'rgba(2, 6, 23, 0.56)',
+                background: 'rgba(7, 24, 15, 0.56)',
                 border: '1px solid rgba(255, 255, 255, 0.14)',
                 maxWidth: 150,
               }}
@@ -183,7 +183,7 @@ export const HUD: React.FC = () => {
             style={{ padding: '5px 10px', fontSize: 11 }}
             onClick={() => updateOptions({ touchControlsMode: showTouchPad ? 'off' : 'on' })}
           >
-            <Gamepad size={13} color={showTouchPad ? '#facc15' : '#cbd5e1'} />
+            <Gamepad size={13} color={showTouchPad ? '#e8b84b' : '#d6d3c4'} />
             <span>{showTouchPad ? 'OFF' : 'PAD'}</span>
           </button>
 
@@ -203,7 +203,7 @@ export const HUD: React.FC = () => {
                 updateOptions({ cameraMode: next });
               }}
             >
-              <Camera size={13} color="#38bdf8" />
+              <Camera size={13} color="#258a55" />
               <span>{camLabel} [C]</span>
             </button>
           )}
@@ -244,24 +244,24 @@ export const HUD: React.FC = () => {
             gap: 10,
             padding: '4px 10px',
             borderRadius: 9999,
-            background: 'rgba(2, 6, 23, 0.62)',
+            background: 'rgba(7, 24, 15, 0.62)',
             border: '1px solid rgba(255, 255, 255, 0.12)',
             fontSize: 10,
             fontWeight: 700,
           }}
         >
-          <span style={{ color: '#facc15' }}>
+          <span style={{ color: '#e8b84b' }}>
             {homeTeam.shortName}:{' '}
             {penalties.home.map((r, i) => (
-              <span key={i} style={{ color: r === 'goal' ? '#4ade80' : '#ef4444', marginRight: 2 }}>
+              <span key={i} style={{ color: r === 'goal' ? '#4bb878' : '#bb3845', marginRight: 2 }}>
                 ●
               </span>
             ))}
           </span>
-          <span style={{ color: '#38bdf8' }}>
+          <span style={{ color: '#258a55' }}>
             {awayTeam.shortName}:{' '}
             {penalties.away.map((r, i) => (
-              <span key={i} style={{ color: r === 'goal' ? '#4ade80' : '#ef4444', marginRight: 2 }}>
+              <span key={i} style={{ color: r === 'goal' ? '#4bb878' : '#bb3845', marginRight: 2 }}>
                 ●
               </span>
             ))}
@@ -284,13 +284,13 @@ export const HUD: React.FC = () => {
               gap: 8,
               padding: '5px 14px',
               borderRadius: 9999,
-              background: 'rgba(15, 23, 42, 0.85)',
+              background: 'rgba(16, 41, 27, 0.85)',
               border: '1px solid rgba(239, 68, 68, 0.7)',
             }}
           >
             <span
               className="ui-pulse"
-              style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444' }}
+              style={{ width: 8, height: 8, borderRadius: '50%', background: '#bb3845' }}
             />
             <span className="font-display" style={{ color: '#fff', fontSize: 13, letterSpacing: 1.8 }}>
               REPLAY DO GOL
@@ -328,8 +328,8 @@ export const HUD: React.FC = () => {
             top: '20%',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(2, 6, 23, 0.78)',
-            border: '1px solid rgba(250, 204, 21, 0.65)',
+            background: 'rgba(7, 24, 15, 0.78)',
+            border: '1px solid rgba(232, 184, 75, 0.65)',
             borderRadius: 9999,
             padding: '10px 28px',
             display: 'flex',
@@ -339,11 +339,11 @@ export const HUD: React.FC = () => {
         >
           <TeamCrest team={goalBanner.team === 'home' ? homeTeam : awayTeam} size={48} />
           <div>
-            <div className="font-display ui-pulse" style={{ fontSize: 34, color: '#facc15', lineHeight: 0.9 }}>
+            <div className="font-display ui-pulse" style={{ fontSize: 34, color: '#e8b84b', lineHeight: 0.9 }}>
               GOOOOOOL!
             </div>
             <div style={{ fontSize: 13, color: '#fff', fontWeight: 600 }}>
-              {goalBanner.teamName} • <span style={{ color: '#facc15' }}>{goalBanner.scorerName}</span>
+              {goalBanner.teamName} • <span style={{ color: '#e8b84b' }}>{goalBanner.scorerName}</span>
             </div>
           </div>
         </div>
@@ -358,7 +358,7 @@ export const HUD: React.FC = () => {
             top: 'calc(54px + env(safe-area-inset-top, 0px))',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(2, 6, 23, 0.76)',
+            background: 'rgba(7, 24, 15, 0.76)',
             border: `1px solid ${eventBanner.color}`,
             borderRadius: 9999,
             padding: '4px 16px',
@@ -392,7 +392,7 @@ export const HUD: React.FC = () => {
               gap: 8,
               padding: '4px 12px',
               borderRadius: 9999,
-              background: 'rgba(2, 6, 23, 0.56)',
+              background: 'rgba(7, 24, 15, 0.56)',
               border: '1px solid rgba(255, 255, 255, 0.14)',
             }}
           >
@@ -402,7 +402,7 @@ export const HUD: React.FC = () => {
             <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', flex: 1 }}>
               {activeName}
             </span>
-            <span className="tabular" style={{ fontSize: 10, color: '#94a3b8' }}>
+            <span className="tabular" style={{ fontSize: 10, color: '#aeb9ad' }}>
               {Math.round(selectedPlayerStamina)}%
             </span>
           </div>
@@ -420,7 +420,7 @@ export const HUD: React.FC = () => {
                 style={{
                   width: `${Math.round(kickPower * 100)}%`,
                   height: '100%',
-                  background: 'linear-gradient(90deg, #4ade80, #facc15, #ef4444)',
+                  background: 'linear-gradient(90deg, #4bb878, #e8b84b, #bb3845)',
                 }}
               />
             </div>
@@ -439,7 +439,7 @@ export const HUD: React.FC = () => {
             width: 140,
             height: 6,
             borderRadius: 9999,
-            background: 'rgba(2, 6, 23, 0.72)',
+            background: 'rgba(7, 24, 15, 0.72)',
             border: '1px solid rgba(255,255,255,0.2)',
             overflow: 'hidden',
           }}
@@ -448,7 +448,7 @@ export const HUD: React.FC = () => {
             style={{
               width: `${Math.round(kickPower * 100)}%`,
               height: '100%',
-              background: 'linear-gradient(90deg, #4ade80, #facc15, #ef4444)',
+              background: 'linear-gradient(90deg, #4bb878, #e8b84b, #bb3845)',
             }}
           />
         </div>

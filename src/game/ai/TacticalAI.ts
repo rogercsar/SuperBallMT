@@ -90,11 +90,13 @@ export function updateTacticalAnchors(
       attackDir
     );
 
-    target.x = player.roleX * (HALF_W * 0.82) + ballX * (hasBall ? 0.28 : 0.22);
-    target.z = player.roleZ * (HALF_L * 0.8) + ballZ * (hasBall ? 0.38 : 0.3);
+    // Longitudinal follow 36–48%, lateral 24–32%: the block slides with the ball
+    // without every line sprinting onto the same spot.
+    target.x = player.roleX * (HALF_W * 0.82) + ballX * (hasBall ? 0.32 : 0.24);
+    target.z = player.roleZ * (HALF_L * 0.8) + ballZ * (hasBall ? 0.46 : 0.36);
 
     if (hasBall) {
-      const advance = position === 'ATA' ? 6.2 : position === 'MEI' ? 3.8 : 1.8;
+      const advance = position === 'ATA' ? 6.2 : position === 'MEI' ? 2.4 : 1.2;
       target.z += attackDir * advance;
 
       if (position === 'ATA' && Number.isFinite(secondDefender)) {
@@ -103,19 +105,32 @@ export function updateTacticalAnchors(
         target.z = attackDir * Math.min(desiredProgress, onsideLimit);
       }
 
+      // Central midfielders sit just behind the ball as a safe square pass.
+      if (position === 'MEI' && Math.abs(player.roleX) < 0.42) {
+        const safeProgress = ballProgress - 4.2;
+        if (target.z * attackDir > safeProgress) target.z = attackDir * safeProgress;
+      }
+
       if (Math.abs(player.roleX) > 0.45) {
-        const width = Math.max(Math.abs(target.x), 17.5);
-        target.x = Math.sign(player.roleX) * width;
+        const width = Math.max(Math.abs(target.x), position === 'DEF' ? 16.5 : 18.5);
+        target.x = Math.sign(player.roleX || 1) * width;
       }
     } else {
-      const retreat = position === 'ATA' ? 5.2 : position === 'MEI' ? 3.1 : 1.4;
+      const retreat = position === 'ATA' ? 6.4 : position === 'MEI' ? 4.2 : 2.2;
       target.z -= attackDir * retreat;
 
       if (position === 'DEF') {
+        // Stay on the edge of the box unless the ball is already in this half.
+        const boxMouth = -HALF_L + 20;
+        let maxProgress = boxMouth;
+        if (ballProgress < 8) maxProgress = Math.min(-6, ballProgress - 4);
+        if (ballProgress < -8) maxProgress = Math.min(4, ballProgress + 6);
         const progress = target.z * attackDir;
-        if (progress > 5) target.z = attackDir * 5;
+        if (progress > maxProgress) target.z = attackDir * maxProgress;
+        const minPair = -HALF_L + 8;
+        if (target.z * attackDir < minPair) target.z = attackDir * minPair;
       }
-      target.x *= position === 'DEF' ? 0.88 : 0.94;
+      target.x *= position === 'DEF' ? 0.78 : position === 'MEI' ? 0.86 : 0.92;
     }
 
     target.x = Math.max(-HALF_W + 2, Math.min(HALF_W - 2, target.x));
@@ -143,11 +158,35 @@ function applySeparationForce(players: readonly TacticalActor[], targets: Tactic
       const distSq = dx * dx + dz * dz;
       if (distSq >= minDistanceSq || distSq < 1e-6) continue;
       const dist = Math.sqrt(distSq);
-      const force = ((3.5 - dist) / dist) * 0.14;
+      const force = ((3.5 - dist) / dist) * 0.42;
       repelX += dx * force;
       repelZ += dz * force;
     }
 
+    target.x = Math.max(-HALF_W + 2, Math.min(HALF_W - 2, target.x + repelX));
+    target.z = Math.max(-HALF_L + 3, Math.min(HALF_L - 3, target.z + repelZ));
+  }
+
+  for (let i = 0; i < players.length; i++) {
+    const player = players[i];
+    const target = targets[i];
+    if (!target || player.isGK || player.sentOff) continue;
+    let repelX = 0;
+    let repelZ = 0;
+    for (let j = 0; j < players.length; j++) {
+      if (i === j) continue;
+      const teammate = players[j];
+      const other = targets[j];
+      if (!other || teammate.team !== player.team || teammate.isGK || teammate.sentOff) continue;
+      const dx = target.x - other.x;
+      const dz = target.z - other.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= minDistanceSq || distSq < 1e-6) continue;
+      const dist = Math.sqrt(distSq);
+      const force = ((3.5 - dist) / dist) * 0.55;
+      repelX += dx * force;
+      repelZ += dz * force;
+    }
     target.x = Math.max(-HALF_W + 2, Math.min(HALF_W - 2, target.x + repelX));
     target.z = Math.max(-HALF_L + 3, Math.min(HALF_L - 3, target.z + repelZ));
   }

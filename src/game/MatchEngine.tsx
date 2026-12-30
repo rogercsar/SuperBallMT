@@ -18,6 +18,7 @@ import {
   updateTacticalAnchors,
 } from './ai/TacticalAI';
 import {
+  applyDefensiveZone,
   applySupportBehavior,
   chooseCpuAction,
   createTeamAssignments,
@@ -42,7 +43,13 @@ import {
   approachVelocity,
   classifyBallBoundary,
   clampThrowInRotation,
+  computeStealChance,
   enforceSetPieceDistance,
+  getDefendingStat,
+  gkReactionSeconds,
+  gkReachByHeight,
+  passLaneClearance,
+  passLanePenalty,
   getPenaltySpotZ,
   GRAVITY,
   isInsidePenaltyBox,
@@ -67,12 +74,16 @@ interface SimPlayer {
   speedRatio: number;
   kickTimer: number;
   gkDiveTimer: number;
+  gkRecoverTimer: number;
   gkDiveDir: number;
+  gkReactTimer: number;
+  gkReactLock: boolean;
   dribbleSkillTimer: number;
   slideTimer: number;
   headerTimer: number;
   headerIsHead: boolean;
   oneTwoRunTimer: number;
+  tackleCooldown: number;
   roleX: number;
   roleZ: number;
   animState: React.MutableRefObject<PlayerAnimState>;
@@ -90,6 +101,12 @@ const _ballVel3 = { x: 0, y: 0, z: 0 };
 const _kickoffTarget = { x: 0, z: 0 };
 const _coverTarget = { x: 0, z: 0 };
 const SLIDE_DURATION = 0.68;
+const GK_RECOVERY_DURATION = 0.42;
+
+function getGkRecoveryBlend(timer: number): number {
+  const progress = Math.max(0, Math.min(1, 1 - timer / GK_RECOVERY_DURATION));
+  return progress * progress * (3 - 2 * progress);
+}
 
 function triggerHaptic(durationMs = 60, weak = 0.25, strong = 0.55) {
   const opts = useGameStore.getState().options;
@@ -330,12 +347,16 @@ export const MatchEngine: React.FC = () => {
         speedRatio: 1,
         kickTimer: 0,
         gkDiveTimer: 0,
+        gkRecoverTimer: 0,
         gkDiveDir: 0,
+        gkReactTimer: 0,
+        gkReactLock: false,
         dribbleSkillTimer: 0,
         slideTimer: 0,
         headerTimer: 0,
         headerIsHead: false,
         oneTwoRunTimer: 0,
+        tackleCooldown: 0,
         roleX: slot.x,
         roleZ: slot.z,
         animState: { current: { isMoving: false, speedRatio: 1, isKicking: false } },
@@ -360,12 +381,16 @@ export const MatchEngine: React.FC = () => {
         speedRatio: 1,
         kickTimer: 0,
         gkDiveTimer: 0,
+        gkRecoverTimer: 0,
         gkDiveDir: 0,
+        gkReactTimer: 0,
+        gkReactLock: false,
         dribbleSkillTimer: 0,
         slideTimer: 0,
         headerTimer: 0,
         headerIsHead: false,
         oneTwoRunTimer: 0,
+        tackleCooldown: 0,
         roleX: -slot.x,
         roleZ: -slot.z,
         animState: { current: { isMoving: false, speedRatio: 1, isKicking: false } },
@@ -443,7 +468,7 @@ export const MatchEngine: React.FC = () => {
       useMatchStore.getState().setEventBanner({
         label: 'APITA O ÁRBITRO!',
         teamShort: 'PREPARE-SE',
-        color: '#facc15',
+        color: '#e8b84b',
       });
       audioManager.playMatchKickoffNarration();
     } else {
@@ -549,6 +574,9 @@ export const MatchEngine: React.FC = () => {
       p.rotY = teamAttackDir === 1 ? 0 : Math.PI;
       p.isMoving = false;
       p.gkDiveTimer = 0;
+      p.gkRecoverTimer = 0;
+      p.gkReactTimer = 0;
+      p.gkReactLock = false;
       p.slideTimer = 0;
       p.headerTimer = 0;
       p.headerIsHead = false;
@@ -589,6 +617,31 @@ export const MatchEngine: React.FC = () => {
   };
   const switchPlayer = () => switchPlayerForTeam('home');
 
+  // Starts an offside watch at the exact moment of a pass (or free kick):
+  // snapshots which teammates are in offside position right now.
+  const beginOffsideSnapshot = (team: 'home' | 'away', kIdx: number) => {
+    const attackDirZ: 1 | -1 =
+      team === 'home' ? homeAttackDirRef.current : homeAttackDirRef.current === 1 ? -1 : 1;
+    const offsideSnapshots = lastPassInfoRef.current.offsideSnapshots;
+    for (let mIdx = 0; mIdx < playersRef.current.length; mIdx++) {
+      const mate = playersRef.current[mIdx];
+      offsideSnapshots[mIdx] = false;
+      if (
+        mate.team === team &&
+        !mate.sentOff &&
+        mIdx !== kIdx &&
+        isActorOffside(mate, playersRef.current, ballPos.current.z, attackDirZ)
+      ) {
+        offsideSnapshots[mIdx] = true;
+      }
+    }
+    lastPassInfoRef.current.active = true;
+    lastPassInfoRef.current.team = team;
+    lastPassInfoRef.current.passerIdx = kIdx;
+    lastPassInfoRef.current.ballZ = ballPos.current.z;
+    lastPassInfoRef.current.timer = 3.5;
+  };
+
   // Execute kick (pass, lob_pass, cross, one_two, or shoot)
   const executeKick = (
     player: SimPlayer,
@@ -626,26 +679,9 @@ export const MatchEngine: React.FC = () => {
     if (kIdx >= 0) lastTouchIdxRef.current = kIdx;
     lastTouchWasFootPassRef.current = !player.isGK && !isHeaderOrChest && type !== 'shoot';
 
-    // Record offside snapshot for teammates ahead of ball & 2nd-last defender at pass moment
+    // Offside watch starts on any pass (pass, lob, 1-2, cross). Shots end it.
     if (!isTraining && (type === 'pass' || type === 'lob_pass' || type === 'one_two' || type === 'cross')) {
-      const offsideSnapshots = lastPassInfoRef.current.offsideSnapshots;
-      for (let mIdx = 0; mIdx < playersRef.current.length; mIdx++) {
-        const mate = playersRef.current[mIdx];
-        offsideSnapshots[mIdx] = false;
-        if (
-          mate.team === player.team &&
-          !mate.sentOff &&
-          mIdx !== kIdx &&
-          isActorOffside(mate, playersRef.current, ballPos.current.z, attackDirZ)
-        ) {
-          offsideSnapshots[mIdx] = true;
-        }
-      }
-      lastPassInfoRef.current.active = true;
-      lastPassInfoRef.current.team = player.team;
-      lastPassInfoRef.current.passerIdx = kIdx;
-      lastPassInfoRef.current.ballZ = ballPos.current.z;
-      lastPassInfoRef.current.timer = 3.5;
+      beginOffsideSnapshot(player.team, kIdx);
     } else {
       lastPassInfoRef.current.active = false;
     }
@@ -655,6 +691,11 @@ export const MatchEngine: React.FC = () => {
       const facingZ = Math.cos(player.rotY);
       let bestTarget: SimPlayer | null = null;
       let bestScore = -Infinity;
+      const laneOpponents: Array<{ x: number; z: number; radius: number }> = [];
+      for (const opp of playersRef.current) {
+        if (opp.team === player.team || opp.sentOff) continue;
+        laneOpponents.push({ x: opp.pos.x, z: opp.pos.z, radius: 0.4 });
+      }
 
       playersRef.current.forEach((mate) => {
         if (mate.team !== player.team || mate.index === player.index || mate.sentOff) return;
@@ -664,7 +705,17 @@ export const MatchEngine: React.FC = () => {
         if (dist < 2 || dist > 55) return;
         const align = (facingX * dx + facingZ * dz) / dist;
         const distPenalty = power > 0.55 ? dist * 0.012 : dist * 0.032;
-        const score = align * 2.5 - distPenalty;
+        // Prefer targets whose passing lane is free of opponents
+        const leadX = mate.pos.x + mate.vel.x * 0.35;
+        const leadZ = mate.pos.z + mate.vel.z * 0.35;
+        const laneClearance = passLaneClearance(
+          ballPos.current.x,
+          ballPos.current.z,
+          leadX,
+          leadZ,
+          laneOpponents
+        );
+        const score = align * 2.5 - distPenalty + passLanePenalty(laneClearance);
         if (score > bestScore) {
           bestScore = score;
           bestTarget = mate;
@@ -909,7 +960,7 @@ export const MatchEngine: React.FC = () => {
               : 'LATERAL';
     const label = team === 'home' ? `${baseLabel} • COBRE` : baseLabel;
     const tShort = team === 'home' ? homeTeam.shortName : awayTeam.shortName;
-    const banner = { label, teamShort: tShort, color: team === 'home' ? '#facc15' : '#38bdf8' };
+    const banner = { label, teamShort: tShort, color: team === 'home' ? '#e8b84b' : '#258a55' };
     store.setEventBanner(banner);
     emitHostEvent('banner', banner);
 
@@ -924,6 +975,39 @@ export const MatchEngine: React.FC = () => {
     state.type = type;
     state.takerGlobalIdx = takerGlobalIdx >= 0 ? takerGlobalIdx : 10;
     matchFlowPhaseRef.current = getSetPiecePhase(type);
+  };
+
+  // Slide tackle winning the ball: stronger than a standing steal, but still a
+  // roll against the defender's `defending` attribute.
+  const attemptSlideTackle = (player: SimPlayer): boolean => {
+    if (stealCooldownRef.current > 0 || player.tackleCooldown > 0) return false;
+    const idx = playersRef.current.indexOf(player);
+    if (idx < 0) return false;
+    const curDribbler =
+      dribblerIdxRef.current !== null ? playersRef.current[dribblerIdxRef.current] : null;
+    if (curDribbler && (curDribbler === player || curDribbler.team === player.team)) return false;
+
+    if (curDribbler) {
+      const chance = computeStealChance(getDefendingStat(player.data), curDribbler.data.ovr, 1.55);
+      if (nextDeterministicRandom(aiRandomRef.current) >= chance) {
+        player.tackleCooldown = 0.55;
+        return false;
+      }
+    }
+
+    dribblerIdxRef.current = idx;
+    kickGraceTimerRef.current = 0.1;
+    stealCooldownRef.current = 0.45;
+    lastTouchTeam.current = player.team;
+    lastTouchName.current = player.data.name;
+    lastTouchIdxRef.current = idx;
+    lastTouchWasFootPassRef.current = false;
+    // A successful tackle is a touch on the ball: reset the offside watch.
+    lastPassInfoRef.current.active = false;
+    ballSpinRef.current = 0;
+    ballVel.current.set(Math.sin(player.rotY) * 8.5, 0.4, Math.cos(player.rotY) * 8.5);
+    audioManager.playKick(0.4);
+    return true;
   };
 
   const performTackleOrSlide = (player: SimPlayer) => {
@@ -941,10 +1025,7 @@ export const MatchEngine: React.FC = () => {
       player.pos.z = THREE.MathUtils.clamp(player.pos.z + _tmpVec.z * 0.9, -HALF_L + 0.6, HALF_L - 0.6);
     }
     if (player.pos.distanceTo(ballPos.current) < 2.2) {
-      const idx = playersRef.current.indexOf(player);
-      if (idx >= 0) dribblerIdxRef.current = idx;
-      stealCooldownRef.current = 0.4;
-      audioManager.playKick(0.35);
+      attemptSlideTackle(player);
     }
   };
 
@@ -991,7 +1072,7 @@ export const MatchEngine: React.FC = () => {
     emitHostEvent('penalties', { penalties: penState });
     audioManager.playWhistle('long');
     emitHostEvent('whistle', { kind: 'long' });
-    const banner = { label: 'DISPUTA DE PÊNALTIS', teamShort: homeTeam.shortName, color: '#38bdf8' };
+    const banner = { label: 'DISPUTA DE PÊNALTIS', teamShort: homeTeam.shortName, color: '#258a55' };
     store.setEventBanner(banner);
     emitHostEvent('banner', banner);
   };
@@ -1380,7 +1461,7 @@ export const MatchEngine: React.FC = () => {
               ? {
                   label: String(d.label),
                   teamShort: String(d.teamShort ?? ''),
-                  color: String(d.color ?? '#facc15'),
+                  color: String(d.color ?? '#e8b84b'),
                 }
               : null
           );
@@ -1487,7 +1568,13 @@ export const MatchEngine: React.FC = () => {
         playersRef.current.forEach((p, idx) => {
           if (p.sentOff) return;
           const g = playerGroupRefs.current[idx];
-          if (p.gkDiveTimer > 0) p.gkDiveTimer = Math.max(0, p.gkDiveTimer - dt);
+          if (p.gkRecoverTimer > 0) {
+            p.gkRecoverTimer = Math.max(0, p.gkRecoverTimer - dt);
+          }
+          if (p.gkDiveTimer > 0) {
+            p.gkDiveTimer = Math.max(0, p.gkDiveTimer - dt);
+            if (p.gkDiveTimer === 0) p.gkRecoverTimer = GK_RECOVERY_DURATION;
+          }
           p.slideTimer = 0;
 
           let sadBow = 0;
@@ -1517,7 +1604,7 @@ export const MatchEngine: React.FC = () => {
             }
           } else if (p.team !== lastScorerTeamRef.current) {
             sadBow = p.gkDiveTimer > 0 ? 0 : 0.18;
-            if (p.gkDiveTimer <= 0) {
+            if (p.gkDiveTimer <= 0 && p.gkRecoverTimer <= 0) {
               const ownGoalZ =
                 (p.team === 'home' ? -homeAttackDirRef.current : homeAttackDirRef.current) * HALF_L;
               const targetX = p.isGK ? 0 : p.pos.x * 0.7;
@@ -1540,15 +1627,18 @@ export const MatchEngine: React.FC = () => {
           }
 
           if (g) {
+            const recoverBlend = getGkRecoveryBlend(p.gkRecoverTimer);
+            const fallBlend = p.gkDiveTimer > 0 ? 1 : 1 - recoverBlend;
             const diveArc =
               p.isGK && p.gkDiveTimer > 0
                 ? Math.sin((p.gkDiveTimer / 0.55) * Math.PI) * 0.28
                 : 0;
-            g.position.set(p.pos.x, diveArc, p.pos.z);
+            const recoveryDrop = p.isGK && p.gkRecoverTimer > 0 ? -(1 - recoverBlend) * 0.16 : 0;
+            g.position.set(p.pos.x, diveArc + recoveryDrop, p.pos.z);
             g.rotation.set(
               sadBow,
               p.rotY,
-              p.isGK && p.gkDiveTimer > 0 ? -p.gkDiveDir * 0.65 : 0
+              p.isGK ? -p.gkDiveDir * 0.65 * fallBlend : 0
             );
           }
         });
@@ -1618,7 +1708,7 @@ export const MatchEngine: React.FC = () => {
         const banner = {
           label: 'SAÍDA DE BOLA',
           teamShort: kickoffTeam === 'home' ? homeTeam.shortName : awayTeam.shortName,
-          color: kickoffTeam === 'home' ? '#facc15' : '#38bdf8',
+          color: kickoffTeam === 'home' ? '#e8b84b' : '#258a55',
         };
         store.setEventBanner(banner);
         emitHostEvent('banner', banner);
@@ -1773,6 +1863,14 @@ export const MatchEngine: React.FC = () => {
             lastTouchIdxRef.current = sp.takerGlobalIdx;
             lastTouchWasFootPassRef.current = false;
 
+            // Offside does not apply from a throw-in, corner or goal kick.
+            // A free kick counts as a pass: start the offside watch.
+            if (sp.type === 'falta' && !isTraining) {
+              beginOffsideSnapshot(sp.team, sp.takerGlobalIdx);
+            } else {
+              lastPassInfoRef.current.active = false;
+            }
+
             if (wasThrowIn) {
               ballPos.current.set(taker.pos.x + dirX * 0.45, 1.85, taker.pos.z + dirZ * 0.45);
               const spd = 10 + pwr * 12;
@@ -1863,6 +1961,14 @@ export const MatchEngine: React.FC = () => {
           audioManager.playKick(0.65);
           emitHostEvent('kick', { power: 0.65 });
           kickGraceTimerRef.current = 0.25;
+
+          // Offside does not apply from a throw-in, corner or goal kick.
+          // A free kick counts as a pass: start the offside watch.
+          if (sp.type === 'falta' && !isTraining) {
+            beginOffsideSnapshot(sp.team, sp.takerGlobalIdx);
+          } else {
+            lastPassInfoRef.current.active = false;
+          }
         }
       }
       return;
@@ -1940,6 +2046,7 @@ export const MatchEngine: React.FC = () => {
               emitHostEvent('kick', { power: 0.88 });
               if (gk && pen.gkDir !== 0) {
                 gk.gkDiveTimer = 0.72;
+                gk.gkRecoverTimer = 0;
                 gk.gkDiveDir = pen.gkDir;
               }
               if (kicker) kicker.kickTimer = 0.35;
@@ -1964,6 +2071,7 @@ export const MatchEngine: React.FC = () => {
             emitHostEvent('kick', { power: 0.85 });
             if (gk && pen.gkDir !== 0) {
               gk.gkDiveTimer = 0.72;
+              gk.gkRecoverTimer = 0;
               gk.gkDiveDir = pen.gkDir;
             }
             if (kicker) kicker.kickTimer = 0.35;
@@ -1978,8 +2086,16 @@ export const MatchEngine: React.FC = () => {
             ballPos.current.y = BALL_RADIUS;
             ballVel.current.y = Math.abs(ballVel.current.y) * 0.4;
           }
+          if (gk && gk.gkRecoverTimer > 0) {
+            gk.gkRecoverTimer = Math.max(0, gk.gkRecoverTimer - dt);
+          }
           if (gk && gk.gkDiveTimer > 0) {
             gk.gkDiveTimer = Math.max(0, gk.gkDiveTimer - dt);
+            if (gk.gkDiveTimer === 0) {
+              gk.gkRecoverTimer = GK_RECOVERY_DURATION;
+              gk.vel.x = 0;
+              gk.vel.z = 0;
+            }
             gk.pos.x = THREE.MathUtils.clamp(
               gk.pos.x + gk.gkDiveDir * 5.6 * dt,
               -GOAL_HALF_W + 0.4,
@@ -1991,7 +2107,11 @@ export const MatchEngine: React.FC = () => {
             kickDirZ === 1 ? ballPos.current.z >= goalZ - 0.35 : ballPos.current.z <= goalZ + 0.35;
 
           if (crossedLine && !pen.scoredThisKick) {
-            const gkSaved = gk && Math.abs(ballPos.current.x - gk.pos.x) < 1.18 && ballPos.current.y < GOAL_HEIGHT;
+            const penaltyGkReach = gk
+              ? gkReachByHeight(gk.data.ovr, ballPos.current.y, gk.gkDiveTimer > 0)
+              : 0;
+            const gkSaved =
+              gk && penaltyGkReach > 0 && Math.abs(ballPos.current.x - gk.pos.x) < penaltyGkReach;
             const underBar = ballPos.current.y < GOAL_HEIGHT - 0.05;
             const inGoal = Math.abs(ballPos.current.x) < GOAL_HALF_W - 0.18 && underBar && !gkSaved;
             pen.scoredThisKick = true;
@@ -2013,7 +2133,7 @@ export const MatchEngine: React.FC = () => {
               store.setEventBanner({
                 label: 'GOL DE PÊNALTI!',
                 teamShort: pen.turn === 'home' ? homeTeam.shortName : awayTeam.shortName,
-                color: '#4ade80',
+                color: '#4bb878',
               });
             } else {
               if (pen.turn === 'home') pen.home.push('miss');
@@ -2028,7 +2148,7 @@ export const MatchEngine: React.FC = () => {
               store.setEventBanner({
                 label: gkSaved ? 'DEFENDEU O GOLEIRO!' : 'PRA FORA!',
                 teamShort: pen.turn === 'home' ? homeTeam.shortName : awayTeam.shortName,
-                color: '#ef4444',
+                color: '#bb3845',
               });
             }
 
@@ -2079,7 +2199,7 @@ export const MatchEngine: React.FC = () => {
                   ? `PÊNALTI • MIRE (←/→) E CHUTE!`
                   : `DEFENDA (←/→) • ${awayTeam.shortName}`,
               teamShort: pen.turn === 'home' ? homeTeam.shortName : awayTeam.shortName,
-              color: pen.turn === 'home' ? '#facc15' : '#38bdf8',
+              color: pen.turn === 'home' ? '#e8b84b' : '#258a55',
             };
             store.setEventBanner(banner);
             emitHostEvent('banner', banner);
@@ -2090,10 +2210,13 @@ export const MatchEngine: React.FC = () => {
         playersRef.current.forEach((p, i) => {
           const g = playerGroupRefs.current[i];
           if (g) {
+            const recoverBlend = getGkRecoveryBlend(p.gkRecoverTimer);
+            const fallBlend = p.gkDiveTimer > 0 ? 1 : 1 - recoverBlend;
             const diveArc =
               p.isGK && p.gkDiveTimer > 0 ? Math.sin((p.gkDiveTimer / 0.72) * Math.PI) * 0.28 : 0;
-            g.position.set(p.pos.x, diveArc, p.pos.z);
-            g.rotation.set(0, p.rotY, p.isGK && p.gkDiveTimer > 0 ? -p.gkDiveDir * 0.65 : 0);
+            const recoveryDrop = p.isGK && p.gkRecoverTimer > 0 ? -(1 - recoverBlend) * 0.16 : 0;
+            g.position.set(p.pos.x, diveArc + recoveryDrop, p.pos.z);
+            g.rotation.set(0, p.rotY, p.isGK ? -p.gkDiveDir * 0.65 * fallBlend : 0);
           }
         });
         return;
@@ -2115,7 +2238,7 @@ export const MatchEngine: React.FC = () => {
           resetPositionsForKickoff('away'); // Away kicks off 2nd half!
           kickoffPauseTimerRef.current = 1.7;
           store.setHalfTime(true);
-          const banner = { label: '2º TEMPO • LADOS INVERTIDOS', teamShort: awayTeam.shortName, color: '#facc15' };
+          const banner = { label: '2º TEMPO • LADOS INVERTIDOS', teamShort: awayTeam.shortName, color: '#e8b84b' };
           store.setEventBanner(banner);
           emitHostEvent('banner', banner);
           return;
@@ -2134,12 +2257,12 @@ export const MatchEngine: React.FC = () => {
           store.setEventBanner({
             label: `+${stoppageMinutesRef.current}' ACRÉSCIMOS`,
             teamShort: 'FIM PRÓXIMO',
-            color: '#facc15',
+            color: '#e8b84b',
           });
           emitHostEvent('banner', {
             label: `+${stoppageMinutesRef.current}' ACRÉSCIMOS`,
             teamShort: 'FIM PRÓXIMO',
-            color: '#facc15',
+            color: '#e8b84b',
           });
         }
 
@@ -2158,7 +2281,7 @@ export const MatchEngine: React.FC = () => {
             emitHostEvent('whistle', { kind: 'long' });
             resetPositionsForKickoff('home');
             kickoffPauseTimerRef.current = 1.7;
-            const banner = { label: 'PRORROGAÇÃO', teamShort: 'PREPARE-SE', color: '#facc15' };
+            const banner = { label: 'PRORROGAÇÃO', teamShort: 'PREPARE-SE', color: '#e8b84b' };
             store.setEventBanner(banner);
             emitHostEvent('banner', banner);
             return;
@@ -2184,7 +2307,7 @@ export const MatchEngine: React.FC = () => {
           emitHostEvent('whistle', { kind: 'long' });
           resetPositionsForKickoff('away');
           kickoffPauseTimerRef.current = 1.5;
-          const banner = { label: '2º TEMPO PRORROGAÇÃO', teamShort: awayTeam.shortName, color: '#facc15' };
+          const banner = { label: '2º TEMPO PRORROGAÇÃO', teamShort: awayTeam.shortName, color: '#e8b84b' };
           store.setEventBanner(banner);
           emitHostEvent('banner', banner);
           return;
@@ -2598,7 +2721,39 @@ export const MatchEngine: React.FC = () => {
       if (g && !g.visible) g.visible = true;
 
       if (p.kickTimer > 0) p.kickTimer -= dt;
-      if (p.gkDiveTimer > 0) p.gkDiveTimer -= dt;
+      if (p.tackleCooldown > 0) p.tackleCooldown -= dt;
+      if (p.gkRecoverTimer > 0) p.gkRecoverTimer = Math.max(0, p.gkRecoverTimer - dt);
+      if (p.gkDiveTimer > 0) {
+        p.gkDiveTimer = Math.max(0, p.gkDiveTimer - dt);
+        if (p.gkDiveTimer === 0) {
+          p.gkRecoverTimer = GK_RECOVERY_DURATION;
+          p.vel.x = 0;
+          p.vel.z = 0;
+        }
+      }
+      if (p.dribbleSkillTimer > 0) p.dribbleSkillTimer -= dt;
+
+      // Goalkeeper reaction delay: the keeper only reacts after a short read
+      // time once a shot is heading toward their goal.
+      if (p.isGK) {
+        const gkAttackDir: 1 | -1 = p.team === 'home' ? attackDir : attackDir === 1 ? -1 : 1;
+        const gkOwnGoalZ = -gkAttackDir * HALF_L;
+        const gkDistToGoal = Math.abs(ballPos.current.z - gkOwnGoalZ);
+        const shotIncoming =
+          (gkAttackDir === 1 ? ballVel.current.z < -9 : ballVel.current.z > 9) &&
+          gkDistToGoal < 30;
+        if (shotIncoming && !p.gkReactLock) {
+          p.gkReactLock = true;
+          p.gkReactTimer =
+            gkReactionSeconds(p.data.ovr, getDefendingStat(p.data)) +
+            nextDeterministicRandom(aiRandomRef.current) * 0.05;
+        } else if (!shotIncoming) {
+          p.gkReactLock = false;
+          p.gkReactTimer = 0;
+        } else if (p.gkReactTimer > 0) {
+          p.gkReactTimer = Math.max(0, p.gkReactTimer - dt);
+        }
+      }
       if (p.dribbleSkillTimer > 0) p.dribbleSkillTimer -= dt;
       if (p.slideTimer > 0) p.slideTimer -= dt;
       if (p.headerTimer > 0) p.headerTimer = Math.max(0, p.headerTimer - dt);
@@ -2623,13 +2778,9 @@ export const MatchEngine: React.FC = () => {
           moveX = Math.sin(p.rotY);
           moveZ = Math.cos(p.rotY);
           targetSpeed = baseSpeed * 1.65;
-          if (p.pos.distanceTo(ballPos.current) < 2.25 && stealCooldownRef.current <= 0) {
-            dribblerIdxRef.current = null;
-            kickGraceTimerRef.current = 0.25;
-            stealCooldownRef.current = 0.5;
-            ballVel.current.set(moveX * 14, 1.5, moveZ * 14);
-            audioManager.playKick(0.5);
-            if (isControlled) triggerHaptic(45, 0.2, 0.4);
+          if (p.pos.distanceTo(ballPos.current) < 2.25) {
+            const wonSlide = attemptSlideTackle(p);
+            if (wonSlide && isControlled) triggerHaptic(45, 0.2, 0.4);
           }
         } else {
           const len = Math.hypot(uX, uZ);
@@ -2666,6 +2817,8 @@ export const MatchEngine: React.FC = () => {
 
         if (gkHoldRef.current && gkHoldRef.current.idx === idx) {
           p.gkDiveTimer = 0;
+          p.vel.x = 0;
+          p.vel.z = 0;
           gkHoldRef.current.timer -= dt;
           if (p.team === 'home' && (Math.abs(inX) > 0.1 || Math.abs(inZ) > 0.1)) {
             p.rotY = Math.atan2(inX, inZ);
@@ -2738,9 +2891,14 @@ export const MatchEngine: React.FC = () => {
                 executeKick(p, nextDeterministicRandom(aiRandomRef.current) < 0.5 ? 'pass' : 'lob_pass', 0.65);
               } else {
                 gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
+                if (p.gkDiveTimer > 0) p.gkRecoverTimer = GK_RECOVERY_DURATION;
                 p.gkDiveTimer = 0;
+                p.vel.x = 0;
+                p.vel.z = 0;
                 dribblerIdxRef.current = idx;
                 ballVel.current.set(0, 0, 0);
+                // Any touch by a defender (here the keeper) resets the offside watch.
+                lastPassInfoRef.current.active = false;
               }
             }
           } else if (oppHasBallInBox && distBallToGoal < 14) {
@@ -2760,9 +2918,12 @@ export const MatchEngine: React.FC = () => {
             headingToGoal &&
             distBallToGoal < 26 &&
             p.gkDiveTimer <= 0 &&
+            p.gkRecoverTimer <= 0 &&
+            p.gkReactTimer <= 0 &&
             Math.abs(ballPos.current.x - p.pos.x) > 0.45
           ) {
             p.gkDiveTimer = 0.55;
+            p.gkRecoverTimer = 0;
             p.gkDiveDir = Math.sign(ballPos.current.x - p.pos.x);
           }
 
@@ -2770,6 +2931,10 @@ export const MatchEngine: React.FC = () => {
             moveX = p.gkDiveTimer > 0.16 ? p.gkDiveDir : 0;
             moveZ = 0;
             targetSpeed = baseSpeed * 1.55 * gkStat;
+          } else if (p.gkRecoverTimer > 0) {
+            moveX = 0;
+            moveZ = 0;
+            targetSpeed = 0;
           } else if (dist > 0.18) {
             moveX = dx / dist;
             moveZ = dz / dist;
@@ -2842,7 +3007,7 @@ export const MatchEngine: React.FC = () => {
               aiKickCooldownRef.current = 0.62;
               reaction.timer = 0.36;
             } else {
-              reaction.timer = 0.18 + (p.index % 4) * 0.035;
+              reaction.timer = 0.28 + (p.index % 5) * 0.04;
             }
           }
 
@@ -2884,6 +3049,8 @@ export const MatchEngine: React.FC = () => {
               assignments,
               target
             );
+          } else if (p.team !== gkHoldingTeam) {
+            applyDefensiveZone(playersRef.current, idx, teamAttackDir, pressIndex, target);
           }
           const dx = target.x - p.pos.x;
           const dz = target.z - p.pos.z;
@@ -2945,22 +3112,29 @@ export const MatchEngine: React.FC = () => {
       // Goalkeeper active save hitbox (parries rockets wide, catches manageable shots)
       if (
         p.isGK &&
+        p.gkReactTimer <= 0 &&
         aiKickCooldownRef.current <= 0 &&
         kickGraceTimerRef.current <= 0 &&
         !gkHoldRef.current
       ) {
         const gkDx = Math.abs(p.pos.x - ballPos.current.x);
         const gkDz = Math.abs(p.pos.z - ballPos.current.z);
-        const reach = 1.65 + (p.data.ovr / 100) * 0.4;
-        if (gkDx < reach && gkDz < 1.5 && ballPos.current.y < 2.6) {
+        // Reach depends on ball height; a dive extends the arms.
+        const reach = gkReachByHeight(p.data.ovr, ballPos.current.y, p.gkDiveTimer > 0);
+        if (reach > 0 && gkDx < reach && gkDz < 1.5) {
           const isFootBackpass =
             lastTouchTeam.current === p.team && lastTouchWasFootPassRef.current;
           const ballSpeed = ballVel.current.length();
           lastTouchTeam.current = p.team;
           lastTouchName.current = p.data.name;
           lastTouchWasFootPassRef.current = false;
+          // Save or parry by the keeper resets the offside watch.
+          lastPassInfoRef.current.active = false;
           aiKickCooldownRef.current = 0.65;
+          if (p.gkDiveTimer > 0) p.gkRecoverTimer = GK_RECOVERY_DURATION;
           p.gkDiveTimer = 0;
+          p.vel.x = 0;
+          p.vel.z = 0;
           if (!isFootBackpass && ballSpeed < 24) {
             gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
             dribblerIdxRef.current = idx;
@@ -3010,7 +3184,7 @@ export const MatchEngine: React.FC = () => {
             store.setEventBanner({
               label: `CARTÃO VERMELHO! ${p.data.name}`,
               teamShort: p.team === 'home' ? homeTeam.shortName : awayTeam.shortName,
-              color: '#ef4444',
+              color: '#bb3845',
             });
           } else if (nextDeterministicRandom(aiRandomRef.current) < 0.65 || inVictimAttackBox) {
             store.addCard(p.team, 'yellow', pKey);
@@ -3029,13 +3203,41 @@ export const MatchEngine: React.FC = () => {
         }
       }
 
-      // Skip loose-ball pickup/steal when a GK is holding the ball!
+      // Loose-ball pickup and contested steal (no GK hold). A steal is rolled
+      // against the defender's `defending` attribute, not an automatic grab.
       if (
         !gkHoldRef.current &&
         distBall < 1.05 &&
         ballPos.current.y < 1.25 &&
         kickGraceTimerRef.current <= 0
       ) {
+        const curDribbler =
+          dribblerIdxRef.current !== null ? playersRef.current[dribblerIdxRef.current] : null;
+        const isContest =
+          !p.isGK && curDribbler !== null && curDribbler !== p && curDribbler.team !== p.team;
+        let canTouchBall = true;
+
+        if (isContest && curDribbler) {
+          canTouchBall = false;
+          if (p.tackleCooldown <= 0 && stealCooldownRef.current <= 0) {
+            const chance = computeStealChance(getDefendingStat(p.data), curDribbler.data.ovr);
+            if (nextDeterministicRandom(aiRandomRef.current) < chance) {
+              canTouchBall = true;
+              stealCooldownRef.current = 0.45;
+              dribblerIdxRef.current = idx;
+              kickGraceTimerRef.current = 0.08;
+              ballSpinRef.current = 0;
+              ballVel.current.set(Math.sin(p.rotY) * 4.2, 0.2, Math.cos(p.rotY) * 4.2);
+              if (isControlled) triggerHaptic(35, 0.15, 0.3);
+            } else {
+              p.tackleCooldown = 0.6;
+            }
+          }
+        }
+
+        if (!canTouchBall) {
+          // Failed tackle: defender stays near the ball but does not touch it.
+        } else {
         // Offside check when receiving teammate's pass
         if (
           !isTraining &&
@@ -3053,12 +3255,12 @@ export const MatchEngine: React.FC = () => {
           store.setEventBanner({
             label: 'IMPEDIMENTO!',
             teamShort: oppTeam === 'home' ? homeTeam.shortName : awayTeam.shortName,
-            color: '#f97316',
+            color: '#e36a3e',
           });
           emitHostEvent('banner', {
             label: 'IMPEDIMENTO!',
             teamShort: oppTeam === 'home' ? homeTeam.shortName : awayTeam.shortName,
-            color: '#f97316',
+            color: '#e36a3e',
           });
           continue;
         }
@@ -3067,10 +3269,11 @@ export const MatchEngine: React.FC = () => {
         lastTouchName.current = p.data.name;
         lastTouchIdxRef.current = idx;
         lastTouchWasFootPassRef.current = false;
+        // The ball was touched (by an opponent or by a teammate): the previous
+        // pass phase ends, so an offside flag cannot carry over to this touch.
+        lastPassInfoRef.current.active = false;
 
         if (!p.isGK) {
-          const curDribbler =
-            dribblerIdxRef.current !== null ? playersRef.current[dribblerIdxRef.current] : null;
           if (!curDribbler) {
             dribblerIdxRef.current = idx;
           } else if (curDribbler !== p && curDribbler.team !== p.team && stealCooldownRef.current <= 0) {
@@ -3087,22 +3290,28 @@ export const MatchEngine: React.FC = () => {
             setControlledAwayIdxState(p.index);
           }
         }
+        }
       }
 
       if (g) {
+        const recoverBlend = getGkRecoveryBlend(p.gkRecoverTimer);
+        const fallBlend = p.gkDiveTimer > 0 ? 1 : 1 - recoverBlend;
         const diveArc =
           p.isGK && p.gkDiveTimer > 0 ? Math.sin((p.gkDiveTimer / 0.55) * Math.PI) * 0.28 : 0;
+        const recoveryDrop = p.isGK && p.gkRecoverTimer > 0 ? -(1 - recoverBlend) * 0.16 : 0;
         const headerArc = p.headerIsHead && p.headerTimer > 0
           ? Math.sin((p.headerTimer / 0.42) * Math.PI) * 0.28
           : 0;
         const slideProgress = Math.max(0, Math.min(1, 1 - p.slideTimer / SLIDE_DURATION));
         const slidePose = getSlideBlend(slideProgress);
         const skillSpin = p.dribbleSkillTimer > 0 ? (p.dribbleSkillTimer / 0.36) * Math.PI * 2 : 0;
-        g.position.set(p.pos.x, diveArc + headerArc - slidePose * 0.16, p.pos.z);
+        g.position.set(p.pos.x, diveArc + recoveryDrop + headerArc - slidePose * 0.16, p.pos.z);
         g.rotation.set(
           slidePose * 0.85,
           p.rotY + skillSpin,
-          p.isGK && p.gkDiveTimer > 0 ? -p.gkDiveDir * 0.65 : slidePose * Math.sign(p.vel.x || 1) * 0.22
+          p.isGK
+            ? -p.gkDiveDir * 0.65 * fallBlend
+            : slidePose * Math.sign(p.vel.x || 1) * 0.22
         );
       }
     }
@@ -3359,7 +3568,7 @@ export const MatchEngine: React.FC = () => {
               hasBall={ballOwnerGlobalIdx === idx}
               playerName={p.data.name}
               playerNumber={p.data.number}
-              ringColor={isHome ? '#facc15' : '#38bdf8'}
+              ringColor={isHome ? '#e8b84b' : '#258a55'}
             />
           </group>
         );

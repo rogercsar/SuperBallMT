@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import {
   BALL_RADIUS,
+  computeStealChance,
+  getDefendingStat,
+  gkReactionSeconds,
+  gkReachByHeight,
+  passLaneClearance,
+  passLanePenalty,
   GOAL_HALF_W,
   GOAL_HEIGHT,
   HALF_L,
@@ -24,6 +30,7 @@ import {
 import {
   chooseCpuAction,
   createTeamAssignments,
+  getGoalAngle,
   getTeamAIState,
   updateTeamAssignments,
 } from '../ai/TeamAI';
@@ -225,6 +232,84 @@ test('kickoff placer centers the taker and keeps the opposition behind the circl
   assert.equal(getSetPiecePhase('lateral'), 'THROW_IN');
   assert.equal(getSetPiecePhase('escanteio'), 'CORNER');
   assert.equal(getSetPiecePhase('tiro_meta'), 'GOAL_KICK');
+});
+
+test('steal chance grows with defending attribute and is bounded', () => {
+  const weak = computeStealChance(55, 85);
+  const strong = computeStealChance(90, 85);
+  assert.ok(strong > weak, 'higher defending must steal more often');
+  assert.ok(computeStealChance(99, 50, 1.55) <= 0.85);
+  assert.ok(computeStealChance(30, 99) >= 0.06);
+  assert.equal(getDefendingStat({ ovr: 80, defending: 77 }), 77);
+  assert.equal(getDefendingStat({ ovr: 80 }), 76);
+});
+
+test('pass lane clearance flags a blocked lane and penalises it', () => {
+  const opponents = [{ x: 5, z: 5, radius: 0.4 }];
+  const blocked = passLaneClearance(0, 0, 10, 10, opponents);
+  const open = passLaneClearance(0, 0, 10, -10, opponents);
+  assert.ok(blocked < 0.5, `expected blocked lane, got ${blocked}`);
+  assert.ok(open > 5, `expected open lane, got ${open}`);
+  assert.ok(passLanePenalty(blocked) < passLanePenalty(open));
+  assert.equal(passLanePenalty(open), 0);
+  assert.equal(passLaneClearance(0, 0, 10, 0, []), Infinity);
+});
+
+test('goalkeeper reaction time drops with rating and never hits zero', () => {
+  const slow = gkReactionSeconds(65, 65);
+  const fast = gkReactionSeconds(90, 92);
+  assert.ok(fast < slow, 'better keeper must react faster');
+  assert.ok(slow <= 0.42 && fast >= 0.16);
+  assert.ok(fast > 0.2, 'keepers must not react instantly');
+});
+
+test('goalkeeper reach shrinks for high balls and grows when diving', () => {
+  const lowStand = gkReachByHeight(80, 0.3, false);
+  const highStand = gkReachByHeight(80, 2.3, false);
+  const lowDive = gkReachByHeight(80, 0.3, true);
+  assert.ok(lowStand > highStand, 'high balls are harder to reach standing');
+  assert.ok(lowDive > lowStand, 'diving extends the reach');
+  assert.equal(gkReachByHeight(80, GOAL_HEIGHT + 0.5, true), 0);
+});
+
+test('goal angle rewards central close positions over tight angles', () => {
+  const central = getGoalAngle(0, 30, 1);
+  const wide = getGoalAngle(14, 44, 1);
+  const far = getGoalAngle(0, 0, 1);
+  assert.ok(central > wide && wide > 0);
+  assert.ok(far < central);
+  assert.equal(getGoalAngle(0, 55, 1), 0);
+});
+
+test('CPU skips blocked lane and marked mate to pass to the open teammate', () => {
+  const mk = (team: 'home' | 'away', index: number, x: number, z: number): TacticalActor => ({
+    team, index, isGK: false, sentOff: false, roleX: 0, roleZ: 0, pos: { x, z },
+  });
+  const players: TacticalActor[] = [
+    mk('away', 10, 0, 20),
+    mk('away', 9, 0, 32),
+    mk('away', 8, 12, 28),
+    mk('home', 4, 0, 26),
+  ];
+  const decision = { state: 'BUILD_UP' as const, action: 'none' as const, targetIndex: -1 };
+  chooseCpuAction(players, 0, 1, decision);
+  assert.equal(decision.action, 'pass');
+  assert.equal(decision.targetIndex, 2);
+});
+
+test('CPU refuses a pass when the only mate is heavily marked', () => {
+  const mk = (team: 'home' | 'away', index: number, x: number, z: number): TacticalActor => ({
+    team, index, isGK: false, sentOff: false, roleX: 0, roleZ: 0, pos: { x, z },
+  });
+  const players: TacticalActor[] = [
+    mk('away', 10, 0, 20),
+    mk('away', 9, 0, 32),
+    mk('home', 4, 0, 26),
+  ];
+  const decision = { state: 'BUILD_UP' as const, action: 'none' as const, targetIndex: -1 };
+  chooseCpuAction(players, 0, 1, decision);
+  assert.equal(decision.action, 'none');
+  assert.equal(decision.targetIndex, -1);
 });
 
 console.log(`\nAll ${passed} simulation tests passed.`);

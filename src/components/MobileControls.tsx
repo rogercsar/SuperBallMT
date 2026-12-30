@@ -73,7 +73,7 @@ export const MobileControls: React.FC = () => {
     width: 50,
     height: 50,
     borderRadius: '50%',
-    background: 'radial-gradient(circle at 35% 30%, rgba(30,41,59,0.9), rgba(2,6,23,0.94))',
+    background: 'radial-gradient(circle at 35% 30%, rgba(16,41,27,0.9), rgba(7,24,15,0.94))',
     border: `2.5px solid ${borderColor}`,
     color: textColor,
     display: 'flex',
@@ -129,8 +129,8 @@ export const MobileControls: React.FC = () => {
           height: STICK_RADIUS * 2 + 12,
           borderRadius: '50%',
           background: 'rgba(5, 18, 45, 0.5)',
-          border: `2px solid ${knob.sprint ? '#facc15' : 'rgba(56, 189, 248, 0.65)'}`,
-          boxShadow: knob.sprint ? '0 0 16px rgba(250, 204, 21, 0.45)' : '0 4px 12px rgba(0,0,0,0.6)',
+          border: `2px solid ${knob.sprint ? '#e8b84b' : 'rgba(37, 138, 85, 0.65)'}`,
+          boxShadow: knob.sprint ? '0 0 16px rgba(232, 184, 75, 0.45)' : '0 4px 12px rgba(0,0,0,0.6)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -155,8 +155,8 @@ export const MobileControls: React.FC = () => {
             borderRadius: '50%',
             transform: `translate(${knob.x}px, ${knob.y}px)`,
             background: knob.sprint
-              ? 'radial-gradient(circle at 35% 30%, #fef08a, #f97316)'
-              : 'radial-gradient(circle at 35% 30%, #94a3b8, #1e293b)',
+              ? 'radial-gradient(circle at 35% 30%, #fef08a, #e36a3e)'
+              : 'radial-gradient(circle at 35% 30%, #aeb9ad, #10291b)',
             border: '2px solid #ffffff',
             boxShadow: '0 4px 10px rgba(0,0,0,0.7)',
             pointerEvents: 'none',
@@ -195,9 +195,9 @@ export const MobileControls: React.FC = () => {
             style={{
               padding: '5px 10px',
               borderRadius: 9999,
-              background: 'rgba(2, 6, 23, 0.72)',
-              border: '1px solid rgba(56, 189, 248, 0.5)',
-              color: '#38bdf8',
+              background: 'rgba(7, 24, 15, 0.72)',
+              border: '1px solid rgba(37, 138, 85, 0.5)',
+              color: '#258a55',
               fontSize: 11,
               fontWeight: 800,
               touchAction: 'none',
@@ -217,9 +217,9 @@ export const MobileControls: React.FC = () => {
             style={{
               padding: '5px 11px',
               borderRadius: 9999,
-              background: 'rgba(2, 6, 23, 0.72)',
+              background: 'rgba(7, 24, 15, 0.72)',
               border: '1px solid rgba(255, 255, 255, 0.28)',
-              color: '#facc15',
+              color: '#e8b84b',
               fontSize: 13,
               fontWeight: 800,
               touchAction: 'none',
@@ -246,7 +246,7 @@ export const MobileControls: React.FC = () => {
             }
           )}
           style={{
-            ...ps2BtnStyle('#22c55e', '#4ade80'),
+            ...ps2BtnStyle('#258a55', '#4bb878'),
             position: 'absolute',
             top: 0,
             left: '50%',
@@ -311,7 +311,7 @@ export const MobileControls: React.FC = () => {
             }
           )}
           style={{
-            ...ps2BtnStyle('#ef4444', '#f87171'),
+            ...ps2BtnStyle('#bb3845', '#e36a71'),
             position: 'absolute',
             right: 0,
             top: '50%',

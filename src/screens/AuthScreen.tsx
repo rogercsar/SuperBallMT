@@ -147,7 +147,7 @@ export const AuthScreen: React.FC = () => {
     width: '100%',
     padding: '10px 14px',
     borderRadius: 10,
-    background: 'rgba(15, 23, 42, 0.72)',
+    background: 'rgba(16, 41, 27, 0.72)',
     border: '1px solid rgba(255, 255, 255, 0.14)',
     color: '#fff',
     fontSize: 13,
@@ -179,7 +179,7 @@ export const AuthScreen: React.FC = () => {
           transform: 'translateY(-50%)',
           background: 'transparent',
           border: 'none',
-          color: '#94a3b8',
+          color: '#aeb9ad',
           cursor: 'pointer',
           display: 'flex',
         }}
@@ -267,7 +267,7 @@ export const AuthScreen: React.FC = () => {
                     alignItems: 'center',
                     gap: 6,
                     fontSize: 12,
-                    color: '#cbd5e1',
+                    color: '#d6d3c4',
                     cursor: 'pointer',
                   }}
                 >
@@ -279,7 +279,7 @@ export const AuthScreen: React.FC = () => {
                       setRememberMe(next);
                       if (!next) clearIdentifier();
                     }}
-                    style={{ accentColor: '#facc15', width: 14, height: 14, cursor: 'pointer' }}
+                    style={{ accentColor: '#e8b84b', width: 14, height: 14, cursor: 'pointer' }}
                   />
                   <span>Lembrar usuário</span>
                 </label>
@@ -293,7 +293,7 @@ export const AuthScreen: React.FC = () => {
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: '#94a3b8',
+                    color: '#aeb9ad',
                     fontSize: 11,
                     cursor: 'pointer',
                   }}
@@ -366,7 +366,7 @@ export const AuthScreen: React.FC = () => {
 
           {mode === 'forgot' && (
             <form onSubmit={handleResetPassword} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 13, color: '#facc15', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontSize: 13, color: '#e8b84b', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <KeyRound size={15} />
                 <span>Recuperar senha por e-mail</span>
               </div>
@@ -396,7 +396,7 @@ export const AuthScreen: React.FC = () => {
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#94a3b8',
+              color: '#aeb9ad',
               fontSize: 12,
               cursor: 'pointer',
               marginTop: 2,
@@ -407,7 +407,7 @@ export const AuthScreen: React.FC = () => {
         </div>
       </div>
 
-      <div className="auth-footer" style={{ textAlign: 'center', fontSize: 11, color: '#64748b' }}>© 2026 KODEI SISTEMAS</div>
+      <div className="auth-footer" style={{ textAlign: 'center', fontSize: 11, color: '#839687' }}>© 2026 KODEI SISTEMAS</div>
     </div>
   );
 };

@@ -69,8 +69,8 @@ export const App: React.FC = () => {
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 60,
-            background: 'rgba(2, 6, 23, 0.9)',
-            border: '1px solid rgba(250, 204, 21, 0.7)',
+            background: 'rgba(7, 24, 15, 0.9)',
+            border: '1px solid rgba(232, 184, 75, 0.7)',
             borderRadius: 9999,
             padding: '8px 18px',
             display: 'flex',
@@ -79,7 +79,7 @@ export const App: React.FC = () => {
           }}
         >
           <span style={{ fontSize: 12, color: '#fff', fontWeight: 600 }}>
-            Desafio P2P de <b style={{ color: '#facc15' }}>{incomingInvite.fromName}</b>
+            Desafio P2P de <b style={{ color: '#e8b84b' }}>{incomingInvite.fromName}</b>
           </span>
           <button
             className="ui-pill ui-pill-green"

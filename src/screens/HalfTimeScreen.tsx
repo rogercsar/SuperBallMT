@@ -50,7 +50,7 @@ export const HalfTimeScreen: React.FC = () => {
         alignItems: 'center',
         justifyContent: 'center',
         padding: 18,
-        background: 'rgba(2, 6, 23, 0.86)',
+        background: 'rgba(7, 24, 15, 0.86)',
         backdropFilter: 'blur(8px)',
       }}
     >
@@ -61,12 +61,12 @@ export const HalfTimeScreen: React.FC = () => {
           overflowY: 'auto',
           padding: 'clamp(18px, 4vw, 30px)',
           background: 'linear-gradient(145deg, rgba(20, 32, 29, 0.98), rgba(6, 12, 14, 0.98))',
-          border: '1px solid rgba(250, 204, 21, 0.48)',
+          border: '1px solid rgba(232, 184, 75, 0.48)',
           borderRadius: 10,
           boxShadow: '0 24px 80px rgba(0,0,0,0.55)',
         }}
       >
-        <div style={{ textAlign: 'center', color: '#facc15', fontSize: 11, fontWeight: 800, letterSpacing: 2 }}>
+        <div style={{ textAlign: 'center', color: '#e8b84b', fontSize: 11, fontWeight: 800, letterSpacing: 2 }}>
           INTERVALO
         </div>
         <h2 id="halftime-title" className="font-display" style={{ textAlign: 'center', color: '#fff', fontSize: 32, marginTop: 2 }}>
@@ -78,8 +78,8 @@ export const HalfTimeScreen: React.FC = () => {
             <span className="font-display" style={{ color: '#fff', fontSize: 19, textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis' }}>{homeTeam.shortName}</span>
             <TeamCrest team={homeTeam} size={42} />
           </div>
-          <div className="font-display tabular" style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#facc15', fontSize: 34 }}>
-            <span>{homeScore}</span><span style={{ color: '#94a3b8', fontSize: 20 }}>:</span><span>{awayScore}</span>
+          <div className="font-display tabular" style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#e8b84b', fontSize: 34 }}>
+            <span>{homeScore}</span><span style={{ color: '#aeb9ad', fontSize: 20 }}>:</span><span>{awayScore}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <TeamCrest team={awayTeam} size={42} />
@@ -90,9 +90,9 @@ export const HalfTimeScreen: React.FC = () => {
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.12)' }}>
           {rows.map((row) => (
             <div key={row.label} style={{ display: 'grid', gridTemplateColumns: '1fr minmax(120px, 1.2fr) 1fr', alignItems: 'center', gap: 10, minHeight: 38, borderBottom: '1px solid rgba(255,255,255,0.09)' }}>
-              <span className="tabular" style={{ textAlign: 'right', color: '#f8fafc', fontWeight: 700 }}>{row.home}</span>
-              <span style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12 }}>{row.label}</span>
-              <span className="tabular" style={{ color: '#f8fafc', fontWeight: 700 }}>{row.away}</span>
+              <span className="tabular" style={{ textAlign: 'right', color: '#f4f0e2', fontWeight: 700 }}>{row.home}</span>
+              <span style={{ textAlign: 'center', color: '#aeb9ad', fontSize: 12 }}>{row.label}</span>
+              <span className="tabular" style={{ color: '#f4f0e2', fontWeight: 700 }}>{row.away}</span>
             </div>
           ))}
         </div>

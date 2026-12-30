@@ -5,27 +5,26 @@ import { PlayerAnimState, PlayerModel } from './PlayerModel';
 import { HALF_L, HALF_W } from './Pitch';
 import { useMatchStore } from '../store/matchStore';
 import {
-  getNearestTeamToBall,
-  getSecondLastDefenderZ,
+  getAssistantTargetZ,
   updateRefereeTarget,
 } from './ai/RefereeAI';
 import type { TacticalActor } from './ai/TacticalAI';
 import { lerpAngle } from './sim/math';
 
 const REFEREE_KIT = {
-  shirt: '#0f172a',
-  shirtSecondary: '#facc15',
-  shorts: '#0f172a',
-  socks: '#0f172a',
+  shirt: '#10291b',
+  shirtSecondary: '#e8b84b',
+  shorts: '#10291b',
+  socks: '#10291b',
   skinTone: '#d99b72',
   hairColor: '#1c1917',
 };
 
 const LINESMAN_KIT = {
-  shirt: '#eab308',
-  shirtSecondary: '#0f172a',
-  shorts: '#0f172a',
-  socks: '#eab308',
+  shirt: '#d6a53f',
+  shirtSecondary: '#10291b',
+  shorts: '#10291b',
+  socks: '#d6a53f',
   skinTone: '#a86b42',
   hairColor: '#09090b',
 };
@@ -64,23 +63,16 @@ export const Officials: React.FC<OfficialsProps> = ({
     const ball = ballPosRef.current;
     const ballVel = ballVelRef.current;
     const flagSide = useMatchStore.getState().offsideFlagSide;
-    const attackingTeam = getNearestTeamToBall(
-      players,
-      ball.x,
-      ball.z,
-      ballOwnerIndexRef?.current ?? -1
-    );
     const homeAttackDir = homeAttackDirRef?.current ?? 1;
-    const attackDir: 1 | -1 = attackingTeam === 'home'
-      ? homeAttackDir
-      : homeAttackDir === 1
-        ? -1
-        : 1;
-    const defendingTeam = attackingTeam === 'home' ? 'away' : 'home';
-    const offsideLineZ = Math.max(
-      -HALF_L + 1,
-      Math.min(HALF_L - 1, getSecondLastDefenderZ(players, defendingTeam, attackDir))
-    );
+    const negDefending = homeAttackDir === 1 ? 'home' : 'away';
+    const posDefending = homeAttackDir === 1 ? 'away' : 'home';
+    const negLineZ = getAssistantTargetZ(players, negDefending, -1, -HALF_L + 1, -0.8, ball.z);
+    const posLineZ = getAssistantTargetZ(players, posDefending, 1, 0.8, HALF_L - 1, ball.z);
+    const leftOut = ball.x < -HALF_W + 0.2 && ball.z <= 1;
+    const rightOut = ball.x > HALF_W - 0.2 && ball.z >= -1;
+    const negEndOut = ball.z < -HALF_L + 0.2;
+    const posEndOut = ball.z > HALF_L - 0.2;
+    const ballOut = leftOut || rightOut || negEndOut || posEndOut;
 
     if (refGroup.current) {
       const position = refGroup.current.position;
@@ -109,9 +101,11 @@ export const Officials: React.FC<OfficialsProps> = ({
         refAnim.current.isMoving = true;
         refAnim.current.speedRatio = speed / 5.5;
       } else {
+        const faceX = ballOut ? -position.x : ball.x - position.x;
+        const faceZ = ballOut ? -position.z : ball.z - position.z;
         refGroup.current.rotation.y = lerpAngle(
           refGroup.current.rotation.y,
-          Math.atan2(ball.x - position.x, ball.z - position.z),
+          Math.atan2(faceX, faceZ),
           1 - Math.exp(-8 * dt)
         );
         refAnim.current.isMoving = false;
@@ -119,10 +113,10 @@ export const Officials: React.FC<OfficialsProps> = ({
     }
 
     if (line1Group.current) {
-      const targetZ = offsideLineZ;
+      const hold = leftOut || negEndOut;
       const pos = line1Group.current.position;
-      const dz = targetZ - pos.z;
-      if (Math.abs(dz) > 0.35) {
+      const dz = negLineZ - pos.z;
+      if (!hold && Math.abs(dz) > 0.35) {
         const speed = Math.min(9.5, Math.abs(dz) * 3.5);
         pos.z += Math.sign(dz) * speed * dt;
         line1Group.current.rotation.y = lerpAngle(
@@ -139,10 +133,10 @@ export const Officials: React.FC<OfficialsProps> = ({
     }
 
     if (line2Group.current) {
-      const targetZ = offsideLineZ;
+      const hold = rightOut || posEndOut;
       const pos = line2Group.current.position;
-      const dz = targetZ - pos.z;
-      if (Math.abs(dz) > 0.35) {
+      const dz = posLineZ - pos.z;
+      if (!hold && Math.abs(dz) > 0.35) {
         const speed = Math.min(9.5, Math.abs(dz) * 3.5);
         pos.z += Math.sign(dz) * speed * dt;
         line2Group.current.rotation.y = lerpAngle(
@@ -158,12 +152,12 @@ export const Officials: React.FC<OfficialsProps> = ({
       }
     }
 
-    // Raise assistant referee flag straight up on offside call
+    // Raise the flag on offside or when the ball leaves in that assistant's sector.
     if (flag1Ref.current) {
-      flag1Ref.current.rotation.x = flagSide === 'left' ? -1.15 : 0.35;
+      flag1Ref.current.rotation.x = flagSide === 'left' || leftOut || negEndOut ? -1.15 : 0.35;
     }
     if (flag2Ref.current) {
-      flag2Ref.current.rotation.x = flagSide === 'right' ? -1.15 : 0.35;
+      flag2Ref.current.rotation.x = flagSide === 'right' || rightOut || posEndOut ? -1.15 : 0.35;
     }
   });
 
@@ -178,11 +172,11 @@ export const Officials: React.FC<OfficialsProps> = ({
         <group ref={flag1Ref} position={[0.36, 1.05, 0.22]} rotation={[0.35, 0, 0]}>
           <mesh position={[0, 0.35, 0]}>
             <cylinderGeometry args={[0.02, 0.02, 0.72, 6]} />
-            <meshStandardMaterial color="#f8fafc" />
+            <meshStandardMaterial color="#f4f0e2" />
           </mesh>
           <mesh position={[0.22, 0.58, 0]}>
             <boxGeometry args={[0.44, 0.32, 0.02]} />
-            <meshStandardMaterial color="#facc15" emissive="#ca8a04" emissiveIntensity={0.4} />
+            <meshStandardMaterial color="#e8b84b" emissive="#ca8a04" emissiveIntensity={0.4} />
           </mesh>
         </group>
       </group>
@@ -192,11 +186,11 @@ export const Officials: React.FC<OfficialsProps> = ({
         <group ref={flag2Ref} position={[0.36, 1.05, 0.22]} rotation={[0.35, 0, 0]}>
           <mesh position={[0, 0.35, 0]}>
             <cylinderGeometry args={[0.02, 0.02, 0.72, 6]} />
-            <meshStandardMaterial color="#f8fafc" />
+            <meshStandardMaterial color="#f4f0e2" />
           </mesh>
           <mesh position={[0.22, 0.58, 0]}>
             <boxGeometry args={[0.44, 0.32, 0.02]} />
-            <meshStandardMaterial color="#ef4444" emissive="#991b1b" emissiveIntensity={0.4} />
+            <meshStandardMaterial color="#bb3845" emissive="#991b1b" emissiveIntensity={0.4} />
           </mesh>
         </group>
       </group>

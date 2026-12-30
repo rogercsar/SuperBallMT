@@ -43,8 +43,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             position: 'fixed',
             inset: 0,
             zIndex: 90,
-            background: '#020617',
-            color: '#f8fafc',
+            background: '#07180f',
+            color: '#f4f0e2',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -54,10 +54,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             textAlign: 'center',
           }}
         >
-          <h2 className="font-display" style={{ fontSize: 28, color: '#facc15' }}>
+          <h2 className="font-display" style={{ fontSize: 28, color: '#e8b84b' }}>
             {this.props.fallbackTitle || 'Algo deu errado no campo!'}
           </h2>
-          <p style={{ fontSize: 13, color: '#94a3b8', maxWidth: 420 }}>
+          <p style={{ fontSize: 13, color: '#aeb9ad', maxWidth: 420 }}>
             {this.props.fallbackMessage || this.state.errorMessage}
           </p>
           <div style={{ display: 'flex', gap: 10 }}>

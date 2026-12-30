@@ -58,8 +58,8 @@ export const OptionsScreen: React.FC = () => {
   const renderSlider = (label: string, value: number, onChange: (v: number) => void) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-        <span style={{ color: '#e2e8f0', fontWeight: 500 }}>{label}</span>
-        <span className="tabular" style={{ color: '#facc15', fontWeight: 700 }}>{Math.round(value * 100)}%</span>
+        <span style={{ color: '#e6e1d3', fontWeight: 500 }}>{label}</span>
+        <span className="tabular" style={{ color: '#e8b84b', fontWeight: 700 }}>{Math.round(value * 100)}%</span>
       </div>
       <input
         type="range"
@@ -136,7 +136,7 @@ export const OptionsScreen: React.FC = () => {
 
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#facc15' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#e8b84b' }}>
                   <Radio size={15} />
                   <span>Rádios Online</span>
                 </div>
@@ -186,7 +186,7 @@ export const OptionsScreen: React.FC = () => {
                     flex: 1,
                     padding: '8px 12px',
                     borderRadius: 9999,
-                    background: 'rgba(15,23,42,0.7)',
+                    background: 'rgba(16,41,27,0.7)',
                     border: '1px solid rgba(255,255,255,0.16)',
                     color: '#fff',
                     fontSize: 12,
@@ -208,10 +208,10 @@ export const OptionsScreen: React.FC = () => {
                 </button>
               </div>
               {radioStatus === 'loading' && (
-                <div style={{ fontSize: 11, color: '#facc15' }}>Conectando à rádio online...</div>
+                <div style={{ fontSize: 11, color: '#e8b84b' }}>Conectando à rádio online...</div>
               )}
               {radioStatus === 'playing' && (
-                <div style={{ fontSize: 11, color: '#4ade80' }}>Rádio transmitindo ao vivo.</div>
+                <div style={{ fontSize: 11, color: '#4bb878' }}>Rádio transmitindo ao vivo.</div>
               )}
               {radioStatus === 'error' && radioError && (
                 <div role="alert" style={{ fontSize: 11, color: '#fca5a5' }}>{radioError}</div>
@@ -224,8 +224,8 @@ export const OptionsScreen: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>
-                  GRÁFICOS • <span style={{ color: '#38bdf8' }}>{deviceProfile.label}</span>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>
+                  GRÁFICOS • <span style={{ color: '#258a55' }}>{deviceProfile.label}</span>
                   {deviceProfile.details ? ` (${deviceProfile.details})` : ''}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -250,7 +250,7 @@ export const OptionsScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>DIFICULDADE</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>DIFICULDADE</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {(
                     [
@@ -272,7 +272,7 @@ export const OptionsScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>CÂMERA</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>CÂMERA</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {(
                     [
@@ -295,7 +295,7 @@ export const OptionsScreen: React.FC = () => {
             </div>
 
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
-              <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>CÉU / CLIMA</div>
+              <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>CÉU / CLIMA</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {SKY_OPTIONS.map((sky) => (
                   <button
@@ -321,12 +321,12 @@ export const OptionsScreen: React.FC = () => {
                 alignItems: 'center',
                 padding: '8px 12px',
                 borderRadius: 10,
-                background: connectedGamepad ? 'rgba(34,197,94,0.12)' : 'rgba(15,23,42,0.55)',
-                border: `1px solid ${connectedGamepad ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.1)'}`,
+                background: connectedGamepad ? 'rgba(37,138,85,0.12)' : 'rgba(16,41,27,0.55)',
+                border: `1px solid ${connectedGamepad ? 'rgba(37,138,85,0.45)' : 'rgba(255,255,255,0.1)'}`,
                 fontSize: 12,
               }}
             >
-              <span style={{ color: connectedGamepad ? '#86efac' : '#94a3b8' }}>
+              <span style={{ color: connectedGamepad ? '#86efac' : '#aeb9ad' }}>
                 {connectedGamepad
                   ? `Controle USB/Bluetooth conectado: ${connectedGamepad}`
                   : 'Nenhum controle USB/Bluetooth detectado (conecte e aperte qualquer botão)'}
@@ -335,7 +335,7 @@ export const OptionsScreen: React.FC = () => {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 12 }}>
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>ENTRADA PRINCIPAL</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>ENTRADA PRINCIPAL</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {(
                     [
@@ -357,7 +357,7 @@ export const OptionsScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>LAYOUT USB / BLUETOOTH</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>LAYOUT USB / BLUETOOTH</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {(
                     [
@@ -378,7 +378,7 @@ export const OptionsScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>VIBRAÇÃO</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>VIBRAÇÃO</div>
                 <button
                   className={`ui-pill ${options.gamepadVibration ? 'ui-pill-green' : ''}`}
                   style={{ padding: '5px 12px', fontSize: 11 }}
@@ -395,7 +395,7 @@ export const OptionsScreen: React.FC = () => {
               )}
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>PAD VIRTUAL MOBILE</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>PAD VIRTUAL MOBILE</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {(
                     [
@@ -418,7 +418,7 @@ export const OptionsScreen: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 10 }}>
-              <div style={{ fontSize: 10, color: '#94a3b8' }}>TECLADO 1P vs 2P:</div>
+              <div style={{ fontSize: 10, color: '#aeb9ad' }}>TECLADO 1P vs 2P:</div>
               <button
                 className={`ui-pill ${options.p1Scheme === 'wasd' ? 'ui-pill-primary' : ''}`}
                 style={{ padding: '4px 12px', fontSize: 11 }}
@@ -437,18 +437,18 @@ export const OptionsScreen: React.FC = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: 12 }}>
               <div>
-                <div style={{ color: '#facc15', fontWeight: 700, marginBottom: 4 }}>TECLADO (P1 / P2 LOCAL)</div>
-                <div style={{ color: '#cbd5e1', lineHeight: 1.7 }}>
+                <div style={{ color: '#e8b84b', fontWeight: 700, marginBottom: 4 }}>TECLADO (P1 / P2 LOCAL)</div>
+                <div style={{ color: '#d6d3c4', lineHeight: 1.7 }}>
                   <b>P1:</b> Espaço/X Passe • Shift/K Chute • F/Z Cruz. • G Lançamento<br />
                   <b>Extras:</b> T Tabelinha • V Drible • E Correr • Q Trocar • C Câmera • P/Esc Pausa<br />
                   <b>P2:</b> M/Num0 Passe • ,/Num1 Chute • ./Num2 Cruz. • ;/Num4 Lanç. • //Num3 Trocar
                 </div>
               </div>
               <div>
-                <div style={{ color: '#38bdf8', fontWeight: 700, marginBottom: 4 }}>
+                <div style={{ color: '#258a55', fontWeight: 700, marginBottom: 4 }}>
                   CONTROLE USB / BLUETOOTH ({options.gamepadPreset === 'classic_pes' ? 'PES CLÁSSICO' : 'PADRÃO'})
                 </div>
-                <div style={{ color: '#cbd5e1', lineHeight: 1.7 }}>
+                <div style={{ color: '#d6d3c4', lineHeight: 1.7 }}>
                   <b>Analógico / D-Pad:</b> Mover • <b>R1/R2:</b> Correr • <b>L1:</b> Trocar • <b>L2:</b> Drible<br />
                   <b>✕/A:</b> Passe • <b>□/X:</b> Chute • <b>{options.gamepadPreset === 'classic_pes' ? '△/Y' : '◯/B'}:</b> Cruzamento • <b>{options.gamepadPreset === 'classic_pes' ? '◯/B' : '△/Y'}:</b> Lanç.<br />
                   <b>Select:</b> Câmera • <b>Start:</b> Pausa

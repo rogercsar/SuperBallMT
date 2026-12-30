@@ -1,4 +1,5 @@
 import { GOAL_HALF_W, HALF_L } from '../sim/physics';
+import { passLaneClearance, passLanePenalty } from '../sim/contest';
 import { getActorPosition } from './TacticalAI';
 import type { TacticalActor, TacticalSide, TacticalTarget } from './TacticalAI';
 
@@ -12,8 +13,12 @@ export interface TeamAssignments {
   homeCover: number;
   awayCover: number;
   homeSupport: number;
+  homeSupportB: number;
+  homeSupportC: number;
   homeRunner: number;
   awaySupport: number;
+  awaySupportB: number;
+  awaySupportC: number;
   awayRunner: number;
 }
 
@@ -34,8 +39,12 @@ export function createTeamAssignments(): TeamAssignments {
     homeCover: -1,
     awayCover: -1,
     homeSupport: -1,
+    homeSupportB: -1,
+    homeSupportC: -1,
     homeRunner: -1,
     awaySupport: -1,
+    awaySupportB: -1,
+    awaySupportC: -1,
     awayRunner: -1,
   };
 }
@@ -64,8 +73,12 @@ export function updateTeamAssignments(
   assignments.homeCover = -1;
   assignments.awayCover = -1;
   assignments.homeSupport = -1;
+  assignments.homeSupportB = -1;
+  assignments.homeSupportC = -1;
   assignments.homeRunner = -1;
   assignments.awaySupport = -1;
+  assignments.awaySupportB = -1;
+  assignments.awaySupportC = -1;
   assignments.awayRunner = -1;
 
   let homePressDistance = Infinity;
@@ -73,7 +86,11 @@ export function updateTeamAssignments(
   let awayPressDistance = Infinity;
   let awayCoverDistance = Infinity;
   let homeSupportDistance = Infinity;
+  let homeSupportDistanceB = Infinity;
+  let homeSupportDistanceC = Infinity;
   let awaySupportDistance = Infinity;
+  let awaySupportDistanceB = Infinity;
+  let awaySupportDistanceC = Infinity;
   let homeRunnerProgress = -Infinity;
   let awayRunnerProgress = -Infinity;
 
@@ -98,8 +115,20 @@ export function updateTeamAssignments(
       }
       if (possessionTeam === 'home' && i !== ballOwnerIndex && player.index !== controlledHomeIndex) {
         if (distance < homeSupportDistance) {
+          homeSupportDistanceC = homeSupportDistanceB;
+          assignments.homeSupportC = assignments.homeSupportB;
+          homeSupportDistanceB = homeSupportDistance;
+          assignments.homeSupportB = assignments.homeSupport;
           homeSupportDistance = distance;
           assignments.homeSupport = i;
+        } else if (distance < homeSupportDistanceB) {
+          homeSupportDistanceC = homeSupportDistanceB;
+          assignments.homeSupportC = assignments.homeSupportB;
+          homeSupportDistanceB = distance;
+          assignments.homeSupportB = i;
+        } else if (distance < homeSupportDistanceC) {
+          homeSupportDistanceC = distance;
+          assignments.homeSupportC = i;
         }
         const progress = player.roleZ * homeAttackDir;
         if (getActorPosition(player) === 'ATA' && progress > homeRunnerProgress) {
@@ -121,8 +150,20 @@ export function updateTeamAssignments(
       }
       if (possessionTeam === 'away' && i !== ballOwnerIndex && (!isTwoPlayer || player.index !== controlledAwayIndex)) {
         if (distance < awaySupportDistance) {
+          awaySupportDistanceC = awaySupportDistanceB;
+          assignments.awaySupportC = assignments.awaySupportB;
+          awaySupportDistanceB = awaySupportDistance;
+          assignments.awaySupportB = assignments.awaySupport;
           awaySupportDistance = distance;
           assignments.awaySupport = i;
+        } else if (distance < awaySupportDistanceB) {
+          awaySupportDistanceC = awaySupportDistanceB;
+          assignments.awaySupportC = assignments.awaySupportB;
+          awaySupportDistanceB = distance;
+          assignments.awaySupportB = i;
+        } else if (distance < awaySupportDistanceC) {
+          awaySupportDistanceC = distance;
+          assignments.awaySupportC = i;
         }
         const progress = player.roleZ * -homeAttackDir;
         if (getActorPosition(player) === 'ATA' && progress > awayRunnerProgress) {
@@ -147,6 +188,8 @@ export function applySupportBehavior(
   const player = players[playerIndex];
   if (!player) return;
   const supportIndex = player.team === 'home' ? assignments.homeSupport : assignments.awaySupport;
+  const supportB = player.team === 'home' ? assignments.homeSupportB : assignments.awaySupportB;
+  const supportC = player.team === 'home' ? assignments.homeSupportC : assignments.awaySupportC;
   const runnerIndex = player.team === 'home' ? assignments.homeRunner : assignments.awayRunner;
   const owner = players[ballOwnerIndex];
 
@@ -173,7 +216,9 @@ export function applySupportBehavior(
     return;
   }
 
-  if (playerIndex === supportIndex && owner) {
+  const supportSlot =
+    playerIndex === supportIndex ? 0 : playerIndex === supportB ? 1 : playerIndex === supportC ? 2 : -1;
+  if (supportSlot >= 0 && owner) {
     let nearestOpponent: TacticalActor | null = null;
     let nearestDistance = 64;
     for (let i = 0; i < players.length; i++) {
@@ -187,11 +232,14 @@ export function applySupportBehavior(
         nearestOpponent = opponent;
       }
     }
-    if (nearestOpponent) {
-      const side = target.x >= nearestOpponent.pos.x ? 1 : -1;
-      target.x += side * 2.8;
-    }
-    target.z += attackDir * 1.8;
+    const openSide = nearestOpponent
+      ? target.x >= nearestOpponent.pos.x ? 1 : -1
+      : Math.sign(player.roleX || (supportSlot === 1 ? -1 : 1));
+    const lane = supportSlot === 1 ? -openSide : openSide;
+    target.x += lane * (2.8 + supportSlot * 1.6);
+    target.z = ballZ + attackDir * (supportSlot === 0 ? 1.6 : supportSlot === 1 ? -1.4 : -4.6);
+    target.x = Math.max(-32, Math.min(32, target.x));
+    target.z = Math.max(-47, Math.min(47, target.z));
     return;
   }
 
@@ -215,6 +263,57 @@ export function updateCoverTarget(
   return true;
 }
 
+export function applyDefensiveZone(
+  players: readonly TacticalActor[],
+  playerIndex: number,
+  attackDir: 1 | -1,
+  pressIndex: number,
+  target: TacticalTarget
+): void {
+  const player = players[playerIndex];
+  if (!player || player.isGK || playerIndex === pressIndex) return;
+
+  let marker: TacticalActor | null = null;
+  let bestLane = Infinity;
+  const laneX = player.roleX * 26;
+  for (let i = 0; i < players.length; i++) {
+    const opponent = players[i];
+    if (opponent.team === player.team || opponent.sentOff || opponent.isGK) continue;
+    const lane = Math.abs(opponent.pos.x - laneX);
+    const depth = (opponent.pos.z - player.pos.z) * attackDir;
+    if (depth < -16) continue;
+    const score = lane + Math.max(0, -depth) * 0.35;
+    if (score < bestLane) {
+      bestLane = score;
+      marker = opponent;
+    }
+  }
+  if (!marker || bestLane > 18) return;
+
+  const coverX = marker.pos.x * 0.62 + laneX * 0.38;
+  const coverZ = marker.pos.z - attackDir * (getActorPosition(player) === 'DEF' ? 3.4 : 2.4);
+  target.x = target.x * 0.35 + coverX * 0.65;
+  target.z = target.z * 0.4 + coverZ * 0.6;
+  target.x = Math.max(-32, Math.min(32, target.x));
+  target.z = Math.max(-47, Math.min(47, target.z));
+}
+
+/** Minimum viewing angle of the goal mouth (radians) for a shot to be worth taking. */
+export const SHOOT_MIN_ANGLE = 0.26;
+
+/**
+ * Angle (radians) opened by the goal mouth as seen from the ball position.
+ * Central and close positions give a big angle; wide or far positions give a small one.
+ */
+export function getGoalAngle(ballX: number, ballZ: number, attackDir: 1 | -1): number {
+  const goalZ = attackDir * HALF_L;
+  const forward = (goalZ - ballZ) * attackDir;
+  if (forward <= 0.5) return 0;
+  const left = Math.atan2(-GOAL_HALF_W - ballX, forward);
+  const right = Math.atan2(GOAL_HALF_W - ballX, forward);
+  return Math.abs(left - right);
+}
+
 export function chooseCpuAction(
   players: readonly TacticalActor[],
   actorIndex: number,
@@ -232,6 +331,13 @@ export function chooseCpuAction(
   let bestTarget = -1;
   let bestScore = -Infinity;
 
+  const opponents: Array<{ x: number; z: number; radius: number; isGK: boolean }> = [];
+  for (let i = 0; i < players.length; i++) {
+    const o = players[i];
+    if (o.team === actor.team || o.sentOff) continue;
+    opponents.push({ x: o.pos.x, z: o.pos.z, radius: 0.4, isGK: o.isGK });
+  }
+
   for (let i = 0; i < players.length; i++) {
     const other = players[i];
     if (other.sentOff || other.index === actor.index && other.team === actor.team) continue;
@@ -244,7 +350,32 @@ export function chooseCpuAction(
     const distance = Math.sqrt(distanceSq);
     const ahead = dz * attackDir;
     if (distance < 3 || distance > 30 || ahead < -2) continue;
-    const score = ahead * 0.11 - distance * 0.025 + (Math.abs(other.pos.x) < Math.abs(actor.pos.x) ? 0.25 : 0);
+
+    // Avoid passes whose lane is blocked by an opponent
+    const laneClearance = passLaneClearance(
+      actor.pos.x,
+      actor.pos.z,
+      other.pos.x,
+      other.pos.z,
+      opponents
+    );
+    // Avoid passing to a tightly marked teammate
+    let receiverPenalty = 0;
+    for (let k = 0; k < opponents.length; k++) {
+      const marker = opponents[k];
+      if (marker.isGK) continue;
+      const markDist = Math.hypot(marker.x - other.pos.x, marker.z - other.pos.z);
+      if (markDist < 2.5) {
+        receiverPenalty = Math.min(receiverPenalty, -(2.5 - markDist) * 1.4);
+      }
+    }
+
+    const score =
+      ahead * 0.11 -
+      distance * 0.025 +
+      (Math.abs(other.pos.x) < Math.abs(actor.pos.x) ? 0.25 : 0) +
+      passLanePenalty(laneClearance) +
+      receiverPenalty;
     if (score > bestScore) {
       bestScore = score;
       bestTarget = i;
@@ -252,14 +383,21 @@ export function chooseCpuAction(
   }
 
   const pressureDistance = Math.sqrt(pressure);
-  if (distanceToGoal < 22 && Math.abs(actor.pos.x) < GOAL_HALF_W + 11) {
+  const goalAngle = getGoalAngle(actor.pos.x, actor.pos.z, attackDir);
+  // A pass with a very negative score is blocked or heavily marked: keep the ball instead.
+  const hasClearPass = bestTarget >= 0 && bestScore > -1.6;
+
+  if (distanceToGoal < 22 && goalAngle >= SHOOT_MIN_ANGLE) {
     decision.state = 'ATTACK';
     decision.action = 'shoot';
-  } else if (distanceToGoal < 28 && Math.abs(actor.pos.x) > 17 && bestTarget >= 0) {
+  } else if (distanceToGoal < 28 && Math.abs(actor.pos.x) > 17 && hasClearPass) {
     decision.state = 'ATTACK';
     decision.action = 'cross';
     decision.targetIndex = bestTarget;
-  } else if (bestTarget >= 0 && (pressureDistance < 3 || bestScore > 1.25 || distanceToGoal < 35)) {
+  } else if (
+    hasClearPass &&
+    (pressureDistance < 3 || bestScore > 1.25 || distanceToGoal < 35)
+  ) {
     decision.state = 'BUILD_UP';
     decision.action = 'pass';
     decision.targetIndex = bestTarget;

@@ -74,7 +74,7 @@ function getNameTexture(label: string, accent: string, highlighted: boolean): TH
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // Subtle sleek bar with accent underline
-  ctx.fillStyle = highlighted ? 'rgba(250, 204, 21, 0.92)' : 'rgba(2, 6, 23, 0.62)';
+  ctx.fillStyle = highlighted ? 'rgba(232, 184, 75, 0.92)' : 'rgba(7, 24, 15, 0.62)';
   ctx.beginPath();
   ctx.roundRect(14, 10, canvas.width - 28, canvas.height - 20, 8);
   ctx.fill();
@@ -90,7 +90,7 @@ function getNameTexture(label: string, accent: string, highlighted: boolean): TH
     ctx.lineWidth = 4;
     ctx.strokeText(label.slice(0, 16), canvas.width / 2, canvas.height / 2 - 1);
   }
-  ctx.fillStyle = highlighted ? '#020617' : '#f8fafc';
+  ctx.fillStyle = highlighted ? '#07180f' : '#f4f0e2';
   ctx.fillText(label.slice(0, 16), canvas.width / 2, canvas.height / 2 - 1);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -445,7 +445,7 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
         </mesh>
         <mesh position={[0, -0.68, 0.04]} castShadow>
           <boxGeometry args={[0.1, 0.08, 0.2]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.4} />
+          <meshStandardMaterial color="#10291b" roughness={0.4} />
         </mesh>
       </group>
 
@@ -464,12 +464,20 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
         </mesh>
         <mesh position={[0, -0.68, 0.04]} castShadow>
           <boxGeometry args={[0.1, 0.08, 0.2]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.4} />
+          <meshStandardMaterial color="#10291b" roughness={0.4} />
         </mesh>
       </group>
     </group>
   );
 };
+
+const contactShadowGeo = new THREE.CircleGeometry(0.46, 14);
+const contactShadowMat = new THREE.MeshBasicMaterial({
+  color: '#02140c',
+  transparent: true,
+  opacity: 0.4,
+  depthWrite: false,
+});
 
 export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
   const {
@@ -483,7 +491,7 @@ export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
     hasBall = false,
     playerName,
     playerNumber,
-    ringColor = '#facc15',
+    ringColor = '#e8b84b',
     scale = 1,
   } = props;
 
@@ -492,6 +500,12 @@ export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
 
   return (
     <group>
+      <mesh
+        position={[0, 0.03, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        geometry={contactShadowGeo}
+        material={contactShadowMat}
+      />
       {hasGLTF ? (
         <Suspense fallback={<ProceduralMannequin {...props} />}>
           <GLTFCharacter
@@ -522,7 +536,7 @@ export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.52, 0.68, 28]} />
             <meshBasicMaterial
-              color={isControlled ? ringColor : '#22c55e'}
+              color={isControlled ? ringColor : '#258a55'}
               transparent
               opacity={0.92}
               side={THREE.DoubleSide}

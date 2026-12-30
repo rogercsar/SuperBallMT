@@ -35,7 +35,7 @@ function makeBrandSponsorTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#064e3b';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#facc15';
+  ctx.strokeStyle = '#e8b84b';
   ctx.lineWidth = 4;
   ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
 
@@ -67,7 +67,7 @@ const FloodlightTower: React.FC<{ x: number; z: number; towerColor: string }> = 
     </mesh>
     <mesh position={[0, 28, 0]}>
       <boxGeometry args={[5.5, 2.8, 0.8]} />
-      <meshStandardMaterial color="#1e293b" />
+      <meshStandardMaterial color="#10291b" />
     </mesh>
     <mesh position={[0, 28, z < 0 ? 0.45 : -0.45]}>
       <planeGeometry args={[5.0, 2.3]} />

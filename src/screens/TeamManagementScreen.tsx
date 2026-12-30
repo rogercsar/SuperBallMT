@@ -14,10 +14,10 @@ import { useMatchStore } from '../store/matchStore';
 type StrategyTab = 'escalacao' | 'formacao' | 'config';
 
 const POS_COLORS: Record<PlayerPosition, string> = {
-  GOL: '#facc15',
-  DEF: '#38bdf8',
-  MEI: '#4ade80',
-  ATA: '#f87171',
+  GOL: '#e8b84b',
+  DEF: '#258a55',
+  MEI: '#4bb878',
+  ATA: '#e36a71',
 };
 
 export const TeamManagementScreen: React.FC = () => {
@@ -127,7 +127,7 @@ export const TeamManagementScreen: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <TeamCrest team={homeTeam} size={28} />
           <span className="font-display" style={{ fontSize: 18 }}>{homeTeam.shortName}</span>
-          <span style={{ color: '#64748b', fontSize: 12 }}>vs</span>
+          <span style={{ color: '#839687', fontSize: 12 }}>vs</span>
           <span className="font-display" style={{ fontSize: 18 }}>{awayTeam.shortName}</span>
           <TeamCrest team={awayTeam} size={28} />
         </div>
@@ -195,7 +195,7 @@ export const TeamManagementScreen: React.FC = () => {
             </button>
           </div>
         ) : (
-          <span style={{ fontSize: 12, color: '#94a3b8' }}>{team.name}</span>
+          <span style={{ fontSize: 12, color: '#aeb9ad' }}>{team.name}</span>
         )}
       </div>
 
@@ -206,9 +206,9 @@ export const TeamManagementScreen: React.FC = () => {
           {(isFromPause || subNotice) && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, fontSize: 11 }}>
               {isFromPause ? (
-                <span style={{ color: '#94a3b8' }}>
+                <span style={{ color: '#aeb9ad' }}>
                   Substituições usadas:{' '}
-                  <b style={{ color: '#facc15' }}>
+                  <b style={{ color: '#e8b84b' }}>
                     {subsUsed}/{maxSubs >= 99 ? '∞' : maxSubs}
                   </b>
                 </span>
@@ -221,7 +221,7 @@ export const TeamManagementScreen: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22, flex: 1, minHeight: 0 }}>
             {/* Titulares */}
             <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-              <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 700, marginBottom: 6 }}>
+              <div style={{ fontSize: 11, color: '#4bb878', fontWeight: 700, marginBottom: 6 }}>
                 TITULARES (11)
               </div>
               <div style={{ flex: 1, overflowY: 'auto' }}>
@@ -239,10 +239,10 @@ export const TeamManagementScreen: React.FC = () => {
                         alignItems: 'center',
                         gap: 8,
                         padding: '6px 8px',
-                        background: isSel ? 'rgba(250,204,21,0.16)' : 'transparent',
+                        background: isSel ? 'rgba(232,184,75,0.16)' : 'transparent',
                         border: 'none',
                         borderBottom: '1px solid rgba(255,255,255,0.07)',
-                        color: isSel ? '#facc15' : '#f8fafc',
+                        color: isSel ? '#e8b84b' : '#f4f0e2',
                         cursor: 'pointer',
                         textAlign: 'left',
                         fontSize: 12,
@@ -251,11 +251,11 @@ export const TeamManagementScreen: React.FC = () => {
                       <span style={{ fontSize: 10, fontWeight: 800, color: POS_COLORS[p.position] }}>
                         {slot?.role ?? p.position}
                       </span>
-                      <span className="tabular" style={{ color: '#94a3b8', fontSize: 11 }}>{p.number}</span>
+                      <span className="tabular" style={{ color: '#aeb9ad', fontSize: 11 }}>{p.number}</span>
                       <span style={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {p.name}
                       </span>
-                      <span className="tabular font-display" style={{ fontSize: 14, color: '#4ade80', textAlign: 'right' }}>
+                      <span className="tabular font-display" style={{ fontSize: 14, color: '#4bb878', textAlign: 'right' }}>
                         {p.ovr}
                       </span>
                     </button>
@@ -266,7 +266,7 @@ export const TeamManagementScreen: React.FC = () => {
 
             {/* Reservas */}
             <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-              <div style={{ fontSize: 11, color: '#38bdf8', fontWeight: 700, marginBottom: 6 }}>
+              <div style={{ fontSize: 11, color: '#258a55', fontWeight: 700, marginBottom: 6 }}>
                 RESERVAS (CLIQUE 2 PARA TROCAR)
               </div>
               <div style={{ flex: 1, overflowY: 'auto' }}>
@@ -284,10 +284,10 @@ export const TeamManagementScreen: React.FC = () => {
                         alignItems: 'center',
                         gap: 8,
                         padding: '6px 8px',
-                        background: isSel ? 'rgba(250,204,21,0.16)' : 'transparent',
+                        background: isSel ? 'rgba(232,184,75,0.16)' : 'transparent',
                         border: 'none',
                         borderBottom: '1px solid rgba(255,255,255,0.07)',
-                        color: isSel ? '#facc15' : '#cbd5e1',
+                        color: isSel ? '#e8b84b' : '#d6d3c4',
                         cursor: 'pointer',
                         textAlign: 'left',
                         fontSize: 12,
@@ -296,7 +296,7 @@ export const TeamManagementScreen: React.FC = () => {
                       <span style={{ fontSize: 10, fontWeight: 800, color: POS_COLORS[p.position] }}>
                         {p.position}
                       </span>
-                      <span className="tabular" style={{ color: '#64748b', fontSize: 11 }}>{p.number}</span>
+                      <span className="tabular" style={{ color: '#839687', fontSize: 11 }}>{p.number}</span>
                       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {p.name}
                       </span>
@@ -377,7 +377,7 @@ export const TeamManagementScreen: React.FC = () => {
                         borderRadius: '50%',
                         background: activeKit.shirt,
                         color: getReadableTextColor(activeKit.shirt),
-                        border: '1.5px solid #facc15',
+                        border: '1.5px solid #e8b84b',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -388,7 +388,7 @@ export const TeamManagementScreen: React.FC = () => {
                     >
                       {p?.number ?? i + 1}
                     </div>
-                    <div style={{ fontSize: 9, fontWeight: 700, color: '#e2e8f0', marginTop: 1 }}>{slot.role}</div>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: '#e6e1d3', marginTop: 1 }}>{slot.role}</div>
                   </div>
                 );
               })}
@@ -400,7 +400,7 @@ export const TeamManagementScreen: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto', paddingRight: 4 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 10 }}>
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>TEMPO</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>TEMPO</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {([2, 3, 5, 10] as const).map((m) => (
                     <button
@@ -416,7 +416,7 @@ export const TeamManagementScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>SUBSTITUIÇÕES</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>SUBSTITUIÇÕES</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {([3, 5, 99] as const).map((v) => (
                     <button
@@ -432,7 +432,7 @@ export const TeamManagementScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>TEMPOS</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>TEMPOS</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button
                     className={`ui-pill ${options.matchHalves === 2 ? 'ui-pill-primary' : ''}`}
@@ -452,7 +452,7 @@ export const TeamManagementScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>SE EMPATAR</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>SE EMPATAR</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button
                     className={`ui-pill ${options.extraTimeEnabled ? 'ui-pill-green' : ''}`}
@@ -472,7 +472,7 @@ export const TeamManagementScreen: React.FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4 }}>FORMATO</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 4 }}>FORMATO</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {(
                     [
@@ -494,7 +494,7 @@ export const TeamManagementScreen: React.FC = () => {
             </div>
 
             <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 10 }}>
-              <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>GRAMADO</div>
+              <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>GRAMADO</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {(
                   [
@@ -517,7 +517,7 @@ export const TeamManagementScreen: React.FC = () => {
             </div>
 
             <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 10 }}>
-              <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>ESTÁDIO</div>
+              <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>ESTÁDIO</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {Object.keys(STADIUM_THEMES).map((stadiumName) => (
                   <button
@@ -533,7 +533,7 @@ export const TeamManagementScreen: React.FC = () => {
             </div>
 
             <div>
-              <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 6 }}>CÉU / CLIMA</div>
+              <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>CÉU / CLIMA</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {SKY_OPTIONS.map((sky) => (
                   <button

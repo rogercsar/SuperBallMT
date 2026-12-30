@@ -61,7 +61,7 @@ export const Radar: React.FC<RadarProps> = ({ homeColor, awayColor }) => {
               transform: 'translate(-50%, -50%)',
               borderRadius: '50%',
               backgroundColor: isBall ? '#ffffff' : d.team === 'home' ? homeColor : awayColor,
-              border: d.isControlled ? '1.5px solid #facc15' : undefined,
+              border: d.isControlled ? '1.5px solid #e8b84b' : undefined,
               zIndex: isBall ? 10 : d.isControlled ? 8 : 5,
             }}
           />

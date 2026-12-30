@@ -112,7 +112,7 @@ export const PauseScreen: React.FC = () => {
         position: 'fixed',
         inset: 0,
         zIndex: 30,
-        background: 'rgba(2, 6, 23, 0.72)',
+        background: 'rgba(7, 24, 15, 0.72)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -123,12 +123,12 @@ export const PauseScreen: React.FC = () => {
     >
       {/* Clean Floating Score Header */}
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 11, color: '#94a3b8', letterSpacing: 2, marginBottom: 8 }}>
+        <div style={{ fontSize: 11, color: '#aeb9ad', letterSpacing: 2, marginBottom: 8 }}>
           PAUSA • {activePlayScreen === 'TRAINING' ? 'TREINO' : halfLabel}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <TeamCrest team={homeTeam} size={34} />
-          <span className="font-display tabular" style={{ fontSize: 28, color: '#facc15' }}>
+          <span className="font-display tabular" style={{ fontSize: 28, color: '#e8b84b' }}>
             {homeTeam.shortName} {homeScore} - {awayScore} {awayTeam.shortName}
           </span>
           <TeamCrest team={awayTeam} size={34} />

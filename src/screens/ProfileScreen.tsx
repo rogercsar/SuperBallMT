@@ -72,10 +72,10 @@ export const ProfileScreen: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <TeamCrest team={favTeam} size={40} />
           <div>
-            <div className="font-display" style={{ fontSize: 22, color: '#facc15', lineHeight: 1 }}>
+            <div className="font-display" style={{ fontSize: 22, color: '#e8b84b', lineHeight: 1 }}>
               {currentProfile?.username || 'Convidado MT'}
             </div>
-            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
+            <div style={{ fontSize: 11, color: '#aeb9ad', marginTop: 2 }}>
               {favTeam.name} • {favTeam.city}
             </div>
           </div>
@@ -125,20 +125,20 @@ export const ProfileScreen: React.FC = () => {
       >
         <div className="tabular" style={{ display: 'flex', gap: 16, fontSize: 13 }}>
           <span>
-            <b style={{ color: '#4ade80', fontSize: 16 }}>{currentProfile?.wins ?? 0}</b>{' '}
-            <span style={{ color: '#94a3b8' }}>Vitórias</span>
+            <b style={{ color: '#4bb878', fontSize: 16 }}>{currentProfile?.wins ?? 0}</b>{' '}
+            <span style={{ color: '#aeb9ad' }}>Vitórias</span>
           </span>
           <span>
-            <b style={{ color: '#facc15', fontSize: 16 }}>{currentProfile?.draws ?? 0}</b>{' '}
-            <span style={{ color: '#94a3b8' }}>Empates</span>
+            <b style={{ color: '#e8b84b', fontSize: 16 }}>{currentProfile?.draws ?? 0}</b>{' '}
+            <span style={{ color: '#aeb9ad' }}>Empates</span>
           </span>
           <span>
-            <b style={{ color: '#f87171', fontSize: 16 }}>{currentProfile?.losses ?? 0}</b>{' '}
-            <span style={{ color: '#94a3b8' }}>Derrotas</span>
+            <b style={{ color: '#e36a71', fontSize: 16 }}>{currentProfile?.losses ?? 0}</b>{' '}
+            <span style={{ color: '#aeb9ad' }}>Derrotas</span>
           </span>
           <span>
-            <b style={{ color: '#38bdf8', fontSize: 16 }}>{currentProfile?.goals_scored ?? 0}</b>{' '}
-            <span style={{ color: '#94a3b8' }}>Gols</span>
+            <b style={{ color: '#258a55', fontSize: 16 }}>{currentProfile?.goals_scored ?? 0}</b>{' '}
+            <span style={{ color: '#aeb9ad' }}>Gols</span>
           </span>
         </div>
 
@@ -193,12 +193,12 @@ export const ProfileScreen: React.FC = () => {
         }}
       >
         {loading ? (
-          <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+          <div style={{ textAlign: 'center', color: '#aeb9ad', padding: 32, fontSize: 13 }}>
             Carregando dados...
           </div>
         ) : tab === 'matches' ? (
           matches.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+            <div style={{ textAlign: 'center', color: '#aeb9ad', padding: 32, fontSize: 13 }}>
               {currentProfile?.id.startsWith('local-')
                 ? 'Faça login com uma conta cadastrada para registrar seu histórico no banco.'
                 : 'Nenhuma partida registrada ainda. Jogue um amistoso ou a Copa MT!'}
@@ -211,7 +211,7 @@ export const ProfileScreen: React.FC = () => {
                 const resLabel =
                   m.home_score > m.away_score ? 'V' : m.home_score === m.away_score ? 'E' : 'D';
                 const resColor =
-                  resLabel === 'V' ? '#4ade80' : resLabel === 'E' ? '#facc15' : '#f87171';
+                  resLabel === 'V' ? '#4bb878' : resLabel === 'E' ? '#e8b84b' : '#e36a71';
                 return (
                   <div
                     key={m.id}
@@ -243,13 +243,13 @@ export const ProfileScreen: React.FC = () => {
                       </span>
                       <TeamCrest team={home} size={24} />
                       <span className="font-display" style={{ fontSize: 14 }}>{home.shortName}</span>
-                      <span className="tabular font-display" style={{ color: '#facc15', fontSize: 16 }}>
+                      <span className="tabular font-display" style={{ color: '#e8b84b', fontSize: 16 }}>
                         {m.home_score} - {m.away_score}
                       </span>
                       <span className="font-display" style={{ fontSize: 14 }}>{away.shortName}</span>
                       <TeamCrest team={away} size={24} />
                     </div>
-                    <div className="tabular" style={{ fontSize: 11, color: '#94a3b8' }}>
+                    <div className="tabular" style={{ fontSize: 11, color: '#aeb9ad' }}>
                       {m.home_possession}% posse • {m.home_shots}x{m.away_shots} chutes
                     </div>
                   </div>
@@ -259,7 +259,7 @@ export const ProfileScreen: React.FC = () => {
           )
         ) : tab === 'tournaments' ? (
           tournaments.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+            <div style={{ textAlign: 'center', color: '#aeb9ad', padding: 32, fontSize: 13 }}>
               Nenhum campeonato iniciado ainda. Acesse a Copa Mato Grosso no menu principal!
             </div>
           ) : (
@@ -275,7 +275,7 @@ export const ProfileScreen: React.FC = () => {
                     : t.status === 'eliminated'
                       ? 'ELIMINADO'
                       : 'ENCERRADO';
-                const statusColor = isActive ? '#38bdf8' : isChampion ? '#facc15' : '#f87171';
+                const statusColor = isActive ? '#258a55' : isChampion ? '#e8b84b' : '#e36a71';
 
                 const allSlots = [
                   ...(t.bracket_json?.quartas ?? []).map((s) => ({ fase: 'QF', ...s })),
@@ -303,7 +303,7 @@ export const ProfileScreen: React.FC = () => {
                         <TeamCrest team={club} size={28} />
                         <div>
                           <div className="font-display" style={{ fontSize: 15, color: '#fff' }}>
-                            {t.name} • <span style={{ color: '#facc15' }}>{club.name}</span>
+                            {t.name} • <span style={{ color: '#e8b84b' }}>{club.name}</span>
                           </div>
                           <div style={{ fontSize: 11, color: statusColor, fontWeight: 700 }}>{statusText}</div>
                         </div>
@@ -336,7 +336,7 @@ export const ProfileScreen: React.FC = () => {
                                 fontSize: 11,
                                 padding: '3px 10px',
                                 borderRadius: 9999,
-                                background: won ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)',
+                                background: won ? 'rgba(37,138,85,0.14)' : 'rgba(239,68,68,0.14)',
                                 color: won ? '#86efac' : '#fca5a5',
                               }}
                             >
@@ -352,7 +352,7 @@ export const ProfileScreen: React.FC = () => {
             </div>
           )
         ) : ranking.length === 0 ? (
-          <div style={{ textAlign: 'center', color: '#94a3b8', padding: 32, fontSize: 13 }}>
+          <div style={{ textAlign: 'center', color: '#aeb9ad', padding: 32, fontSize: 13 }}>
             Nenhum jogador encontrado no ranking.
           </div>
         ) : (
@@ -362,7 +362,7 @@ export const ProfileScreen: React.FC = () => {
               const pts = (u.wins ?? 0) * 3 + (u.draws ?? 0);
               const team = getTeamById(u.favorite_team_id || 'coxipo');
               const medalColor =
-                idx === 0 ? '#facc15' : idx === 1 ? '#cbd5e1' : idx === 2 ? '#fb923c' : '#64748b';
+                idx === 0 ? '#e8b84b' : idx === 1 ? '#d6d3c4' : idx === 2 ? '#d6a53f' : '#839687';
               return (
                 <div
                   key={u.id}
@@ -372,7 +372,7 @@ export const ProfileScreen: React.FC = () => {
                     justifyContent: 'space-between',
                     padding: '9px 8px',
                     borderBottom: '1px solid rgba(255,255,255,0.07)',
-                    background: isMe ? 'rgba(250, 204, 21, 0.08)' : 'transparent',
+                    background: isMe ? 'rgba(232, 184, 75, 0.08)' : 'transparent',
                     borderRadius: isMe ? 8 : 0,
                     fontSize: 13,
                   }}
@@ -383,17 +383,17 @@ export const ProfileScreen: React.FC = () => {
                     </span>
                     <TeamCrest team={team} size={24} />
                     <div>
-                      <span className="font-display" style={{ fontSize: 14, color: isMe ? '#facc15' : '#fff' }}>
+                      <span className="font-display" style={{ fontSize: 14, color: isMe ? '#e8b84b' : '#fff' }}>
                         {u.username}
                       </span>
-                      {isMe && <User size={11} color="#facc15" style={{ display: 'inline', marginLeft: 6 }} />}
+                      {isMe && <User size={11} color="#e8b84b" style={{ display: 'inline', marginLeft: 6 }} />}
                     </div>
                   </div>
                   <div className="tabular" style={{ display: 'flex', gap: 14, fontSize: 12 }}>
-                    <span style={{ color: '#4ade80' }}>{u.wins}V</span>
-                    <span style={{ color: '#facc15' }}>{u.draws}E</span>
-                    <span style={{ color: '#f87171' }}>{u.losses}D</span>
-                    <span style={{ color: '#38bdf8' }}>{u.goals_scored}G</span>
+                    <span style={{ color: '#4bb878' }}>{u.wins}V</span>
+                    <span style={{ color: '#e8b84b' }}>{u.draws}E</span>
+                    <span style={{ color: '#e36a71' }}>{u.losses}D</span>
+                    <span style={{ color: '#258a55' }}>{u.goals_scored}G</span>
                     <b style={{ color: '#fff', minWidth: 44, textAlign: 'right' }}>{pts} pts</b>
                   </div>
                 </div>

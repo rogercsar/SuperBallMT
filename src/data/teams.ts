@@ -16,6 +16,7 @@ export interface PlayerData {
   speed: number; // 60-99
   shooting: number; // 50-99
   passing: number; // 55-99
+  defending: number; // 50-99
   skinTone: string;
   hairColor: string;
 }
@@ -94,6 +95,10 @@ function makeSquad(
       speed: Math.min(96, pos === 'ATA' || pos === 'MEI' ? ovr + 4 : ovr - 2),
       shooting: Math.min(96, pos === 'ATA' ? ovr + 6 : pos === 'MEI' ? ovr : ovr - 10),
       passing: Math.min(96, pos === 'MEI' ? ovr + 5 : ovr - 2),
+      defending: Math.min(
+        96,
+        pos === 'DEF' ? ovr + 5 : pos === 'GOL' ? ovr + 2 : pos === 'MEI' ? ovr - 2 : ovr - 10
+      ),
       skinTone: SKIN_TONES[(i + teamId.length) % SKIN_TONES.length],
       hairColor: HAIR_COLORS[(i * 3 + teamId.charCodeAt(1)) % HAIR_COLORS.length],
     };

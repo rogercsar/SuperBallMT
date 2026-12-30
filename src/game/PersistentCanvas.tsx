@@ -64,7 +64,7 @@ export const PersistentCanvas: React.FC = () => {
               position: 'fixed',
               inset: 0,
               zIndex: 80,
-              background: 'rgba(2, 6, 23, 0.92)',
+              background: 'rgba(7, 24, 15, 0.92)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -72,10 +72,10 @@ export const PersistentCanvas: React.FC = () => {
               gap: 10,
             }}
           >
-            <div className="font-display" style={{ fontSize: 22, color: '#facc15' }}>
+            <div className="font-display" style={{ fontSize: 22, color: '#e8b84b' }}>
               Contexto 3D perdido
             </div>
-            <div style={{ fontSize: 12, color: '#94a3b8' }}>
+            <div style={{ fontSize: 12, color: '#aeb9ad' }}>
               Aguardando recuperação gráfica...
             </div>
             <button
@@ -100,8 +100,16 @@ export const PersistentCanvas: React.FC = () => {
                   ? [1, 1.25]
                   : 1
           }
+          gl={{
+            antialias: !(isMobile && graphicsQuality === 'low'),
+            powerPreference: 'high-performance',
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: graphicsQuality === 'low' ? 1.12 : 1.05,
+            outputColorSpace: THREE.SRGBColorSpace,
+          }}
           camera={{ position: [-42, 24, 30], fov: 46, near: 0.5, far: 300 }}
           onCreated={({ gl }) => {
+            gl.shadowMap.type = THREE.PCFSoftShadowMap;
             const canvas = gl.domElement;
             const handleLost = (e: Event) => {
               e.preventDefault();
@@ -135,8 +143,9 @@ export const PersistentCanvas: React.FC = () => {
             shadow-camera-bottom={-56}
             shadow-camera-near={10}
             shadow-camera-far={160}
-            shadow-bias={-0.0005}
-            shadow-normalBias={0.04}
+            shadow-bias={-0.0004}
+            shadow-normalBias={0.035}
+            shadow-radius={graphicsQuality === 'high' ? 1.5 : 3}
           />
           <hemisphereLight args={['#60a5fa', '#14532d', 0.45]} />
 

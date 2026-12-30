@@ -35,7 +35,7 @@ export const LoadingScreen: React.FC = () => {
 
   return (
     <div className="ui-backdrop" style={{ zIndex: 30, padding: '36px 28px', alignItems: 'center' }}>
-      <div style={{ fontSize: 12, color: '#94a3b8', letterSpacing: 2 }}>
+      <div style={{ fontSize: 12, color: '#aeb9ad', letterSpacing: 2 }}>
         {selectedStadium.toUpperCase()}
       </div>
 
@@ -46,7 +46,7 @@ export const LoadingScreen: React.FC = () => {
           <div className="font-display" style={{ fontSize: 20, marginTop: 8 }}>{homeTeam.name}</div>
         </div>
 
-        <div className="font-display" style={{ fontSize: 32, color: '#facc15' }}>VS</div>
+        <div className="font-display" style={{ fontSize: 32, color: '#e8b84b' }}>VS</div>
 
         <div style={{ textAlign: 'center' }}>
           <TeamCrest team={awayTeam} size={86} />
@@ -61,12 +61,12 @@ export const LoadingScreen: React.FC = () => {
             style={{
               width: `${progress}%`,
               height: '100%',
-              background: '#facc15',
+              background: '#e8b84b',
               transition: 'width 0.08s linear',
             }}
           />
         </div>
-        <div className="tabular" style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
+        <div className="tabular" style={{ marginTop: 8, fontSize: 12, color: '#aeb9ad' }}>
           Entrando em campo... {progress}%
         </div>
       </div>

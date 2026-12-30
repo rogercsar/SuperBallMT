@@ -305,6 +305,10 @@ function makeAutoSquad(teamId: string, seed: number, baseOvr: number): PlayerDat
       speed: Math.min(94, pos === 'ATA' || pos === 'MEI' ? ovr + 4 : ovr - 2),
       shooting: Math.min(94, pos === 'ATA' ? ovr + 5 : pos === 'MEI' ? ovr : ovr - 10),
       passing: Math.min(94, pos === 'MEI' ? ovr + 5 : ovr - 2),
+      defending: Math.min(
+        94,
+        pos === 'DEF' ? ovr + 5 : pos === 'GOL' ? ovr + 2 : pos === 'MEI' ? ovr - 2 : ovr - 10
+      ),
       skinTone: SKIN_TONES[(h >>> 9) % SKIN_TONES.length],
       hairColor: HAIR_COLORS[(h >>> 12) % HAIR_COLORS.length],
     };

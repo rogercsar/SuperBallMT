@@ -32,7 +32,7 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
         position: 'fixed',
         inset: 0,
         zIndex: 55,
-        background: 'rgba(2, 6, 23, 0.78)',
+        background: 'rgba(7, 24, 15, 0.78)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -52,8 +52,8 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Users size={18} color="#facc15" />
-            <span className="font-display" style={{ fontSize: 20, color: '#facc15' }}>
+            <Users size={18} color="#e8b84b" />
+            <span className="font-display" style={{ fontSize: 20, color: '#e8b84b' }}>
               DESAFIO ONLINE (P2P)
             </span>
           </div>
@@ -75,7 +75,7 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
           <div style={{ position: 'relative', flex: 1 }}>
             <Search
               size={14}
-              color="#94a3b8"
+              color="#aeb9ad"
               style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }}
             />
             <input
@@ -87,7 +87,7 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
                 width: '100%',
                 padding: '9px 12px 9px 34px',
                 borderRadius: 9999,
-                background: 'rgba(15, 23, 42, 0.78)',
+                background: 'rgba(16, 41, 27, 0.78)',
                 border: '1px solid rgba(255, 255, 255, 0.16)',
                 color: '#fff',
                 fontSize: 13,
@@ -115,7 +115,7 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
 
         {connectionStatus === 'inviting' && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-            <span style={{ fontSize: 12, color: '#facc15' }}>
+            <span style={{ fontSize: 12, color: '#e8b84b' }}>
               Aguardando {outgoingTargetName} aceitar o convite...
             </span>
             <button
@@ -132,7 +132,7 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
           </div>
         )}
         {connectionStatus === 'connecting' && (
-          <div style={{ fontSize: 12, color: '#38bdf8', textAlign: 'center' }}>
+          <div style={{ fontSize: 12, color: '#258a55', textAlign: 'center' }}>
             Estabelecendo conexão P2P...
           </div>
         )}
@@ -150,7 +150,7 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
           }}
         >
           {filteredPeers.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#94a3b8', padding: 28, fontSize: 12 }}>
+            <div style={{ textAlign: 'center', color: '#aeb9ad', padding: 28, fontSize: 12 }}>
               {onlinePeers.length === 0
                 ? 'Nenhum outro jogador online no lobby agora. Abra o jogo em outro celular/aba logado com outro usuário para testar!'
                 : 'Nenhum usuário encontrado com esse apelido.'}
@@ -175,13 +175,13 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
                         width: 8,
                         height: 8,
                         borderRadius: '50%',
-                        background: peer.status === 'online' ? '#4ade80' : '#facc15',
+                        background: peer.status === 'online' ? '#4bb878' : '#e8b84b',
                       }}
                     />
                     <TeamCrest team={team} size={26} />
                     <div>
                       <div className="font-display" style={{ fontSize: 14 }}>{peer.username}</div>
-                      <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                      <div style={{ fontSize: 10, color: '#aeb9ad' }}>
                         {peer.status === 'online' ? 'Disponível' : 'Em partida'}
                       </div>
                     </div>
@@ -205,8 +205,8 @@ export const P2PLobbyModal: React.FC<P2PLobbyModalProps> = ({ onClose }) => {
           )}
         </div>
 
-        <div style={{ fontSize: 11, color: '#64748b', textAlign: 'center' }}>
-          Seu usuário no lobby: <b style={{ color: '#cbd5e1' }}>{currentProfile?.username || 'Convidado'}</b>
+        <div style={{ fontSize: 11, color: '#839687', textAlign: 'center' }}>
+          Seu usuário no lobby: <b style={{ color: '#d6d3c4' }}>{currentProfile?.username || 'Convidado'}</b>
         </div>
       </div>
     </div>

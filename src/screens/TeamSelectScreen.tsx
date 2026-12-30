@@ -26,10 +26,10 @@ import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
 const REGION_ACCENT: Record<TeamRegion, string> = {
-  'Clássicos MT': '#facc15',
-  Cuiabá: '#ef4444',
-  'Várzea Grande': '#38bdf8',
-  Interior: '#4ade80',
+  'Clássicos MT': '#e8b84b',
+  Cuiabá: '#bb3845',
+  'Várzea Grande': '#258a55',
+  Interior: '#4bb878',
   'Índice Técnico': '#c084fc',
 };
 
@@ -47,7 +47,7 @@ const ThinStat: React.FC<{ label: string; value: number; color: string }> = ({
   color,
 }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 5, width: '100%' }}>
-    <span style={{ fontSize: 9, color: '#94a3b8', width: 22, fontWeight: 700 }}>{label}</span>
+    <span style={{ fontSize: 9, color: '#aeb9ad', width: 22, fontWeight: 700 }}>{label}</span>
     <div
       style={{
         flex: 1,
@@ -195,7 +195,7 @@ export const TeamSelectScreen: React.FC = () => {
     const isHome = side === 'home';
     const isSelected = activeSide === side;
     const isLocked = isP2P && ((p2pRole === 'host' && !isHome) || (p2pRole === 'guest' && isHome));
-    const accent = isHome ? '#facc15' : '#4ade80';
+    const accent = isHome ? '#e8b84b' : '#4bb878';
     const avgOvr = Math.round(team.players.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / 11);
 
     return (
@@ -216,7 +216,7 @@ export const TeamSelectScreen: React.FC = () => {
           gap: 10,
           cursor: isLocked ? 'default' : 'pointer',
           borderColor: isSelected ? accent : 'rgba(255,255,255,0.1)',
-          background: isSelected ? 'rgba(15, 23, 42, 0.78)' : 'rgba(2, 6, 23, 0.48)',
+          background: isSelected ? 'rgba(16, 41, 27, 0.78)' : 'rgba(7, 24, 15, 0.48)',
           opacity: isSelected ? 1 : 0.78,
           minWidth: 0,
         }}
@@ -250,7 +250,7 @@ export const TeamSelectScreen: React.FC = () => {
                 style={{
                   fontSize: 9,
                   fontWeight: 800,
-                  color: '#020617',
+                  color: '#07180f',
                   background: accent,
                   borderRadius: 99,
                   padding: '1px 6px',
@@ -275,9 +275,9 @@ export const TeamSelectScreen: React.FC = () => {
             {team.name}
           </div>
           <div className="team-select-stats" style={{ display: 'flex', gap: 8, marginTop: 3 }}>
-            <ThinStat label="ATQ" value={team.stars.attack} color="#ef4444" />
-            <ThinStat label="MEI" value={team.stars.midfield} color="#22c55e" />
-            <ThinStat label="DEF" value={team.stars.defense} color="#38bdf8" />
+            <ThinStat label="ATQ" value={team.stars.attack} color="#bb3845" />
+            <ThinStat label="MEI" value={team.stars.midfield} color="#258a55" />
+            <ThinStat label="DEF" value={team.stars.defense} color="#258a55" />
           </div>
         </div>
 
@@ -408,7 +408,7 @@ export const TeamSelectScreen: React.FC = () => {
         }}
       >
         {renderCompactSlot(homeTeam, 'home')}
-        <div className="font-display" style={{ fontSize: 24, color: '#facc15', padding: '0 2px' }}>
+        <div className="font-display" style={{ fontSize: 24, color: '#e8b84b', padding: '0 2px' }}>
           VS
         </div>
         {renderCompactSlot(awayTeam, 'away')}
@@ -459,23 +459,23 @@ export const TeamSelectScreen: React.FC = () => {
                   className="font-display"
                   style={{
                     fontSize: 17,
-                    color: selectedRegion ? REGION_ACCENT[selectedRegion] : '#facc15',
+                    color: selectedRegion ? REGION_ACCENT[selectedRegion] : '#e8b84b',
                     letterSpacing: 0.8,
                   }}
                 >
                   {selectedRegion}
                 </span>
-                <span className="team-select-count" style={{ fontSize: 11, color: '#94a3b8' }}>
+                <span className="team-select-count" style={{ fontSize: 11, color: '#aeb9ad' }}>
                   • {filteredTeams.length} {filteredTeams.length === 1 ? 'clube' : 'clubes'}
                 </span>
-                <span className="team-select-side-label" style={{ fontSize: 11, color: activeSide === 'home' ? '#facc15' : '#4ade80' }}>
+                <span className="team-select-side-label" style={{ fontSize: 11, color: activeSide === 'home' ? '#e8b84b' : '#4bb878' }}>
                   (escolhendo para {activeSide === 'home' ? 'P1 • CASA' : matchMode === '1P_2P' ? 'P2 • FORA' : 'CPU • FORA'})
                 </span>
               </>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <MapPin size={15} color="#facc15" />
-                <span className="font-display" style={{ fontSize: 18, color: '#facc15' }}>
+                <MapPin size={15} color="#e8b84b" />
+                <span className="font-display" style={{ fontSize: 18, color: '#e8b84b' }}>
                   ESCOLHA UMA REGIÃO
                 </span>
 
@@ -554,7 +554,7 @@ export const TeamSelectScreen: React.FC = () => {
                     setMunicipalityFilter('ALL');
                   }}
                   style={{
-                    background: 'rgba(15, 23, 42, 0.68)',
+                    background: 'rgba(16, 41, 27, 0.68)',
                     border: `1px solid ${accent}55`,
                     borderRadius: 14,
                     padding: '14px 14px',
@@ -591,7 +591,7 @@ export const TeamSelectScreen: React.FC = () => {
                       style={{
                         fontSize: 11,
                         fontWeight: 800,
-                        color: '#020617',
+                        color: '#07180f',
                         background: accent,
                         borderRadius: 99,
                         padding: '2px 8px',
@@ -601,7 +601,7 @@ export const TeamSelectScreen: React.FC = () => {
                     </span>
                   </div>
 
-                  <div style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.35 }}>
+                  <div style={{ fontSize: 11, color: '#d6d3c4', lineHeight: 1.35 }}>
                     {REGION_TAGLINE[region]}
                     {extraLabel ? ` • ${extraLabel}` : ''}
                   </div>
@@ -635,7 +635,7 @@ export const TeamSelectScreen: React.FC = () => {
         {showingTeams && (
           <>
             {selectedRegion && selectedRegion !== 'Clássicos MT' && (
-              <div className="team-select-region-summary" style={{ fontSize: 10, color: '#94a3b8' }}>
+              <div className="team-select-region-summary" style={{ fontSize: 10, color: '#aeb9ad' }}>
                 {REGION_POLO_SUMMARY[selectedRegion]}
               </div>
             )}
@@ -672,7 +672,7 @@ export const TeamSelectScreen: React.FC = () => {
                 className="team-select-municipality-select"
                 value={municipalityFilter}
                 onChange={(event) => setMunicipalityFilter(event.target.value)}
-                style={{ display: 'none', padding: '7px 10px', borderRadius: 6, background: '#0f172a', color: '#fff', border: '1px solid rgba(255,255,255,0.16)' }}
+                style={{ display: 'none', padding: '7px 10px', borderRadius: 6, background: '#10291b', color: '#fff', border: '1px solid rgba(255,255,255,0.16)' }}
               >
                 <option value="ALL">Todos os municípios</option>
                 {INTERIOR_MUNICIPALITIES.map((municipality) => (
@@ -719,14 +719,14 @@ export const TeamSelectScreen: React.FC = () => {
                       cursor: 'pointer',
                       color: '#fff',
                       background: isHome
-                        ? 'rgba(250, 204, 21, 0.14)'
+                        ? 'rgba(232, 184, 75, 0.14)'
                         : isAway
-                          ? 'rgba(74, 222, 128, 0.14)'
-                          : 'rgba(15, 23, 42, 0.62)',
+                          ? 'rgba(75, 184, 120, 0.14)'
+                          : 'rgba(16, 41, 27, 0.62)',
                       border: `1px solid ${isHome
-                        ? 'rgba(250, 204, 21, 0.8)'
+                        ? 'rgba(232, 184, 75, 0.8)'
                         : isAway
-                          ? 'rgba(74, 222, 128, 0.8)'
+                          ? 'rgba(75, 184, 120, 0.8)'
                           : 'rgba(255, 255, 255, 0.08)'
                         }`,
                     }}
@@ -737,7 +737,7 @@ export const TeamSelectScreen: React.FC = () => {
                         style={{
                           fontSize: 13,
                           lineHeight: 1.05,
-                          color: isHome ? '#facc15' : isAway ? '#4ade80' : '#fff',
+                          color: isHome ? '#e8b84b' : isAway ? '#4bb878' : '#fff',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -748,7 +748,7 @@ export const TeamSelectScreen: React.FC = () => {
                       <div
                         style={{
                           fontSize: 9,
-                          color: '#94a3b8',
+                          color: '#aeb9ad',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -759,7 +759,7 @@ export const TeamSelectScreen: React.FC = () => {
                       </div>
                     </div>
                     <div className="team-select-team-rating" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                      <span className="font-display tabular" style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1 }}>
+                      <span className="font-display tabular" style={{ fontSize: 14, color: '#d6d3c4', lineHeight: 1 }}>
                         {avgOvr}
                       </span>
                       {(isHome || isAway) && (
@@ -769,8 +769,8 @@ export const TeamSelectScreen: React.FC = () => {
                             fontWeight: 800,
                             padding: '1px 5px',
                             borderRadius: 99,
-                            background: isHome ? '#facc15' : '#4ade80',
-                            color: '#020617',
+                            background: isHome ? '#e8b84b' : '#4bb878',
+                            color: '#07180f',
                           }}
                         >
                           {isHome ? 'CASA' : 'FORA'}
@@ -782,7 +782,7 @@ export const TeamSelectScreen: React.FC = () => {
               })}
 
               {filteredTeams.length === 0 && (
-                <div style={{ padding: 16, fontSize: 12, color: '#94a3b8' }}>
+                <div style={{ padding: 16, fontSize: 12, color: '#aeb9ad' }}>
                   Nenhum clube nesta região.
                 </div>
               )}

@@ -121,20 +121,20 @@ export const CopaMTScreen: React.FC = () => {
           justifyContent: 'space-between',
           gap: 10,
           flexWrap: 'wrap',
-          borderColor: isUserMatch ? 'rgba(250,204,21,0.7)' : 'rgba(255,255,255,0.1)',
+          borderColor: isUserMatch ? 'rgba(232,184,75,0.7)' : 'rgba(255,255,255,0.1)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <TeamCrest team={home} size={30} />
           <span
             className="font-display"
-            style={{ fontSize: 15, color: slot.winnerId === home.id ? '#4ade80' : '#fff' }}
+            style={{ fontSize: 15, color: slot.winnerId === home.id ? '#4bb878' : '#fff' }}
           >
             {home.name}
           </span>
           <span
             className="tabular font-display"
-            style={{ fontSize: 14, color: '#facc15', margin: '0 4px' }}
+            style={{ fontSize: 14, color: '#e8b84b', margin: '0 4px' }}
           >
             {finished
               ? `${slot.homeScore ?? 0} - ${slot.awayScore ?? 0}${hasPens ? ` (${slot.penaltyHomeScore}-${slot.penaltyAwayScore})` : ''}`
@@ -142,7 +142,7 @@ export const CopaMTScreen: React.FC = () => {
           </span>
           <span
             className="font-display"
-            style={{ fontSize: 15, color: slot.winnerId === away.id ? '#4ade80' : '#fff' }}
+            style={{ fontSize: 15, color: slot.winnerId === away.id ? '#4bb878' : '#fff' }}
           >
             {away.name}
           </span>
@@ -160,7 +160,7 @@ export const CopaMTScreen: React.FC = () => {
           </button>
         ) : (
           <span
-            style={{ fontSize: 11, color: finished ? '#4ade80' : '#64748b', fontWeight: 600 }}
+            style={{ fontSize: 11, color: finished ? '#4bb878' : '#839687', fontWeight: 600 }}
           >
             {finished ? 'Encerrado' : 'Aguardando'}
           </span>
@@ -183,7 +183,7 @@ export const CopaMTScreen: React.FC = () => {
   return (
     <div className="ui-backdrop" style={{ zIndex: 25, padding: '18px 24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <h2 className="font-display" style={{ fontSize: 24, color: '#facc15' }}>
+        <h2 className="font-display" style={{ fontSize: 24, color: '#e8b84b' }}>
           COPA MATO GROSSO • PELADÃO 128
         </h2>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -234,7 +234,7 @@ export const CopaMTScreen: React.FC = () => {
       </div>
 
       {loading ? (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#aeb9ad' }}>
           Carregando campeonato...
         </div>
       ) : !tournament ? (
@@ -264,9 +264,9 @@ export const CopaMTScreen: React.FC = () => {
                   style={{
                     padding: '4px 10px',
                     borderRadius: 9999,
-                    background: 'rgba(15,23,42,0.85)',
-                    border: '1px solid rgba(250,204,21,0.45)',
-                    color: '#facc15',
+                    background: 'rgba(16,41,27,0.85)',
+                    border: '1px solid rgba(232,184,75,0.45)',
+                    color: '#e8b84b',
                     fontSize: 11,
                   }}
                 >
@@ -283,7 +283,7 @@ export const CopaMTScreen: React.FC = () => {
             <div style={{ position: 'relative', minWidth: 200 }}>
               <Search
                 size={12}
-                color="#94a3b8"
+                color="#aeb9ad"
                 style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
               />
               <input
@@ -295,7 +295,7 @@ export const CopaMTScreen: React.FC = () => {
                   width: '100%',
                   padding: '5px 10px 5px 28px',
                   borderRadius: 9999,
-                  background: 'rgba(15, 23, 42, 0.78)',
+                  background: 'rgba(16, 41, 27, 0.78)',
                   border: '1px solid rgba(255, 255, 255, 0.16)',
                   color: '#fff',
                   fontSize: 11,
@@ -306,7 +306,7 @@ export const CopaMTScreen: React.FC = () => {
           </div>
 
           {regionFilter !== 'Clássicos MT' && !searchQuery && (
-            <div style={{ fontSize: 11, color: '#cbd5e1' }}>
+            <div style={{ fontSize: 11, color: '#d6d3c4' }}>
               {REGION_POLO_SUMMARY[regionFilter]}
             </div>
           )}
@@ -341,7 +341,7 @@ export const CopaMTScreen: React.FC = () => {
                     alignItems: 'center',
                     gap: 4,
                     color: '#fff',
-                    borderColor: isSelected ? '#facc15' : 'rgba(255,255,255,0.1)',
+                    borderColor: isSelected ? '#e8b84b' : 'rgba(255,255,255,0.1)',
                     transform: isSelected ? 'scale(1.03)' : 'scale(1)',
                     transition: 'transform 0.14s ease',
                   }}
@@ -350,10 +350,10 @@ export const CopaMTScreen: React.FC = () => {
                   <span className="font-display" style={{ fontSize: 13, lineHeight: 1.05, textAlign: 'center' }}>
                     {team.name}
                   </span>
-                  <span style={{ fontSize: 9, color: '#94a3b8', textAlign: 'center' }}>
+                  <span style={{ fontSize: 9, color: '#aeb9ad', textAlign: 'center' }}>
                     {team.city}
                   </span>
-                  {isSelected && <Check size={14} color="#facc15" />}
+                  {isSelected && <Check size={14} color="#e8b84b" />}
                 </button>
               );
             })}
@@ -378,12 +378,12 @@ export const CopaMTScreen: React.FC = () => {
       ) : (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14, maxWidth: 680, width: '100%', margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-            <Trophy size={22} color={tournament.current_stage === 'eliminated' ? '#ef4444' : '#facc15'} />
+            <Trophy size={22} color={tournament.current_stage === 'eliminated' ? '#bb3845' : '#e8b84b'} />
             <span
               className="font-display"
               style={{
                 fontSize: 22,
-                color: tournament.current_stage === 'eliminated' ? '#fca5a5' : '#facc15',
+                color: tournament.current_stage === 'eliminated' ? '#fca5a5' : '#e8b84b',
                 letterSpacing: 1,
               }}
             >
@@ -394,7 +394,7 @@ export const CopaMTScreen: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '64vh', overflowY: 'auto', paddingRight: 4 }}>
             {tournament.bracket_json?.final && tournament.bracket_json.final.length > 0 && (
               <>
-                <div style={{ fontSize: 10, color: '#facc15', fontWeight: 700, letterSpacing: 1 }}>FINAL</div>
+                <div style={{ fontSize: 10, color: '#e8b84b', fontWeight: 700, letterSpacing: 1 }}>FINAL</div>
                 {tournament.bracket_json.final.map((slot, idx) =>
                   renderMatchRow(slot, idx, tournament.status === 'active' && tournament.current_stage === 'final')
                 )}
@@ -402,7 +402,7 @@ export const CopaMTScreen: React.FC = () => {
             )}
             {tournament.bracket_json?.semi && tournament.bracket_json.semi.length > 0 && (
               <>
-                <div style={{ fontSize: 10, color: '#38bdf8', fontWeight: 700, letterSpacing: 1 }}>SEMIFINAL</div>
+                <div style={{ fontSize: 10, color: '#258a55', fontWeight: 700, letterSpacing: 1 }}>SEMIFINAL</div>
                 {tournament.bracket_json.semi.map((slot, idx) =>
                   renderMatchRow(slot, idx, tournament.status === 'active' && tournament.current_stage === 'semi')
                 )}
@@ -410,7 +410,7 @@ export const CopaMTScreen: React.FC = () => {
             )}
             {tournament.bracket_json?.quartas && tournament.bracket_json.quartas.length > 0 && (
               <>
-                <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700, letterSpacing: 1 }}>QUARTAS DE FINAL</div>
+                <div style={{ fontSize: 10, color: '#aeb9ad', fontWeight: 700, letterSpacing: 1 }}>QUARTAS DE FINAL</div>
                 {tournament.bracket_json.quartas.map((slot, idx) =>
                   renderMatchRow(slot, idx, tournament.status === 'active' && tournament.current_stage === 'quartas')
                 )}
