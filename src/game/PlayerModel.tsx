@@ -17,6 +17,7 @@ export interface PlayerAnimState {
   isMoving: boolean;
   speedRatio: number;
   isKicking: boolean;
+  kickFoot?: 'left' | 'right';
   isThrowIn?: boolean;
   kickProgress?: number;
   isHeading?: boolean;
@@ -285,8 +286,9 @@ const GLTFCharacter: React.FC<{
             : 'GoalkeeperThrow_Overarm_Right';
     } else if (isFalling && !prevTr.fall) triggerOneShot = 'FallDown';
     else if (isHeading && !prevTr.head) triggerOneShot = 'HeaderJump';
-    else if (isKicking && !prevTr.kick) triggerOneShot = 'KickShot_Right';
-    else if (isDribbling && !prevTr.dribble) triggerOneShot = 'DribbleFeint';
+    else if (isKicking && !prevTr.kick) {
+      triggerOneShot = animStateRef?.current.kickFoot === 'left' ? 'KickShot_Left' : 'KickShot_Right';
+    } else if (isDribbling && !prevTr.dribble) triggerOneShot = 'DribbleFeint';
 
     prevTr.kick = isKicking;
     prevTr.head = isHeading;
@@ -319,7 +321,17 @@ const GLTFCharacter: React.FC<{
         oneShotRef.current !== 'FallDown' &&
         !isDive &&
         (!activeOneShot || !activeOneShot.isRunning());
-      if (finishedFall || finishedDive || finishedOther) {
+      if (finishedFall && actions['GetUpFromDive_Right']) {
+        const getUp = actions['GetUpFromDive_Right']!;
+        activeOneShot?.fadeOut(0.1);
+        getUp.reset();
+        getUp.setLoop(THREE.LoopOnce, 1);
+        getUp.clampWhenFinished = false;
+        getUp.enabled = true;
+        getUp.setEffectiveWeight(1);
+        getUp.fadeIn(0.12).play();
+        oneShotRef.current = 'GetUpFromDive_Right';
+      } else if (finishedFall || finishedDive || finishedOther) {
         activeOneShot?.fadeOut(0.14);
         oneShotRef.current = null;
         currentActionRef.current = '';

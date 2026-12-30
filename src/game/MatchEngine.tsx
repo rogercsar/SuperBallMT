@@ -79,6 +79,7 @@ interface SimPlayer {
   isMoving: boolean;
   speedRatio: number;
   kickTimer: number;
+  kickFoot: 'left' | 'right';
   gkDiveTimer: number;
   gkRecoverTimer: number;
   gkDiveDir: number;
@@ -593,6 +594,7 @@ export const MatchEngine: React.FC = () => {
         isMoving: false,
         speedRatio: 1,
         kickTimer: 0,
+        kickFoot: 'right',
         gkDiveTimer: 0,
         gkRecoverTimer: 0,
         gkDiveDir: 0,
@@ -631,6 +633,7 @@ export const MatchEngine: React.FC = () => {
         isMoving: false,
         speedRatio: 1,
         kickTimer: 0,
+        kickFoot: 'right',
         gkDiveTimer: 0,
         gkRecoverTimer: 0,
         gkDiveDir: 0,
@@ -926,6 +929,10 @@ export const MatchEngine: React.FC = () => {
     }
 
     const kIdx = playersRef.current.indexOf(player);
+    const localBallX =
+      (ballPos.current.x - player.pos.x) * Math.cos(player.rotY) -
+      (ballPos.current.z - player.pos.z) * Math.sin(player.rotY);
+    player.kickFoot = localBallX < -0.08 ? 'left' : 'right';
     const tCfgNow = useGameStore.getState().trainingConfig;
     const wasTrainingSetPiece =
       isTraining &&
@@ -3567,6 +3574,7 @@ export const MatchEngine: React.FC = () => {
         p.isMoving && !(p.isGK && p.gkDiveTimer > 0) && p.slideTimer <= 0;
       p.animState.current.speedRatio = p.speedRatio;
       p.animState.current.isKicking = p.kickTimer > 0 && !p.headerIsHead;
+      p.animState.current.kickFoot = p.kickFoot;
       p.animState.current.kickProgress = Math.max(0, Math.min(1, 1 - p.kickTimer / 0.25));
       p.animState.current.isHeading = p.headerIsHead && p.headerTimer > 0;
       p.animState.current.headProgress = Math.max(0, Math.min(1, 1 - p.headerTimer / 0.42));
