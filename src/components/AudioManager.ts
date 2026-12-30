@@ -324,37 +324,22 @@ class AudioManager {
     osc.stop(now + 0.14);
   }
 
-  playWhistle(long = false) {
-    const ctx = this.getContext();
-    const vol = this.getSfxGain() * 0.16;
-    if (!ctx || vol <= 0.001) return;
+  playWhistle(kind: boolean | 'kickoff' | 'long' | 'short' | 'stop' | 'foul' = false) {
+    const sfxVol = this.getSfxGain();
+    if (sfxVol <= 0.001) return;
 
-    const now = ctx.currentTime;
-    const dur = long ? 0.55 : 0.22;
-    const osc = ctx.createOscillator();
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    const gain = ctx.createGain();
+    const resolved =
+      kind === true ? 'long' : kind === false ? 'short' : kind;
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(2850, now);
+    const trackMap: Record<'kickoff' | 'long' | 'short' | 'stop' | 'foul', string> = {
+      kickoff: './sounds/apito/whistle-kickoff.mp3',
+      long: './sounds/apito/whistle-long.mp3',
+      short: './sounds/apito/whistle-short.mp3',
+      stop: './sounds/apito/whistle-stop.mp3',
+      foul: './sounds/apito/whistle-foul.mp3',
+    };
 
-    lfo.frequency.setValueAtTime(38, now);
-    lfoGain.gain.setValueAtTime(140, now);
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.02);
-    gain.gain.setValueAtTime(vol, now + dur - 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    lfo.start(now);
-    osc.stop(now + dur + 0.02);
-    lfo.stop(now + dur + 0.02);
+    this.playClip(trackMap[resolved], sfxVol * 0.72);
   }
 
   playMatchKickoffNarration() {

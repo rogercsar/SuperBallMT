@@ -142,7 +142,7 @@ export const MatchEngine: React.FC = () => {
     timer: number;
     spot: THREE.Vector3;
     team: 'home' | 'away';
-    type: 'lateral' | 'escanteio' | 'tiro_meta';
+    type: 'lateral' | 'escanteio' | 'tiro_meta' | 'falta';
   }>({
     active: false,
     timer: 0,
@@ -150,6 +150,7 @@ export const MatchEngine: React.FC = () => {
     team: 'home',
     type: 'lateral',
   });
+  const kickoffPauseTimerRef = useRef(0);
   const radarTickRef = useRef(0);
   const aiKickCooldownRef = useRef(0);
 
@@ -231,9 +232,17 @@ export const MatchEngine: React.FC = () => {
     setBallOwnerGlobalIdx(null);
     lastBallOwnerGlobalRef.current = null;
     useMatchStore.getState().resetMatch();
-    audioManager.playWhistle(false);
     if (!isTraining) {
+      kickoffPauseTimerRef.current = 1.8;
+      useMatchStore.getState().setEventBanner({
+        label: 'APITA O ÁRBITRO!',
+        teamShort: 'PREPARE-SE',
+        color: '#facc15',
+      });
       audioManager.playMatchKickoffNarration();
+    } else {
+      kickoffPauseTimerRef.current = 0;
+      audioManager.playWhistle('short');
     }
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -716,6 +725,7 @@ export const MatchEngine: React.FC = () => {
       camera.lookAt(lookX, 0.9, lookZ);
     } else {
       // Broadcast TV camera tracking BOTH controlled player and ball across the pitch
+      const isMobile = useGameStore.getState().deviceProfile.isMobile;
       const focusX = ctrlPlayer
         ? THREE.MathUtils.lerp(ctrlPlayer.pos.x, ballPos.current.x, 0.45)
         : ballPos.current.x;
@@ -723,13 +733,33 @@ export const MatchEngine: React.FC = () => {
         ? THREE.MathUtils.lerp(ctrlPlayer.pos.z, ballPos.current.z, 0.55)
         : ballPos.current.z;
 
-      const camTargetZ = THREE.MathUtils.clamp(focusZ * 0.78, -36, 36);
-      const camTargetX = THREE.MathUtils.clamp(-36 + focusX * 0.55, -52, -16);
-      camera.position.lerp(new THREE.Vector3(camTargetX, 21, camTargetZ), 0.10);
-      camera.lookAt(focusX * 0.65, 0.6, focusZ * 0.88);
+      const camTargetZ = THREE.MathUtils.clamp(focusZ * (isMobile ? 0.88 : 0.78), isMobile ? -44 : -36, isMobile ? 44 : 36);
+      const baseDist = isMobile ? -22 : -36;
+      const camHeight = isMobile ? 13.5 : 21;
+      const camTargetX = THREE.MathUtils.clamp(baseDist + focusX * 0.55, isMobile ? -34 : -52, isMobile ? -10 : -16);
+      camera.position.lerp(new THREE.Vector3(camTargetX, camHeight, camTargetZ), 0.12);
+      camera.lookAt(focusX * 0.68, 0.6, focusZ * 0.9);
     }
 
     if (isPaused) return;
+
+    // Pre-kickoff / post-goal whistle pause
+    if (kickoffPauseTimerRef.current > 0) {
+      kickoffPauseTimerRef.current -= dt;
+      if (ballRef.current) ballRef.current.position.copy(ballPos.current);
+      playersRef.current.forEach((p, i) => {
+        const g = playerGroupRefs.current[i];
+        if (g) {
+          g.position.copy(p.pos);
+          g.rotation.y = p.rotY;
+        }
+      });
+      if (kickoffPauseTimerRef.current <= 0) {
+        store.setEventBanner(null);
+        audioManager.playWhistle('kickoff');
+      }
+      return;
+    }
 
     // Goal celebration pause timer (keep ball physics inside the net!)
     if (goalResetTimerRef.current > 0) {
@@ -766,7 +796,12 @@ export const MatchEngine: React.FC = () => {
       if (goalResetTimerRef.current <= 0) {
         store.clearGoalBanner();
         resetPositionsForKickoff();
-        audioManager.playWhistle(false);
+        kickoffPauseTimerRef.current = 1.4;
+        store.setEventBanner({
+          label: 'SAÍDA DE BOLA',
+          teamShort: 'PREPARE-SE',
+          color: '#facc15',
+        });
       }
       return;
     }
@@ -1798,6 +1833,45 @@ export const MatchEngine: React.FC = () => {
         }
       }
 
+      // Foul detection on reckless slide tackles hitting an opponent
+      if (!isTraining && p.slideTimer > 0 && !p.isGK && stealCooldownRef.current <= 0) {
+        const victim = playersRef.current.find(
+          (opp) =>
+            opp.team !== p.team &&
+            !opp.isGK &&
+            opp.pos.distanceTo(p.pos) < 1.35 &&
+            opp.pos.distanceTo(ballPos.current) > 1.25
+        );
+        if (victim) {
+          p.slideTimer = 0;
+          dribblerIdxRef.current = null;
+          stealCooldownRef.current = 1.0;
+          audioManager.playWhistle('foul');
+          const spotX = THREE.MathUtils.clamp(victim.pos.x, -HALF_W + 2, HALF_W - 2);
+          const spotZ = THREE.MathUtils.clamp(victim.pos.z, -HALF_L + 3, HALF_L - 3);
+          const taker = playersRef.current.find((t) => t.team === victim.team && !t.isGK && t.index === 8) ?? victim;
+          taker.pos.set(spotX, 0, spotZ);
+          taker.rotY = victim.team === 'home' ? 0 : Math.PI;
+          if (victim.team === 'home') {
+            controlledIdxRef.current = taker.index;
+            setControlledIdxState(taker.index);
+          }
+          store.setEventBanner({
+            label: victim.team === 'home' ? 'FALTA • COBRE' : 'FALTA',
+            teamShort: victim.team === 'home' ? homeTeam.shortName : awayTeam.shortName,
+            color: victim.team === 'home' ? '#facc15' : '#38bdf8',
+          });
+          setPieceRef.current = {
+            active: true,
+            timer: victim.team === 'home' ? 15.0 : 1.8,
+            spot: new THREE.Vector3(spotX, BALL_RADIUS, spotZ),
+            team: victim.team,
+            type: 'falta',
+          };
+          return;
+        }
+      }
+
       if (distBall < 1.05 && ballPos.current.y < 1.25 && kickGraceTimerRef.current <= 0) {
         lastTouchTeam.current = p.team;
         lastTouchName.current = p.data.name;
@@ -1912,9 +1986,9 @@ export const MatchEngine: React.FC = () => {
       store.addGoal('away', lastTouchName.current, awayTeam.name);
       goalResetTimerRef.current = 3.2;
     } else if (!isTraining) {
-      // Match Set-Piece Rules: Lateral, Escanteio, Tiro de Meta
+      // Match Set-Piece Rules: Lateral, Escanteio, Tiro de Meta, Falta
       const triggerSetPiece = (
-        type: 'lateral' | 'escanteio' | 'tiro_meta',
+        type: 'lateral' | 'escanteio' | 'tiro_meta' | 'falta',
         team: 'home' | 'away',
         spotX: number,
         spotZ: number
@@ -1922,7 +1996,7 @@ export const MatchEngine: React.FC = () => {
         dribblerIdxRef.current = null;
         chargeRef.current.active = false;
         store.setKickPower(0);
-        audioManager.playWhistle(false);
+        audioManager.playWhistle(type === 'falta' ? 'foul' : 'stop');
 
         const taker =
           type === 'tiro_meta'
@@ -1942,7 +2016,13 @@ export const MatchEngine: React.FC = () => {
         }
 
         const baseLabel =
-          type === 'escanteio' ? 'ESCANTEIO' : type === 'tiro_meta' ? 'TIRO DE META' : 'LATERAL';
+          type === 'escanteio'
+            ? 'ESCANTEIO'
+            : type === 'tiro_meta'
+              ? 'TIRO DE META'
+              : type === 'falta'
+                ? 'FALTA'
+                : 'LATERAL';
         const label = team === 'home' ? `${baseLabel} • COBRE` : baseLabel;
         const tShort = team === 'home' ? homeTeam.shortName : awayTeam.shortName;
         store.setEventBanner({
