@@ -913,6 +913,9 @@ export const MatchEngine: React.FC = () => {
     }
 
     const kIdx = playersRef.current.indexOf(player);
+    if (isTraining) {
+      trainingAttemptStartedRef.current = true;
+    }
     const attackDirZ: 1 | -1 =
       player.team === 'home' ? homeAttackDirRef.current : homeAttackDirRef.current === 1 ? -1 : 1;
     const fatigueFactor = 0.82 + (player.stamina / 100) * 0.18;
@@ -3091,11 +3094,24 @@ export const MatchEngine: React.FC = () => {
       let moveZ = 0;
       let targetSpeed = baseSpeed;
 
+      const isTrainingSetPieceHold =
+        isTraining &&
+        !trainingAttemptStartedRef.current &&
+        (activeDrill === 'free_kick' || activeDrill === 'corner' || activeDrill === 'penalty');
+
       if (isControlled || isControlledP2) {
         const uX = isControlled ? inX : p2InX;
         const uZ = isControlled ? inZ : p2InZ;
         const uSprint = isControlled ? sprint : p2Sprint;
-        if (p.slideTimer > 0) {
+        if (isTrainingSetPieceHold && isControlled) {
+          // Lock taker at the set-piece spot until they kick/cross (allow aiming only)
+          moveX = 0;
+          moveZ = 0;
+          targetSpeed = 0;
+          if (Math.hypot(uX, uZ) > 0.05) {
+            p.rotY = Math.atan2(uX, uZ);
+          }
+        } else if (p.slideTimer > 0) {
           moveX = Math.sin(p.rotY);
           moveZ = Math.cos(p.rotY);
           targetSpeed = baseSpeed * 1.65;
@@ -3195,7 +3211,15 @@ export const MatchEngine: React.FC = () => {
           );
           let targetZ = ownGoalZ + teamAttackDir * 2.2;
 
-          if (looseInBox) {
+          if (isTraining && activeDrill === 'penalty') {
+            // In penalty drill, the goalkeeper must stay on the goal line inside the 6-yard box
+            targetX = THREE.MathUtils.clamp(
+              ballPos.current.x * 0.25,
+              -GOAL_HALF_W + 0.4,
+              GOAL_HALF_W - 0.4
+            );
+            targetZ = ownGoalZ + teamAttackDir * 0.45;
+          } else if (looseInBox) {
             targetX = THREE.MathUtils.clamp(ballPos.current.x, -20, 20);
             targetZ = ballPos.current.z;
             if (
@@ -3276,12 +3300,21 @@ export const MatchEngine: React.FC = () => {
           coverIndex,
           Math.abs(teamAttackDir * HALF_L - p.pos.z)
         );
-        const isPressing = p.team !== gkHoldingTeam && aiState === 'PRESS';
-        const isCovering = p.team !== gkHoldingTeam && aiState === 'COVER';
+        const isTrainingWallHold =
+          isTraining &&
+          !trainingAttemptStartedRef.current &&
+          (activeDrill === 'free_kick' || activeDrill === 'corner' || activeDrill === 'penalty') &&
+          p.team === 'away';
+        const isPressing = !isTrainingWallHold && p.team !== gkHoldingTeam && aiState === 'PRESS';
+        const isCovering = !isTrainingWallHold && p.team !== gkHoldingTeam && aiState === 'COVER';
         const isCpuCarrier =
           p.team === 'away' && matchMode === '1P_CPU' && dribblerIdxRef.current === idx;
 
-        if (isPressing) {
+        if (isTrainingWallHold) {
+          moveX = 0;
+          moveZ = 0;
+          targetSpeed = 0;
+        } else if (isPressing) {
           const dx = ballPos.current.x - p.pos.x;
           const dz = ballPos.current.z - p.pos.z;
           const dist = Math.hypot(dx, dz);
@@ -3736,50 +3769,54 @@ export const MatchEngine: React.FC = () => {
     const boundary = classifyBallBoundary(ballPos.current, homeAttackDirRef.current);
 
     if (boundary.kind === 'goal') {
-      dribblerIdxRef.current = null;
-      lastScorerTeamRef.current = boundary.scoringTeam;
-      replayPlaybackIdxRef.current = 0;
-      lastSkipNonceRef.current = store.skipReplayNonce;
-
-      if (isTraining) {
-        audioManager.playWhistle('short');
-        store.addGoal(boundary.scoringTeam, lastTouchName.current, homeTeam.name);
-        store.clearGoalBanner();
-
-        if (activeDrill === 'free') {
-          goalResetTimerRef.current = 1.8;
-          matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
-        } else {
-          const st = trainingStatsRef.current;
-          st.attempts += 1;
-          if (boundary.scoringTeam === 'home' && (!tChallenge || tChallenge.goalMetric === 'goals')) {
-            st.current += 1;
-          }
-          if (tChallenge && st.current >= tChallenge.targetCount) {
-            st.status = 'success';
-            gameState.completeCareerStage(tChallenge.id);
-            audioManager.playWhistle('long');
-          } else if (tChallenge?.maxAttempts && st.attempts >= tChallenge.maxAttempts) {
-            st.status = 'failed';
-            audioManager.playWhistle('stop');
-          } else {
-            trainingResetTimerRef.current = 1.2;
-          }
-          publishTrainingProgress(activeDrill, tChallenge);
-        }
+      if (isTraining && activeDrill !== 'free' && trainingResetTimerRef.current > 0) {
+        // Already scored and waiting for drill reset; do not re-trigger every frame!
       } else {
-        audioManager.playWhistle('long');
-        audioManager.playGoalRoar(boundary.scoringTeam === 'home');
-        triggerHaptic(120, 0.6, 1.0);
-        const scorerTeamName = boundary.scoringTeam === 'home' ? homeTeam.name : awayTeam.name;
-        store.addGoal(boundary.scoringTeam, lastTouchName.current, scorerTeamName);
-        emitHostEvent('goal', {
-          team: boundary.scoringTeam,
-          scorerName: lastTouchName.current,
-          teamName: scorerTeamName,
-        });
-        goalResetTimerRef.current = 8.3;
-        matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
+        dribblerIdxRef.current = null;
+        lastScorerTeamRef.current = boundary.scoringTeam;
+        replayPlaybackIdxRef.current = 0;
+        lastSkipNonceRef.current = store.skipReplayNonce;
+
+        if (isTraining) {
+          audioManager.playWhistle('short');
+          store.addGoal(boundary.scoringTeam, lastTouchName.current, homeTeam.name);
+          store.clearGoalBanner();
+
+          if (activeDrill === 'free') {
+            goalResetTimerRef.current = 1.8;
+            matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
+          } else {
+            const st = trainingStatsRef.current;
+            st.attempts += 1;
+            if (boundary.scoringTeam === 'home' && (!tChallenge || tChallenge.goalMetric === 'goals')) {
+              st.current += 1;
+            }
+            if (tChallenge && st.current >= tChallenge.targetCount) {
+              st.status = 'success';
+              gameState.completeCareerStage(tChallenge.id);
+              audioManager.playWhistle('long');
+            } else if (tChallenge?.maxAttempts && st.attempts >= tChallenge.maxAttempts) {
+              st.status = 'failed';
+              audioManager.playWhistle('stop');
+            } else {
+              trainingResetTimerRef.current = 1.2;
+            }
+            publishTrainingProgress(activeDrill, tChallenge);
+          }
+        } else {
+          audioManager.playWhistle('long');
+          audioManager.playGoalRoar(boundary.scoringTeam === 'home');
+          triggerHaptic(120, 0.6, 1.0);
+          const scorerTeamName = boundary.scoringTeam === 'home' ? homeTeam.name : awayTeam.name;
+          store.addGoal(boundary.scoringTeam, lastTouchName.current, scorerTeamName);
+          emitHostEvent('goal', {
+            team: boundary.scoringTeam,
+            scorerName: lastTouchName.current,
+            teamName: scorerTeamName,
+          });
+          goalResetTimerRef.current = 8.3;
+          matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
+        }
       }
     } else if (!isTraining) {
       if (boundary.kind === 'throw_in') {
