@@ -82,22 +82,33 @@ export const KitSelectScreen: React.FC = () => {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 8,
+          gap: 'clamp(4px, 1dvh, 8px)',
           minHeight: 0,
+          overflow: 'hidden',
           opacity: isFocused ? 1 : 0.78,
           transition: 'opacity 0.14s ease',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <TeamCrest team={team} size={32} />
-          <span className="font-display" style={{ fontSize: 18 }}>{team.name}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, maxWidth: '100%' }}>
+          <TeamCrest team={team} size={26} />
+          <span
+            className="font-display"
+            style={{
+              fontSize: 'clamp(14px, 3vw, 18px)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {team.name}
+          </span>
         </div>
 
-        <div style={{ width: '100%', flex: 1, minHeight: 0 }}>
+        <div style={{ width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}>
           <KitPreview3D kit={kit} />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(6px, 1.5vw, 12px)', flexShrink: 0 }}>
           <button
             type="button"
             aria-label="Uniforme anterior"
@@ -138,10 +149,17 @@ export const KitSelectScreen: React.FC = () => {
   };
 
   return (
-    <div className="ui-backdrop" style={{ zIndex: 25, padding: '18px 28px' }}>
-      <div style={{ textAlign: 'center' }}>
-        <h2 className="font-display" style={{ fontSize: 22, color: '#fff', letterSpacing: 1 }}>
-          UNIFORMES 3D
+    <div
+      className="ui-backdrop"
+      style={{
+        zIndex: 25,
+        padding: 'clamp(8px, 2dvh, 18px) clamp(12px, 3vw, 28px)',
+        gap: 'clamp(4px, 1dvh, 8px)',
+      }}
+    >
+      <div style={{ textAlign: 'center', flexShrink: 0 }}>
+        <h2 className="font-display" style={{ fontSize: 'clamp(18px, 3.5vw, 22px)', color: '#fff', letterSpacing: 1 }}>
+          UNIFORMES
         </h2>
       </div>
 
@@ -150,9 +168,10 @@ export const KitSelectScreen: React.FC = () => {
           flex: 1,
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
-          gap: 16,
+          gap: 'clamp(8px, 2vw, 16px)',
           minHeight: 0,
-          margin: '8px 0',
+          overflow: 'hidden',
+          margin: '2px 0',
         }}
       >
         {renderSide('home')}

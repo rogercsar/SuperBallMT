@@ -14,10 +14,11 @@ export const KitPreview3D: React.FC<{ kit: KitData }> = ({ kit }) => {
       style={{
         width: '100%',
         height: '100%',
-        minHeight: 190,
+        minHeight: 0,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
       }}
     >
       <svg
@@ -25,6 +26,8 @@ export const KitPreview3D: React.FC<{ kit: KitData }> = ({ kit }) => {
         style={{
           width: 'min(200px, 100%)',
           height: 'min(240px, 100%)',
+          maxHeight: '100%',
+          maxWidth: '100%',
           filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.65))',
         }}
         aria-label="Prévia do uniforme"
