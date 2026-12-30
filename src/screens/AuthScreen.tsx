@@ -6,36 +6,60 @@ import {
   loginUser,
   registerUser,
   resetUserPassword,
+  restoreSessionProfile,
+  UserProfile,
 } from '../services/database';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
 
 const SAVED_IDENTIFIER_KEY = 'superball_saved_identifier';
+const SAVED_REMEMBER_KEY = 'superball_remember_enabled';
+const SAVED_PROFILE_KEY = 'superball_remembered_profile';
 
-function saveIdentifier(identifier: string) {
+function saveRememberedLogin(identifier: string, profile: UserProfile) {
   try {
     const trimmed = identifier.trim();
+    localStorage.setItem(SAVED_REMEMBER_KEY, '1');
     if (trimmed) localStorage.setItem(SAVED_IDENTIFIER_KEY, trimmed);
-    else localStorage.removeItem(SAVED_IDENTIFIER_KEY);
-    // Ensure any legacy Base64 password entry is wiped
+    localStorage.setItem(SAVED_PROFILE_KEY, JSON.stringify(profile));
     localStorage.removeItem('superball_saved_auth');
   } catch {
     // ignore storage errors
   }
 }
 
-function loadIdentifier(): string {
+function saveIdentifierOnly(identifier: string) {
   try {
-    localStorage.removeItem('superball_saved_auth');
-    return localStorage.getItem(SAVED_IDENTIFIER_KEY) || '';
+    const trimmed = identifier.trim();
+    if (trimmed) localStorage.setItem(SAVED_IDENTIFIER_KEY, trimmed);
+    else localStorage.removeItem(SAVED_IDENTIFIER_KEY);
   } catch {
-    return '';
+    // ignore
   }
 }
 
-function clearIdentifier() {
+function loadRememberedState(): { enabled: boolean; identifier: string; profile: UserProfile | null } {
   try {
+    localStorage.removeItem('superball_saved_auth');
+    const flag = localStorage.getItem(SAVED_REMEMBER_KEY);
+    const enabled = flag !== '0';
+    const identifier = enabled ? localStorage.getItem(SAVED_IDENTIFIER_KEY) || '' : '';
+    let profile: UserProfile | null = null;
+    if (enabled) {
+      const raw = localStorage.getItem(SAVED_PROFILE_KEY);
+      if (raw) profile = JSON.parse(raw) as UserProfile;
+    }
+    return { enabled, identifier, profile };
+  } catch {
+    return { enabled: true, identifier: '', profile: null };
+  }
+}
+
+function clearRememberedLogin() {
+  try {
+    localStorage.setItem(SAVED_REMEMBER_KEY, '0');
     localStorage.removeItem(SAVED_IDENTIFIER_KEY);
+    localStorage.removeItem(SAVED_PROFILE_KEY);
     localStorage.removeItem('superball_saved_auth');
   } catch {
     // ignore
@@ -56,18 +80,40 @@ export const AuthScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [rememberedProfile, setRememberedProfile] = useState<UserProfile | null>(null);
   const [favoriteTeamId, setFavoriteTeamId] = useState(MT_TEAMS[0].id);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = loadIdentifier();
-    if (saved) {
-      setIdentifier(saved);
-      setRememberMe(true);
+    let active = true;
+    const saved = loadRememberedState();
+    setRememberMe(saved.enabled);
+    if (saved.identifier) setIdentifier(saved.identifier);
+    if (saved.profile) setRememberedProfile(saved.profile);
+
+    if (saved.enabled) {
+      restoreSessionProfile().then((sessionProfile) => {
+        if (!active || !sessionProfile) return;
+        saveRememberedLogin(saved.identifier || sessionProfile.username, sessionProfile);
+        setCurrentProfile(sessionProfile);
+        if (sessionProfile.favorite_team_id) selectHomeTeam(sessionProfile.favorite_team_id);
+        setScreen('TITLE');
+      });
     }
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [setCurrentProfile, selectHomeTeam, setScreen]);
+
+  const handleQuickContinue = () => {
+    if (!rememberedProfile) return;
+    audioManager.playMenuConfirm();
+    setCurrentProfile(rememberedProfile);
+    if (rememberedProfile.favorite_team_id) selectHomeTeam(rememberedProfile.favorite_team_id);
+    setScreen('TITLE');
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,8 +126,8 @@ export const AuthScreen: React.FC = () => {
       setErrorMsg(res.error || 'Erro ao entrar.');
       return;
     }
-    if (rememberMe) saveIdentifier(identifier);
-    else clearIdentifier();
+    if (rememberMe) saveRememberedLogin(identifier, res.profile);
+    else clearRememberedLogin();
     audioManager.playMenuConfirm();
     setCurrentProfile(res.profile);
     if (res.profile.favorite_team_id) selectHomeTeam(res.profile.favorite_team_id);
@@ -106,7 +152,8 @@ export const AuthScreen: React.FC = () => {
       setErrorMsg(res.error || 'Erro ao cadastrar.');
       return;
     }
-    if (rememberMe) saveIdentifier(username || email);
+    if (rememberMe) saveRememberedLogin(username || email, res.profile);
+    else clearRememberedLogin();
     audioManager.playMenuConfirm();
     setCurrentProfile(res.profile);
     selectHomeTeam(favoriteTeamId);
@@ -246,6 +293,17 @@ export const AuthScreen: React.FC = () => {
 
           {mode === 'login' && (
             <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {rememberedProfile && rememberMe && (
+                <button
+                  type="button"
+                  className="ui-pill ui-pill-primary"
+                  style={{ justifyContent: 'center', padding: '9px 14px', fontSize: 13 }}
+                  onClick={handleQuickContinue}
+                >
+                  <LogIn size={14} />
+                  <span>Continuar como {rememberedProfile.username}</span>
+                </button>
+              )}
               <input
                 type="text"
                 placeholder="Apelido ou e-mail"
@@ -253,7 +311,7 @@ export const AuthScreen: React.FC = () => {
                 onChange={(e) => {
                   const value = e.target.value;
                   setIdentifier(value);
-                  if (rememberMe) saveIdentifier(value);
+                  if (rememberMe) saveIdentifierOnly(value);
                 }}
                 autoComplete="username"
                 style={inputStyle}
@@ -277,7 +335,13 @@ export const AuthScreen: React.FC = () => {
                     onChange={(e) => {
                       const next = e.target.checked;
                       setRememberMe(next);
-                      if (!next) clearIdentifier();
+                      if (!next) {
+                        setRememberedProfile(null);
+                        clearRememberedLogin();
+                      } else {
+                        localStorage.setItem(SAVED_REMEMBER_KEY, '1');
+                        if (identifier) saveIdentifierOnly(identifier);
+                      }
                     }}
                     style={{ accentColor: '#e8b84b', width: 14, height: 14, cursor: 'pointer' }}
                   />

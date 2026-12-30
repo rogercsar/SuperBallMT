@@ -275,6 +275,34 @@ export async function registerUser(params: {
   }
 }
 
+export async function restoreSessionProfile(): Promise<UserProfile | null> {
+  if (!supabase) return null;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const user = sessionData?.session?.user;
+    if (!user) return null;
+    const { data: ownProfile } = await supabase
+      .from('profiles')
+      .select(PROFILE_PUBLIC_COLUMNS)
+      .eq('auth_user_id', user.id)
+      .maybeSingle();
+    if (ownProfile) {
+      return toPublicProfile(ownProfile as unknown as Record<string, unknown>);
+    }
+    return {
+      id: user.id,
+      username: String(user.user_metadata?.username || user.email?.split('@')[0] || 'Jogador'),
+      favorite_team_id: String(user.user_metadata?.favorite_team_id || 'coxipo'),
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      goals_scored: 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function loginUser(params: {
   identifier: string;
   password: string;
