@@ -323,6 +323,7 @@ export const MatchEngine: React.FC = () => {
   const aiKickCooldownRef = useRef(0);
   const offsideFlagClearTimerRef = useRef(0);
   const eventsTickRef = useRef(0);
+  const aimArrowRef = useRef<THREE.Group>(null);
 
   const trainingResetTimerRef = useRef(0);
   const trainingBallIdleTimerRef = useRef(0);
@@ -913,6 +914,7 @@ export const MatchEngine: React.FC = () => {
     }
 
     const kIdx = playersRef.current.indexOf(player);
+    const tCfgNow = useGameStore.getState().trainingConfig;
     if (isTraining) {
       trainingAttemptStartedRef.current = true;
     }
@@ -1040,43 +1042,58 @@ export const MatchEngine: React.FC = () => {
       ballSpinRef.current = 0;
       ballVel.current.set(_tmpDir.x * speed, 7.2 + power * 6.8, _tmpDir.z * speed);
     } else if (type === 'cross') {
-      const inAttackingWing =
-        Math.abs(player.pos.x) > 7 && player.pos.z * attackDirZ > 2;
+      const isSetPieceKick =
+        setPieceRef.current.active ||
+        (isTraining &&
+          !trainingAttemptStartedRef.current &&
+          (tCfgNow.drill === 'free_kick' || tCfgNow.drill === 'corner' || tCfgNow.drill === 'penalty'));
 
-      let bestForwardMate: SimPlayer | null = null;
-      let bestForwardScore = -Infinity;
-      playersRef.current.forEach((mate) => {
-        if (mate.team !== player.team || mate.isGK || mate.index === player.index || mate.sentOff) return;
-        const ahead = (mate.pos.z - player.pos.z) * attackDirZ;
-        if (ahead > 1 || inAttackingWing) {
-          const score = ahead + (inAttackingWing ? (11 - Math.abs(mate.pos.x)) * 2.2 : 0);
-          if (score > bestForwardScore) {
-            bestForwardScore = score;
-            bestForwardMate = mate;
+      if (isSetPieceKick) {
+        const dirX = Math.sin(player.rotY);
+        const dirZ = Math.cos(player.rotY);
+        const dist = 20 + power * 12;
+        const speed = THREE.MathUtils.clamp(dist * (0.58 + power * 0.22) * passStatMult, 14, 28);
+        ballSpinRef.current = Math.sign(player.pos.x) * -(1.6 + power * 2.2);
+        ballVel.current.set(dirX * speed, 7.6 + power * 6.0, dirZ * speed);
+      } else {
+        const inAttackingWing =
+          Math.abs(player.pos.x) > 7 && player.pos.z * attackDirZ > 2;
+
+        let bestForwardMate: SimPlayer | null = null;
+        let bestForwardScore = -Infinity;
+        playersRef.current.forEach((mate) => {
+          if (mate.team !== player.team || mate.isGK || mate.index === player.index || mate.sentOff) return;
+          const ahead = (mate.pos.z - player.pos.z) * attackDirZ;
+          if (ahead > 1 || inAttackingWing) {
+            const score = ahead + (inAttackingWing ? (11 - Math.abs(mate.pos.x)) * 2.2 : 0);
+            if (score > bestForwardScore) {
+              bestForwardScore = score;
+              bestForwardMate = mate;
+            }
           }
+        });
+
+        const boxZ = attackDirZ * (HALF_L - 8.5);
+        let tx = inAttackingWing ? 0 : THREE.MathUtils.clamp(player.pos.x * 0.35, -12, 12);
+        let tz = inAttackingWing
+          ? boxZ
+          : THREE.MathUtils.clamp(player.pos.z + attackDirZ * 24, -HALF_L + 6, HALF_L - 6);
+
+        if (bestForwardMate) {
+          const mate = bestForwardMate as SimPlayer;
+          tx = mate.pos.x * (inAttackingWing ? 0.45 : 0.85);
+          tz = THREE.MathUtils.clamp(mate.pos.z + attackDirZ * 3.2, -HALF_L + 5.5, HALF_L - 5.5);
         }
-      });
 
-      const boxZ = attackDirZ * (HALF_L - 8.5);
-      let tx = inAttackingWing ? 0 : THREE.MathUtils.clamp(player.pos.x * 0.35, -12, 12);
-      let tz = inAttackingWing
-        ? boxZ
-        : THREE.MathUtils.clamp(player.pos.z + attackDirZ * 24, -HALF_L + 6, HALF_L - 6);
+        _tmpDir.set(tx - ballPos.current.x, 0, tz - ballPos.current.z);
+        const dist = Math.max(4, _tmpDir.length());
+        _tmpDir.normalize();
+        const speed = THREE.MathUtils.clamp(dist * (0.56 + power * 0.24) * passStatMult, 14, 27);
 
-      if (bestForwardMate) {
-        const mate = bestForwardMate as SimPlayer;
-        tx = mate.pos.x * (inAttackingWing ? 0.45 : 0.85);
-        tz = THREE.MathUtils.clamp(mate.pos.z + attackDirZ * 3.2, -HALF_L + 5.5, HALF_L - 5.5);
+        player.rotY = Math.atan2(_tmpDir.x, _tmpDir.z);
+        ballSpinRef.current = inAttackingWing ? Math.sign(player.pos.x) * -(2.4 + power * 2.8) : 0;
+        ballVel.current.set(_tmpDir.x * speed, 7.8 + power * 6.2, _tmpDir.z * speed);
       }
-
-      _tmpDir.set(tx - ballPos.current.x, 0, tz - ballPos.current.z);
-      const dist = Math.max(4, _tmpDir.length());
-      _tmpDir.normalize();
-      const speed = THREE.MathUtils.clamp(dist * (0.56 + power * 0.24) * passStatMult, 14, 27);
-
-      player.rotY = Math.atan2(_tmpDir.x, _tmpDir.z);
-      ballSpinRef.current = inAttackingWing ? Math.sign(player.pos.x) * -(2.4 + power * 2.8) : 0;
-      ballVel.current.set(_tmpDir.x * speed, 7.8 + power * 6.2, _tmpDir.z * speed);
     } else {
       // Driven Shot using unified gravity solver and natural stat/stamina dispersion
       const targetZ = attackDirZ * HALF_L;
@@ -1087,7 +1104,18 @@ export const MatchEngine: React.FC = () => {
         player.index === controlledAwayIdxRef.current;
 
       let aimSide = (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 1.7;
-      if (isHumanP1) {
+      const isSetPieceShot =
+        setPieceRef.current.active ||
+        (isTraining &&
+          !trainingAttemptStartedRef.current &&
+          (useGameStore.getState().trainingConfig.drill === 'free_kick' ||
+            useGameStore.getState().trainingConfig.drill === 'penalty'));
+      if (isSetPieceShot && (isHumanP1 || isHumanP2)) {
+        const distToGoalZ = Math.max(4, Math.abs(targetZ - ballPos.current.z));
+        const projectedX =
+          ballPos.current.x + Math.tan(THREE.MathUtils.clamp(Math.sin(player.rotY), -0.75, 0.75)) * distToGoalZ;
+        aimSide = THREE.MathUtils.clamp(projectedX / GOAL_HALF_W, -1.05, 1.05);
+      } else if (isHumanP1) {
         aimSide =
           Math.abs(aimInputRef.current.aimSide) > 0.08
             ? THREE.MathUtils.clamp(aimInputRef.current.aimSide, -1, 1)
@@ -1805,6 +1833,21 @@ export const MatchEngine: React.FC = () => {
     const tChallenge = isTraining ? getTrainingChallengeById(tConfig.careerStageId) : null;
     const activeDrill: TrainingDrillType = isTraining ? tConfig.drill : 'free';
 
+      if (aimArrowRef.current) {
+        const showTrainingAim =
+          isTraining &&
+          !trainingAttemptStartedRef.current &&
+          (activeDrill === 'free_kick' || activeDrill === 'corner' || activeDrill === 'penalty');
+        if (showTrainingAim) {
+          const takerP = playersRef.current[controlledIdxRef.current];
+          aimArrowRef.current.visible = true;
+          aimArrowRef.current.position.set(ballPos.current.x, 0.1, ballPos.current.z);
+          aimArrowRef.current.rotation.set(0, takerP ? takerP.rotY : 0, 0);
+        } else {
+          aimArrowRef.current.visible = false;
+        }
+      }
+
     if (isTraining && trainingResetTimerRef.current > 0) {
       trainingResetTimerRef.current -= dt;
       if (trainingResetTimerRef.current <= 0 && trainingStatsRef.current.status === 'playing') {
@@ -2101,6 +2144,12 @@ export const MatchEngine: React.FC = () => {
               sp.type === 'lateral'
                 ? clampThrowInRotation(rawAngle, sp.spot.x)
                 : rawAngle;
+          }
+
+          if (aimArrowRef.current) {
+            aimArrowRef.current.visible = true;
+            aimArrowRef.current.position.set(ballPos.current.x, 0.1, ballPos.current.z);
+            aimArrowRef.current.rotation.set(0, taker.rotY, 0);
           }
 
           if (
@@ -4001,6 +4050,16 @@ export const MatchEngine: React.FC = () => {
   return (
     <group>
       <BallMesh ref={ballRef} />
+      <group ref={aimArrowRef} visible={false}>
+        <mesh position={[0, 0, 1.8]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.06, 0.06, 2.6, 8]} />
+          <meshBasicMaterial color="#e8b84b" transparent opacity={0.85} />
+        </mesh>
+        <mesh position={[0, 0, 3.3]} rotation={[Math.PI / 2, 0, 0]}>
+          <coneGeometry args={[0.24, 0.65, 10]} />
+          <meshBasicMaterial color="#facc15" transparent opacity={0.95} />
+        </mesh>
+      </group>
       {!isTraining && (
         <Officials
           ballPosRef={ballPos}
