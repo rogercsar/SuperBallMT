@@ -804,27 +804,79 @@ export const MatchEngine: React.FC = () => {
       }
 
       if (goalResetTimerRef.current > 5.8) {
-        // Phase 1: Scorer Celebration Run toward corner flag!
+        // Phase 1: Scorer celebrates, conceding GK lands & walks sadly back to goal, opponents walk head-down
         const scorer = playersRef.current[lastTouchIdxRef.current];
-        if (scorer) {
-          const cornerX = (scorer.pos.x >= 0 ? 1 : -1) * (HALF_W - 4);
-          const cornerZ = scorer.team === 'home' ? HALF_L - 4 : -HALF_L + 4;
-          const dx = cornerX - scorer.pos.x;
-          const dz = cornerZ - scorer.pos.z;
-          const d = Math.hypot(dx, dz);
-          if (d > 0.6) {
-            scorer.pos.x += (dx / d) * 8.2 * dt;
-            scorer.pos.z += (dz / d) * 8.2 * dt;
-            scorer.rotY = Math.atan2(dx, dz);
-            scorer.isMoving = true;
-            scorer.animState.current.isMoving = true;
-            scorer.animState.current.speedRatio = 1.35;
+        const cornerX = scorer ? (scorer.pos.x >= 0 ? 1 : -1) * (HALF_W - 4) : HALF_W - 4;
+        const cornerZ =
+          (scorer?.team ?? lastScorerTeamRef.current) === 'home' ? HALF_L - 4 : -HALF_L + 4;
+
+        playersRef.current.forEach((p, idx) => {
+          const g = playerGroupRefs.current[idx];
+          if (p.gkDiveTimer > 0) {
+            p.gkDiveTimer = Math.max(0, p.gkDiveTimer - dt);
           }
-          const g = playerGroupRefs.current[lastTouchIdxRef.current];
+          p.slideTimer = 0;
+
+          let sadBow = 0;
+          if (idx === lastTouchIdxRef.current) {
+            // Scorer sprints to corner
+            const dx = cornerX - p.pos.x;
+            const dz = cornerZ - p.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.6) {
+              p.pos.x += (dx / d) * 8.2 * dt;
+              p.pos.z += (dz / d) * 8.2 * dt;
+              p.rotY = Math.atan2(dx, dz);
+              p.isMoving = true;
+              p.animState.current.isMoving = true;
+              p.animState.current.speedRatio = 1.35;
+            }
+          } else if (p.team === lastScorerTeamRef.current && !p.isGK && scorer) {
+            // Teammates run toward scorer
+            const dx = scorer.pos.x - p.pos.x;
+            const dz = scorer.pos.z - p.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 3.0) {
+              p.pos.x += (dx / d) * 5.8 * dt;
+              p.pos.z += (dz / d) * 5.8 * dt;
+              p.rotY = Math.atan2(dx, dz);
+              p.isMoving = true;
+              p.animState.current.isMoving = true;
+              p.animState.current.speedRatio = 1.05;
+            }
+          } else if (p.team !== lastScorerTeamRef.current) {
+            // Conceding team: GK lands from dive & walks back to goal; outfielders walk head-down to midfield
+            sadBow = p.gkDiveTimer > 0 ? 0 : 0.18;
+            if (p.gkDiveTimer <= 0) {
+              const targetX = p.isGK ? 0 : p.pos.x * 0.7;
+              const targetZ = p.isGK ? (p.team === 'home' ? -HALF_L + 1.5 : HALF_L - 1.5) : 0;
+              const dx = targetX - p.pos.x;
+              const dz = targetZ - p.pos.z;
+              const d = Math.hypot(dx, dz);
+              if (d > 0.8) {
+                p.pos.x += (dx / d) * 2.4 * dt;
+                p.pos.z += (dz / d) * 2.4 * dt;
+                p.rotY = Math.atan2(dx, dz);
+                p.isMoving = true;
+                p.animState.current.isMoving = true;
+                p.animState.current.speedRatio = 0.5;
+              } else {
+                p.isMoving = false;
+                p.animState.current.isMoving = false;
+              }
+            }
+          }
+
           if (g) {
-            g.position.set(scorer.pos.x, 0, scorer.pos.z);
-            g.rotation.y = scorer.rotY;
+            const diveArc = p.isGK && p.gkDiveTimer > 0 ? Math.sin((p.gkDiveTimer / 0.55) * Math.PI) * 0.28 : 0;
+            g.position.set(p.pos.x, diveArc, p.pos.z);
+            g.rotation.y = p.rotY;
+            g.rotation.z = p.isGK && p.gkDiveTimer > 0 ? -p.gkDiveDir * 0.65 : 0;
+            g.rotation.x = sadBow;
           }
+        });
+
+        if (scorer) {
           camera.position.lerp(
             new THREE.Vector3(scorer.pos.x - 10, 4.5, scorer.pos.z - (scorer.team === 'home' ? 8 : -8)),
             0.09

@@ -209,42 +209,51 @@ export const HUD: React.FC = () => {
         </button>
       </div>
 
-      {/* Replay Skip Pill */}
+      {/* Broadcast Replay Indicator & Prominent Skip Button */}
       {replayActive && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 56,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            pointerEvents: 'auto',
-          }}
-        >
-          <span
-            className="font-display"
+        <>
+          <div
+            className="ui-fade-up"
             style={{
-              padding: '4px 12px',
+              position: 'absolute',
+              top: 14,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '5px 14px',
               borderRadius: 9999,
-              background: 'rgba(220, 38, 38, 0.85)',
-              color: '#fff',
-              fontSize: 12,
-              letterSpacing: 1.5,
+              background: 'rgba(15, 23, 42, 0.85)',
+              border: '1px solid rgba(239, 68, 68, 0.7)',
             }}
           >
-            REPLAY
-          </span>
+            <span
+              className="ui-pulse"
+              style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444' }}
+            />
+            <span className="font-display" style={{ color: '#fff', fontSize: 13, letterSpacing: 1.8 }}>
+              REPLAY DO GOL
+            </span>
+          </div>
+
           <button
             className="ui-pill ui-pill-primary"
-            style={{ padding: '5px 14px', fontSize: 12 }}
+            style={{
+              position: 'absolute',
+              bottom: 24,
+              right: 24,
+              padding: '9px 18px',
+              fontSize: 13,
+              pointerEvents: 'auto',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
+            }}
             onClick={() => triggerSkipReplay()}
           >
-            <span>Pular</span>
-            <FastForward size={13} />
+            <span>Pular Replay</span>
+            <FastForward size={15} />
           </button>
-        </div>
+        </>
       )}
 
       {/* Minimalist Floating Goal Celebration */}
