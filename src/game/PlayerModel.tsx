@@ -16,6 +16,7 @@ export interface PlayerAnimState {
   isMoving: boolean;
   speedRatio: number;
   isKicking: boolean;
+  isThrowIn?: boolean;
 }
 
 export interface PlayerModelProps {
@@ -139,6 +140,21 @@ const GLTFCharacter: React.FC<{
 
   const { actions, names } = useAnimations(gltf.animations, animGroupRef);
 
+  const armBones = useMemo(() => {
+    const list: { bone: THREE.Object3D; side: 'left' | 'right' }[] = [];
+    clonedScene.traverse((obj) => {
+      if ((obj as THREE.Bone).isBone) {
+        const n = obj.name.toLowerCase();
+        if ((n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) && (n.includes('left') || n.includes('_l') || n.includes('.l'))) {
+          list.push({ bone: obj, side: 'left' });
+        } else if ((n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) && (n.includes('right') || n.includes('_r') || n.includes('.r'))) {
+          list.push({ bone: obj, side: 'right' });
+        }
+      }
+    });
+    return list;
+  }, [clonedScene]);
+
   useEffect(() => {
     const idleName = names.find((n) => n.toLowerCase().includes('idle')) ?? names[0];
     if (idleName && actions[idleName]) {
@@ -184,6 +200,13 @@ const GLTFCharacter: React.FC<{
     if (target && actions[target] && moving) {
       actions[target]!.timeScale = Math.max(0.85, Math.min(1.6, spd));
     }
+
+    if (animStateRef?.current.isThrowIn && armBones.length > 0) {
+      armBones.forEach(({ bone, side }) => {
+        bone.rotation.x = -2.35;
+        bone.rotation.z = side === 'left' ? -0.22 : 0.22;
+      });
+    }
   });
 
   return (
@@ -217,6 +240,7 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
     const moving = animStateRef ? animStateRef.current.isMoving : isMoving;
     const spd = animStateRef ? animStateRef.current.speedRatio : speedRatio;
     const kicking = animStateRef ? animStateRef.current.isKicking : isKicking;
+    const throwing = animStateRef ? Boolean(animStateRef.current.isThrowIn) : false;
 
     if (moving) {
       phaseRef.current += dt * (8 + spd * 7);
@@ -229,10 +253,10 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
 
     if (torsoRef.current) {
       torsoRef.current.position.y = 1.02 + idleBob;
-      torsoRef.current.rotation.x = moving ? 0.12 : 0;
+      torsoRef.current.rotation.x = throwing ? -0.15 : moving ? 0.12 : 0;
     }
-    if (leftArmRef.current) leftArmRef.current.rotation.x = -swing * 0.85;
-    if (rightArmRef.current) rightArmRef.current.rotation.x = swing * 0.85;
+    if (leftArmRef.current) leftArmRef.current.rotation.x = throwing ? -2.75 : -swing * 0.85;
+    if (rightArmRef.current) rightArmRef.current.rotation.x = throwing ? -2.75 : swing * 0.85;
     if (leftLegRef.current) leftLegRef.current.rotation.x = swing;
     if (rightLegRef.current) rightLegRef.current.rotation.x = kicking ? -0.95 : -swing;
   });

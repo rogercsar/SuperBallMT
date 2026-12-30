@@ -923,6 +923,17 @@ export const MatchEngine: React.FC = () => {
 
       if (taker) {
         taker.pos.set(sp.spot.x, 0, sp.spot.z);
+        if (sp.type === 'lateral') {
+          taker.animState.current.isThrowIn = true;
+          ballPos.current.set(
+            taker.pos.x + Math.sin(taker.rotY) * 0.1,
+            1.92,
+            taker.pos.z + Math.cos(taker.rotY) * 0.1
+          );
+          if (ballRef.current) ballRef.current.position.copy(ballPos.current);
+        } else {
+          taker.animState.current.isThrowIn = false;
+        }
         if (sp.team === 'home') {
           // Allow player to aim the set piece with movement stick / keys
           const keys = keysRef.current;
@@ -1008,15 +1019,23 @@ export const MatchEngine: React.FC = () => {
             store.setEventBanner(null);
             audioManager.playWhistle(false);
 
-            // Launch set-piece kick along aimed direction
+            // Launch set-piece kick or two-handed throw-in along aimed direction
             const dirX = Math.sin(taker.rotY);
             const dirZ = Math.cos(taker.rotY);
-            taker.kickTimer = 0.28;
-            audioManager.playKick(pwr);
+            const wasThrowIn = sp.type === 'lateral';
+            taker.animState.current.isThrowIn = false;
+            taker.kickTimer = wasThrowIn ? 0 : 0.28;
+            audioManager.playKick(wasThrowIn ? 0.35 : pwr);
             lastTouchTeam.current = 'home';
             lastTouchName.current = taker.data.name;
+            const tIdx = playersRef.current.indexOf(taker);
+            if (tIdx >= 0) lastTouchIdxRef.current = tIdx;
 
-            if (relType === 'cross' || relType === 'lob_pass') {
+            if (wasThrowIn) {
+              ballPos.current.set(taker.pos.x + dirX * 0.45, 1.85, taker.pos.z + dirZ * 0.45);
+              const spd = 10 + pwr * 12;
+              ballVel.current.set(dirX * spd, 3.8 + pwr * 2.4, dirZ * spd);
+            } else if (relType === 'cross' || relType === 'lob_pass') {
               const spd = 14 + pwr * 15;
               ballVel.current.set(dirX * spd, 7.8 + pwr * 6.2, dirZ * spd);
             } else if (relType === 'shoot') {
@@ -1049,12 +1068,16 @@ export const MatchEngine: React.FC = () => {
         audioManager.playWhistle(false);
 
         if (taker) {
+          taker.animState.current.isThrowIn = false;
           const inXDir = sp.spot.x > 0 ? -1 : 1;
           const inZDir = sp.team === 'home' ? 1 : -1;
           if (sp.type === 'escanteio') {
             ballVel.current.set(inXDir * 14, 8.5, -Math.sign(sp.spot.z) * 10);
           } else if (sp.type === 'tiro_meta') {
             ballVel.current.set((Math.random() - 0.5) * 8, 7.0, inZDir * 22);
+          } else if (sp.type === 'lateral') {
+            ballPos.current.set(taker.pos.x + inXDir * 0.45, 1.85, taker.pos.z);
+            ballVel.current.set(inXDir * 11, 4.2, inZDir * 6);
           } else {
             ballVel.current.set(inXDir * 11, 2.5, inZDir * 6);
           }
