@@ -67,6 +67,7 @@ export const OptionsScreen: React.FC = () => {
         step={0.05}
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
+        onInput={(e) => onChange(parseFloat((e.target as HTMLInputElement).value))}
       />
     </div>
   );
@@ -121,7 +122,10 @@ export const OptionsScreen: React.FC = () => {
                 updateOptions({ musicVolume: v });
                 audioManager.syncAllVolumes();
               })}
-              {renderSlider('Efeitos', options.sfxVolume, (v) => updateOptions({ sfxVolume: v }))}
+              {renderSlider('Efeitos', options.sfxVolume, (v) => {
+                updateOptions({ sfxVolume: v });
+                audioManager.syncAllVolumes();
+              })}
               {renderSlider('Torcida', options.crowdVolume, (v) => {
                 updateOptions({ crowdVolume: v });
                 audioManager.syncAllVolumes();

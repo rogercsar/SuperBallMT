@@ -24,6 +24,12 @@ const GOAL_NARRATIONS_AWAY = [
 
 class AudioManager {
   private ctx: AudioContext | null = null;
+  private masterGainNode: GainNode | null = null;
+  private musicGainNode: GainNode | null = null;
+  private crowdGainNode: GainNode | null = null;
+  private sfxGainNode: GainNode | null = null;
+  private connectedElements = new WeakSet<HTMLMediaElement>();
+
   private radioAudio: HTMLAudioElement | null = null;
   private currentRadioUrl = '';
 
@@ -135,6 +141,7 @@ class AudioManager {
       this.introAudio = new Audio('./sounds/intro.mp3');
       this.introAudio.loop = true;
       this.introAudio.preload = 'auto';
+      this.routeElementToBus(this.introAudio, 'music');
     }
     this.syncMusicVolume();
     if (this.introAudio.paused) {
@@ -154,6 +161,7 @@ class AudioManager {
     if (!this.crowdLoopAudio) {
       this.crowdLoopAudio = new Audio(CROWD_LOOP_TRACKS[this.crowdLoopIdx]);
       this.crowdLoopAudio.preload = 'auto';
+      this.routeElementToBus(this.crowdLoopAudio, 'crowd');
       this.crowdLoopAudio.addEventListener('ended', () => {
         if (!this.shouldPlayCrowd || !this.crowdLoopAudio) return;
         this.crowdLoopIdx = (this.crowdLoopIdx + 1) % CROWD_LOOP_TRACKS.length;
@@ -258,31 +266,71 @@ class AudioManager {
     this.syncMusicVolume();
     if (!this.radioAudio) return;
     const { masterVolume, musicVolume } = useGameStore.getState().options;
-    this.radioAudio.volume = Math.min(1, Math.max(0, masterVolume * musicVolume));
+    const vol = Math.min(1, Math.max(0, masterVolume * musicVolume));
+    this.radioAudio.volume = vol;
+    this.radioAudio.muted = vol <= 0.005;
   }
 
   syncMusicVolume() {
-    if (!this.introAudio) return;
     const { masterVolume, musicVolume } = useGameStore.getState().options;
-    this.introAudio.volume = Math.min(1, Math.max(0, masterVolume * musicVolume * 0.65));
+    const vol = Math.min(1, Math.max(0, masterVolume * musicVolume * 0.65));
+    if (this.musicGainNode) {
+      this.musicGainNode.gain.value = vol;
+    }
+    if (this.introAudio) {
+      this.introAudio.volume = this.musicGainNode ? 1 : vol;
+      this.introAudio.muted = vol <= 0.005;
+    }
   }
 
   syncCrowdVolume() {
-    if (!this.crowdLoopAudio) return;
-    this.crowdLoopAudio.volume = Math.min(1, Math.max(0, this.getCrowdGain() * 0.42));
+    const vol = Math.min(1, Math.max(0, this.getCrowdGain() * 0.42));
+    if (this.crowdGainNode) {
+      this.crowdGainNode.gain.value = vol;
+    }
+    if (this.crowdLoopAudio) {
+      this.crowdLoopAudio.volume = this.crowdGainNode ? 1 : vol;
+      this.crowdLoopAudio.muted = vol <= 0.005;
+    }
   }
 
   syncAllVolumes() {
+    const { masterVolume, sfxVolume, crowdVolume, musicVolume } = useGameStore.getState().options;
+    if (this.masterGainNode) this.masterGainNode.gain.value = masterVolume;
+    if (this.musicGainNode) this.musicGainNode.gain.value = masterVolume * musicVolume * 0.65;
+    if (this.crowdGainNode) this.crowdGainNode.gain.value = masterVolume * crowdVolume * 0.42;
+    if (this.sfxGainNode) this.sfxGainNode.gain.value = masterVolume * sfxVolume;
     this.syncRadioVolume();
     this.syncMusicVolume();
     this.syncCrowdVolume();
   }
 
-  private playClip(src: string, volume: number, delayMs = 0) {
+  private routeElementToBus(el: HTMLMediaElement, bus: 'music' | 'crowd' | 'sfx') {
+    const ctx = this.getContext();
+    if (!ctx || this.connectedElements.has(el)) return;
+    try {
+      const src = ctx.createMediaElementSource(el);
+      const target =
+        bus === 'music'
+          ? this.musicGainNode
+          : bus === 'crowd'
+            ? this.crowdGainNode
+            : this.sfxGainNode;
+      if (target) {
+        src.connect(target);
+        this.connectedElements.add(el);
+      }
+    } catch {
+      // ignore if already connected
+    }
+  }
+
+  private playClip(src: string, volume: number, delayMs = 0, bus: 'crowd' | 'sfx' = 'sfx') {
     if (typeof window === 'undefined' || volume <= 0.01) return;
     const start = () => {
       const audio = new Audio(src);
-      audio.volume = Math.min(1, Math.max(0, volume));
+      this.routeElementToBus(audio, bus);
+      audio.volume = this.connectedElements.has(audio) ? 1 : Math.min(1, Math.max(0, volume));
       audio.play().catch(() => {});
     };
     if (delayMs > 0) {
@@ -298,6 +346,14 @@ class AudioManager {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.masterGainNode = this.ctx.createGain();
+        this.musicGainNode = this.ctx.createGain();
+        this.crowdGainNode = this.ctx.createGain();
+        this.sfxGainNode = this.ctx.createGain();
+        this.musicGainNode.connect(this.masterGainNode);
+        this.crowdGainNode.connect(this.masterGainNode);
+        this.sfxGainNode.connect(this.masterGainNode);
+        this.masterGainNode.connect(this.ctx.destination);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {

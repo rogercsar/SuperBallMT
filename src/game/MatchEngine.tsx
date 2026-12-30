@@ -1850,10 +1850,12 @@ export const MatchEngine: React.FC = () => {
           }
         }
       } else {
-        // Outfield AI: either chase ball if closest on team, or hold tactical formation shifted toward ball
+        // Outfield AI: if own GK is holding the ball, spread out toward midfield to receive!
+        const gkHoldingTeam = gkHoldRef.current?.team ?? null;
         const isChaser =
-          idx === closestAwayAI ||
-          (!homeHasBall && controlledDistToBall > 5.5 && idx === closestHomeAI && closestHomeDist < 12);
+          p.team !== gkHoldingTeam &&
+          (idx === closestAwayAI ||
+            (!homeHasBall && controlledDistToBall > 5.5 && idx === closestHomeAI && closestHomeDist < 12));
         if (isChaser) {
           const dx = ballPos.current.x - p.pos.x;
           const dz = ballPos.current.z - p.pos.z;
@@ -1874,9 +1876,16 @@ export const MatchEngine: React.FC = () => {
             aiKickCooldownRef.current = 0.65;
           }
         } else {
-          // Tactical positioning with hysteresis to avoid 1-frame start/stop jitter
-          const anchorX = p.roleX * (HALF_W * 0.84) + ballPos.current.x * 0.22;
-          const anchorZ = p.roleZ * (HALF_L * 0.82) + ballPos.current.z * 0.38;
+          // Tactical positioning (spread wide & push out of own box when GK holds ball)
+          const ownGkHolding = gkHoldingTeam === p.team;
+          const anchorX = ownGkHolding
+            ? p.roleX * (HALF_W * 0.92)
+            : p.roleX * (HALF_W * 0.84) + ballPos.current.x * 0.22;
+          const anchorZ = ownGkHolding
+            ? p.team === 'home'
+              ? Math.max(-22, p.roleZ * (HALF_L * 0.72) + 14)
+              : Math.min(22, p.roleZ * (HALF_L * 0.72) - 14)
+            : p.roleZ * (HALF_L * 0.82) + ballPos.current.z * 0.38;
           const clampedX = THREE.MathUtils.clamp(anchorX, -HALF_W + 2, HALF_W - 2);
           const clampedZ = THREE.MathUtils.clamp(anchorZ, -HALF_L + 3, HALF_L - 3);
           const dx = clampedX - p.pos.x;
