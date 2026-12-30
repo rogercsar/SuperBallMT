@@ -33,21 +33,7 @@ export const TitleScreen: React.FC = () => {
       }}
     >
       <div className="ui-fade-up" style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 12, letterSpacing: 4, color: '#4ade80', fontWeight: 700 }}>
-          FUTEBOL AMADOR DE MATO GROSSO
-        </div>
-        <h1
-          className="font-display"
-          style={{
-            fontSize: 'clamp(3.8rem, 9vw, 6.8rem)',
-            lineHeight: 0.9,
-            color: '#f8fafc',
-            textShadow: '0 6px 28px rgba(0, 0, 0, 0.75)',
-            marginTop: 6,
-          }}
-        >
-          SUPERBALL <span style={{ color: '#facc15' }}>MT</span>
-        </h1>
+        <img src="/images/logo.png" alt="Superball MT - Futebol Amador" style={{ width: 'min(76vw, 520px)', maxHeight: '58dvh', objectFit: 'contain', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,0.65))' }} />
       </div>
 
       <div className="ui-pulse">

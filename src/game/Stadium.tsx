@@ -28,6 +28,33 @@ function makeSponsorTexture(text: string, bg: string, fg: string): THREE.CanvasT
   return tex;
 }
 
+function makeBrandSponsorTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#064e3b';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  const logo = new Image();
+  logo.onload = () => {
+    ctx.drawImage(logo, 10, 5, 86, 86);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 42px "Russo One", Impact, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SUPERBALL MT', 304, 48);
+    texture.needsUpdate = true;
+  };
+  logo.src = '/images/logo.png';
+  texture.anisotropy = 4;
+  return texture;
+}
+
 const FloodlightTower: React.FC<{ x: number; z: number; towerColor: string }> = ({
   x,
   z,
@@ -57,24 +84,26 @@ export const Stadium: React.FC = () => {
     () => theme.sponsors.map((s) => makeSponsorTexture(s.text, s.bg, s.fg)),
     [theme]
   );
+  const brandSponsorTexture = useMemo(() => makeBrandSponsorTexture(), []);
 
   useEffect(() => {
     return () => {
       sponsorTextures.forEach((t) => t.dispose());
+      brandSponsorTexture.dispose();
     };
-  }, [sponsorTextures]);
+  }, [sponsorTextures, brandSponsorTexture]);
 
   const boardPositions = useMemo(() => {
-    const items: Array<{ x: number; z: number; rotY: number; texIdx: number }> = [];
+    const items: Array<{ x: number; z: number; rotY: number; texIdx: number; useLogo: boolean }> = [];
     for (let i = 0; i < 8; i++) {
       const z = -HALF_L + 7 + i * 12.2;
-      items.push({ x: -HALF_W - 4.2, z, rotY: Math.PI / 2, texIdx: i % sponsorTextures.length });
-      items.push({ x: HALF_W + 4.2, z, rotY: -Math.PI / 2, texIdx: (i + 2) % sponsorTextures.length });
+      items.push({ x: -HALF_W - 4.2, z, rotY: Math.PI / 2, texIdx: i % sponsorTextures.length, useLogo: i % 4 === 1 });
+      items.push({ x: HALF_W + 4.2, z, rotY: -Math.PI / 2, texIdx: (i + 2) % sponsorTextures.length, useLogo: i % 4 === 2 });
     }
     for (let i = 0; i < 5; i++) {
       const x = -HALF_W + 7 + i * 12.5;
-      items.push({ x, z: -HALF_L - 4.2, rotY: 0, texIdx: (i + 1) % sponsorTextures.length });
-      items.push({ x, z: HALF_L + 4.2, rotY: Math.PI, texIdx: (i + 3) % sponsorTextures.length });
+      items.push({ x, z: -HALF_L - 4.2, rotY: 0, texIdx: (i + 1) % sponsorTextures.length, useLogo: i === 1 });
+      items.push({ x, z: HALF_L + 4.2, rotY: Math.PI, texIdx: (i + 3) % sponsorTextures.length, useLogo: i === 3 });
     }
     return items;
   }, [sponsorTextures.length]);
@@ -91,7 +120,7 @@ export const Stadium: React.FC = () => {
       {boardPositions.map((b, idx) => (
         <mesh key={`${theme.id}-${idx}`} position={[b.x, 0.75, b.z]} rotation={[0, b.rotY, 0]}>
           <boxGeometry args={[10.5, 1.35, 0.25]} />
-          <meshStandardMaterial map={sponsorTextures[b.texIdx]} roughness={0.4} />
+          <meshStandardMaterial map={b.useLogo ? brandSponsorTexture : sponsorTextures[b.texIdx]} roughness={0.4} />
         </mesh>
       ))}
 

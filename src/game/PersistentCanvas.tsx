@@ -88,7 +88,7 @@ export const PersistentCanvas: React.FC = () => {
           </div>
         )}
         <Canvas
-          shadows={graphicsQuality !== 'low'}
+          shadows
           dpr={
             isMobile
               ? graphicsQuality === 'high'
@@ -126,9 +126,9 @@ export const PersistentCanvas: React.FC = () => {
             position={[35, 55, 25]}
             intensity={sky.sunIntensity}
             color={sky.sunColor}
-            castShadow={graphicsQuality !== 'low'}
-            shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : isMobile ? 512 : 1024}
-            shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : isMobile ? 512 : 1024}
+            castShadow
+            shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : graphicsQuality === 'medium' ? 1024 : 512}
+            shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : graphicsQuality === 'medium' ? 1024 : 512}
             shadow-camera-left={-44}
             shadow-camera-right={44}
             shadow-camera-top={56}

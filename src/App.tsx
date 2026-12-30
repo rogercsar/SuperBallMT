@@ -18,6 +18,7 @@ import { KitSelectScreen } from './screens/KitSelectScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { PauseScreen } from './screens/PauseScreen';
 import { PostMatchScreen } from './screens/PostMatchScreen';
+import { HalfTimeScreen } from './screens/HalfTimeScreen';
 
 export const App: React.FC = () => {
   const screen = useGameStore((s) => s.screen);
@@ -55,6 +56,7 @@ export const App: React.FC = () => {
       {screen === 'KIT_SELECT' && <KitSelectScreen />}
       {screen === 'LOADING' && <LoadingScreen />}
       {(screen === 'MATCH' || screen === 'TRAINING') && <HUD />}
+      {screen === 'MATCH' && <HalfTimeScreen />}
       {screen === 'PAUSE' && <PauseScreen />}
       {screen === 'POST_MATCH' && <PostMatchScreen />}
 

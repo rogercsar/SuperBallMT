@@ -41,6 +41,8 @@ export const TeamManagementScreen: React.FC = () => {
   const activePlayScreen = useGameStore((s) => s.activePlayScreen);
   const homeSubsUsed = useMatchStore((s) => s.homeSubsUsed);
   const awaySubsUsed = useMatchStore((s) => s.awaySubsUsed);
+  const isHalfTime = useMatchStore((s) => s.isHalfTime);
+  const setHalfTime = useMatchStore((s) => s.setHalfTime);
   const recordSubstitution = useMatchStore((s) => s.recordSubstitution);
 
   const [tab, setTab] = useState<StrategyTab>('escalacao');
@@ -53,7 +55,7 @@ export const TeamManagementScreen: React.FC = () => {
   const remoteReady = useP2PStore((s) => s.remoteReady);
   const isP2P = p2pStatus === 'connected';
 
-  const isFromPause = returnScreen === 'PAUSE';
+  const isFromPause = returnScreen === 'PAUSE' || (returnScreen === 'MATCH' && isHalfTime);
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
 
@@ -78,7 +80,7 @@ export const TeamManagementScreen: React.FC = () => {
       if (e.code === 'Escape') {
         e.preventDefault();
         audioManager.playMenuClick();
-        if (isFromPause) setScreen('PAUSE');
+        if (isFromPause) setScreen(returnScreen === 'PAUSE' ? 'PAUSE' : 'MATCH');
         else if (returnScreen === 'MAIN_MENU') setScreen('MAIN_MENU');
         else setScreen('TEAM_SELECT');
       }
@@ -555,7 +557,7 @@ export const TeamManagementScreen: React.FC = () => {
           className="ui-pill"
           onClick={() => {
             audioManager.playMenuClick();
-            if (isFromPause) setScreen('PAUSE');
+            if (isFromPause) setScreen(returnScreen === 'PAUSE' ? 'PAUSE' : 'MATCH');
             else if (returnScreen === 'MAIN_MENU') setScreen('MAIN_MENU');
             else setScreen('TEAM_SELECT');
           }}
@@ -584,6 +586,7 @@ export const TeamManagementScreen: React.FC = () => {
               if (isP2P && !isFromPause) {
                 p2pManager.setLocalReady(!localReady);
               } else {
+                if (isHalfTime) setHalfTime(false);
                 setScreen(isFromPause ? activePlayScreen : 'LOADING');
               }
             }}

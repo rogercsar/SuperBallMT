@@ -18,16 +18,30 @@ export function createSeededRng(seed: number): () => number {
  * Separates overlapping players gently in the XZ plane.
  */
 export function separatePlayers(
-  players: Array<{ pos: { x: number; z: number }; isGK?: boolean; hidden?: boolean }>,
-  minRadius = 0.85
+  players: Array<{
+    pos: { x: number; z: number };
+    isGK?: boolean;
+    hidden?: boolean;
+    sentOff?: boolean;
+    team?: 'home' | 'away';
+    index?: number;
+  }>,
+  minRadius = 0.85,
+  training = false
 ): void {
   const n = players.length;
   for (let i = 0; i < n; i++) {
     const a = players[i];
-    if (a.hidden) continue;
+    if (
+      a.hidden || a.sentOff ||
+      (training && ((a.team === 'away' && !a.isGK) || (a.team === 'home' && (a.index ?? -1) < 8)))
+    ) continue;
     for (let j = i + 1; j < n; j++) {
       const b = players[j];
-      if (b.hidden) continue;
+      if (
+        b.hidden || b.sentOff ||
+        (training && ((b.team === 'away' && !b.isGK) || (b.team === 'home' && (b.index ?? -1) < 8)))
+      ) continue;
       const dx = b.pos.x - a.pos.x;
       const dz = b.pos.z - a.pos.z;
       const distSq = dx * dx + dz * dz;

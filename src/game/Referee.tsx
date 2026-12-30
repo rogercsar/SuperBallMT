@@ -4,6 +4,13 @@ import * as THREE from 'three';
 import { PlayerAnimState, PlayerModel } from './PlayerModel';
 import { HALF_L, HALF_W } from './Pitch';
 import { useMatchStore } from '../store/matchStore';
+import {
+  getNearestTeamToBall,
+  getSecondLastDefenderZ,
+  updateRefereeTarget,
+} from './ai/RefereeAI';
+import type { TacticalActor } from './ai/TacticalAI';
+import { lerpAngle } from './sim/math';
 
 const REFEREE_KIT = {
   shirt: '#0f172a',
@@ -25,10 +32,21 @@ const LINESMAN_KIT = {
 
 interface OfficialsProps {
   ballPosRef: React.MutableRefObject<THREE.Vector3>;
+  ballVelRef: React.MutableRefObject<THREE.Vector3>;
+  players: readonly TacticalActor[];
+  ballOwnerIndexRef?: React.MutableRefObject<number | null>;
+  homeAttackDirRef?: React.MutableRefObject<1 | -1>;
   isPaused: boolean;
 }
 
-export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) => {
+export const Officials: React.FC<OfficialsProps> = ({
+  ballPosRef,
+  ballVelRef,
+  players,
+  ballOwnerIndexRef,
+  homeAttackDirRef,
+  isPaused,
+}) => {
   const refGroup = useRef<THREE.Group>(null);
   const line1Group = useRef<THREE.Group>(null);
   const line2Group = useRef<THREE.Group>(null);
@@ -38,65 +56,104 @@ export const Officials: React.FC<OfficialsProps> = ({ ballPosRef, isPaused }) =>
   const refAnim = useRef<PlayerAnimState>({ isMoving: false, speedRatio: 1, isKicking: false });
   const line1Anim = useRef<PlayerAnimState>({ isMoving: false, speedRatio: 1, isKicking: false });
   const line2Anim = useRef<PlayerAnimState>({ isMoving: false, speedRatio: 1, isKicking: false });
+  const refereeTarget = useRef({ x: 0, z: 0 });
 
   useFrame((_, delta) => {
     if (isPaused) return;
     const dt = Math.min(delta, 0.05);
     const ball = ballPosRef.current;
+    const ballVel = ballVelRef.current;
     const flagSide = useMatchStore.getState().offsideFlagSide;
+    const attackingTeam = getNearestTeamToBall(
+      players,
+      ball.x,
+      ball.z,
+      ballOwnerIndexRef?.current ?? -1
+    );
+    const homeAttackDir = homeAttackDirRef?.current ?? 1;
+    const attackDir: 1 | -1 = attackingTeam === 'home'
+      ? homeAttackDir
+      : homeAttackDir === 1
+        ? -1
+        : 1;
+    const defendingTeam = attackingTeam === 'home' ? 'away' : 'home';
+    const offsideLineZ = Math.max(
+      -HALF_L + 1,
+      Math.min(HALF_L - 1, getSecondLastDefenderZ(players, defendingTeam, attackDir))
+    );
 
     if (refGroup.current) {
-      const targetX = THREE.MathUtils.clamp(
-        ball.x + (ball.x > 0 ? -7 : 7),
-        -HALF_W + 3,
-        HALF_W - 3
+      const position = refGroup.current.position;
+      updateRefereeTarget(
+        players,
+        ball.x,
+        ball.z,
+        ballVel.x,
+        ballVel.z,
+        position.x,
+        position.z,
+        refereeTarget.current
       );
-      const targetZ = THREE.MathUtils.clamp(ball.z - 6, -HALF_L + 4, HALF_L - 4);
-      const pos = refGroup.current.position;
-      const dx = targetX - pos.x;
-      const dz = targetZ - pos.z;
+      const dx = refereeTarget.current.x - position.x;
+      const dz = refereeTarget.current.z - position.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.6) {
         const speed = Math.min(5.8, dist * 2.0);
-        pos.x += (dx / dist) * speed * dt;
-        pos.z += (dz / dist) * speed * dt;
-        refGroup.current.rotation.y = Math.atan2(dx, dz);
+        position.x += (dx / dist) * speed * dt;
+        position.z += (dz / dist) * speed * dt;
+        refGroup.current.rotation.y = lerpAngle(
+          refGroup.current.rotation.y,
+          Math.atan2(dx, dz),
+          1 - Math.exp(-10 * dt)
+        );
         refAnim.current.isMoving = true;
         refAnim.current.speedRatio = speed / 5.5;
       } else {
-        refGroup.current.rotation.y = Math.atan2(ball.x - pos.x, ball.z - pos.z);
+        refGroup.current.rotation.y = lerpAngle(
+          refGroup.current.rotation.y,
+          Math.atan2(ball.x - position.x, ball.z - position.z),
+          1 - Math.exp(-8 * dt)
+        );
         refAnim.current.isMoving = false;
       }
     }
 
     if (line1Group.current) {
-      const targetZ = THREE.MathUtils.clamp(ball.z, -HALF_L + 1, 0);
+      const targetZ = offsideLineZ;
       const pos = line1Group.current.position;
       const dz = targetZ - pos.z;
       if (Math.abs(dz) > 0.35) {
-        const speed = Math.min(6.2, Math.abs(dz) * 2.8);
+        const speed = Math.min(9.5, Math.abs(dz) * 3.5);
         pos.z += Math.sign(dz) * speed * dt;
-        line1Group.current.rotation.y = dz > 0 ? 0 : Math.PI;
+        line1Group.current.rotation.y = lerpAngle(
+          line1Group.current.rotation.y,
+          dz > 0 ? 0 : Math.PI,
+          1 - Math.exp(-8 * dt)
+        );
         line1Anim.current.isMoving = true;
-        line1Anim.current.speedRatio = speed / 5.5;
+        line1Anim.current.speedRatio = speed / 8;
       } else {
-        line1Group.current.rotation.y = Math.PI / 2;
+        line1Group.current.rotation.y = lerpAngle(line1Group.current.rotation.y, Math.PI / 2, 1 - Math.exp(-8 * dt));
         line1Anim.current.isMoving = false;
       }
     }
 
     if (line2Group.current) {
-      const targetZ = THREE.MathUtils.clamp(ball.z, 0, HALF_L - 1);
+      const targetZ = offsideLineZ;
       const pos = line2Group.current.position;
       const dz = targetZ - pos.z;
       if (Math.abs(dz) > 0.35) {
-        const speed = Math.min(6.2, Math.abs(dz) * 2.8);
+        const speed = Math.min(9.5, Math.abs(dz) * 3.5);
         pos.z += Math.sign(dz) * speed * dt;
-        line2Group.current.rotation.y = dz > 0 ? 0 : Math.PI;
+        line2Group.current.rotation.y = lerpAngle(
+          line2Group.current.rotation.y,
+          dz > 0 ? 0 : Math.PI,
+          1 - Math.exp(-8 * dt)
+        );
         line2Anim.current.isMoving = true;
-        line2Anim.current.speedRatio = speed / 5.5;
+        line2Anim.current.speedRatio = speed / 8;
       } else {
-        line2Group.current.rotation.y = -Math.PI / 2;
+        line2Group.current.rotation.y = lerpAngle(line2Group.current.rotation.y, -Math.PI / 2, 1 - Math.exp(-8 * dt));
         line2Anim.current.isMoving = false;
       }
     }

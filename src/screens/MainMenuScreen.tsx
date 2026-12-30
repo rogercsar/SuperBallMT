@@ -114,9 +114,7 @@ export const MainMenuScreen: React.FC = () => {
     <div className="ui-backdrop-left" style={{ zIndex: 25, padding: '24px 36px' }}>
       {/* Clean Floating Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div className="font-display" style={{ fontSize: 26, color: '#fff', letterSpacing: 1 }}>
-          SUPERBALL <span style={{ color: '#facc15' }}>MT</span>
-        </div>
+        <img src="/images/logo.png" alt="Superball MT" style={{ width: 150, height: 66, objectFit: 'contain' }} />
 
         <button
           onClick={() => {

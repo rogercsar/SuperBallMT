@@ -14,7 +14,9 @@ const SAVED_IDENTIFIER_KEY = 'superball_saved_identifier';
 
 function saveIdentifier(identifier: string) {
   try {
-    localStorage.setItem(SAVED_IDENTIFIER_KEY, identifier.trim());
+    const trimmed = identifier.trim();
+    if (trimmed) localStorage.setItem(SAVED_IDENTIFIER_KEY, trimmed);
+    else localStorage.removeItem(SAVED_IDENTIFIER_KEY);
     // Ensure any legacy Base64 password entry is wiped
     localStorage.removeItem('superball_saved_auth');
   } catch {
@@ -188,16 +190,14 @@ export const AuthScreen: React.FC = () => {
   );
 
   return (
-    <div className="ui-backdrop" style={{ zIndex: 35, padding: '24px 20px' }}>
-      <div style={{ textAlign: 'center' }}>
-        <h2 className="font-display" style={{ fontSize: 28, color: '#facc15', letterSpacing: 2 }}>
-          SUPERBALL MT
-        </h2>
+    <div className="ui-backdrop auth-screen" style={{ zIndex: 35, padding: '24px 20px' }}>
+      <div className="auth-logo" style={{ textAlign: 'center', flexShrink: 0 }}>
+        <img src="/images/logo.png" alt="Superball MT - Futebol Amador" style={{ width: 'min(80vw, 360px)', height: 170, objectFit: 'contain' }} />
       </div>
 
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
+      <div className="auth-content" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
         <div
-          className="ui-surface ui-fade-up"
+          className="ui-surface ui-fade-up auth-card"
           style={{
             width: 'min(400px, 92vw)',
             padding: '22px 24px',
@@ -250,7 +250,11 @@ export const AuthScreen: React.FC = () => {
                 type="text"
                 placeholder="Apelido ou e-mail"
                 value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setIdentifier(value);
+                  if (rememberMe) saveIdentifier(value);
+                }}
                 autoComplete="username"
                 style={inputStyle}
                 required
@@ -403,7 +407,7 @@ export const AuthScreen: React.FC = () => {
         </div>
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 11, color: '#64748b' }}>© 2026 KODEI SISTEMAS</div>
+      <div className="auth-footer" style={{ textAlign: 'center', fontSize: 11, color: '#64748b' }}>© 2026 KODEI SISTEMAS</div>
     </div>
   );
 };

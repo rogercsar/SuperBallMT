@@ -44,6 +44,7 @@ interface MatchState {
   elapsedSeconds: number;
   stoppageMinutes: number;
   half: MatchHalf;
+  isHalfTime: boolean;
   homeSubsUsed: number;
   awaySubsUsed: number;
   sentOffKeys: string[];
@@ -87,6 +88,7 @@ interface MatchState {
   recordPossession: (team: 'home' | 'away') => void;
   recordSubstitution: (team: 'home' | 'away') => void;
   setElapsedSeconds: (seconds: number, half?: MatchHalf, stoppageMinutes?: number) => void;
+  setHalfTime: (active: boolean) => void;
   setPenalties: (penalties: PenaltyState | null) => void;
   setReplayActive: (active: boolean) => void;
   triggerSkipReplay: () => void;
@@ -122,6 +124,7 @@ export const useMatchStore = create<MatchState>((set) => ({
   elapsedSeconds: 0,
   stoppageMinutes: 0,
   half: 1,
+  isHalfTime: false,
   homeSubsUsed: 0,
   awaySubsUsed: 0,
   sentOffKeys: [],
@@ -147,6 +150,7 @@ export const useMatchStore = create<MatchState>((set) => ({
       elapsedSeconds: 0,
       stoppageMinutes: 0,
       half: 1,
+      isHalfTime: false,
       homeSubsUsed: 0,
       awaySubsUsed: 0,
       sentOffKeys: [],
@@ -270,6 +274,8 @@ export const useMatchStore = create<MatchState>((set) => ({
         stoppageMinutes: nextStop,
       };
     }),
+
+  setHalfTime: (isHalfTime) => set({ isHalfTime }),
 
   setPenalties: (penalties) => set({ penalties }),
   setReplayActive: (replayActive) => set({ replayActive }),

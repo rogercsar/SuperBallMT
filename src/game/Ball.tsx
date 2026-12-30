@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo } from 'react';
-import { Trail, useGLTF } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { getStadiumTheme } from '../data/stadiums';
 import { useGameStore } from '../store/gameStore';
@@ -101,30 +101,18 @@ const ProceduralBall: React.FC<{ tint: string; trailColor: string }> = ({
   );
 };
 
-export interface BallMeshProps {
-  trailKey?: number;
-}
-
-export const BallMesh = React.forwardRef<THREE.Group, BallMeshProps>(({ trailKey = 0 }, ref) => {
+export const BallMesh = React.forwardRef<THREE.Group>((_, ref) => {
   const selectedStadium = useGameStore((s) => s.options.selectedStadium);
   const theme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
 
   return (
-    <Trail
-      key={trailKey}
-      width={0.42}
-      length={5}
-      color={theme.ballTrailColor}
-      attenuation={(t) => t * t}
-    >
-      <group ref={ref} position={[0, BALL_RADIUS, 0]}>
-        <Suspense
-          fallback={<ProceduralBall tint={theme.ballTint} trailColor={theme.ballTrailColor} />}
-        >
-          <GLTFSoccerBall tint={theme.ballTint} />
-        </Suspense>
-      </group>
-    </Trail>
+    <group ref={ref} position={[0, BALL_RADIUS, 0]}>
+      <Suspense
+        fallback={<ProceduralBall tint={theme.ballTint} trailColor={theme.ballTrailColor} />}
+      >
+        <GLTFSoccerBall tint={theme.ballTint} />
+      </Suspense>
+    </group>
   );
 });
 

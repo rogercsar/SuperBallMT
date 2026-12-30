@@ -17,6 +17,16 @@ export interface PlayerAnimState {
   speedRatio: number;
   isKicking: boolean;
   isThrowIn?: boolean;
+  kickProgress?: number;
+  isHeading?: boolean;
+  headProgress?: number;
+  slideProgress?: number;
+}
+
+export function getSlideBlend(progress: number): number {
+  const clamped = Math.max(0, Math.min(1, progress));
+  const edge = clamped < 0.2 ? clamped / 0.2 : clamped > 0.8 ? (1 - clamped) / 0.2 : 1;
+  return edge * edge * (3 - 2 * edge);
 }
 
 export interface PlayerModelProps {
@@ -160,41 +170,57 @@ const GLTFCharacter: React.FC<{
 
   const { actions, names } = useAnimations(gltf.animations, animGroupRef);
 
-  const { runName, idleName } = useMemo(
+  const { runName, walkName, idleName } = useMemo(
     () => ({
       runName:
         names.find((n) => n.toLowerCase() === 'run') ??
-        names.find((n) => n.toLowerCase().includes('run')) ??
-        names.find((n) => n.toLowerCase().includes('walk')),
+        names.find((n) => n.toLowerCase().includes('run')),
+      walkName: names.find((n) => n.toLowerCase().includes('walk')),
       idleName: names.find((n) => n.toLowerCase().includes('idle')) ?? names[0],
     }),
     [names]
   );
 
-  const { armBones, rightLegBone } = useMemo(() => {
-    const arms: { bone: THREE.Object3D; side: 'left' | 'right'; restX: number; restZ: number }[] = [];
-    let leg: THREE.Object3D | null = null;
+  const { armBones, rightLegBone, leftLegBone, spineBone, headBone } = useMemo(() => {
+    const arms: { bone: THREE.Object3D; side: 'left' | 'right' }[] = [];
+    let rightLeg: THREE.Object3D | null = null;
+    let leftLeg: THREE.Object3D | null = null;
+    let spine: THREE.Object3D | null = null;
+    let head: THREE.Object3D | null = null;
     clonedScene.traverse((obj) => {
       if ((obj as THREE.Bone).isBone) {
         const n = obj.name.toLowerCase();
+        if (!head && n.includes('head')) head = obj;
+        if (!spine && (n.includes('spine') || n.includes('chest'))) spine = obj;
         if (
           (n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) &&
           (n.includes('left') || n.includes('_l') || n.includes('.l'))
         ) {
-          arms.push({ bone: obj, side: 'left', restX: obj.rotation.x, restZ: obj.rotation.z });
+          arms.push({ bone: obj, side: 'left' });
         } else if (
           (n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('hand'))) &&
           (n.includes('right') || n.includes('_r') || n.includes('.r'))
         ) {
-          arms.push({ bone: obj, side: 'right', restX: obj.rotation.x, restZ: obj.rotation.z });
+          arms.push({ bone: obj, side: 'right' });
         } else if (n.includes('rightupleg') || n.includes('upleg_r') || n.includes('upleg.r')) {
-          leg = obj;
+          rightLeg = obj;
+        } else if (n.includes('leftupleg') || n.includes('upleg_l') || n.includes('upleg.l')) {
+          leftLeg = obj;
         }
       }
     });
-    return { armBones: arms, rightLegBone: leg as THREE.Object3D | null };
+    const rightLegBone = rightLeg as THREE.Object3D | null;
+    const leftLegBone = leftLeg as THREE.Object3D | null;
+    const spineBone = spine as THREE.Object3D | null;
+    const headBone = head as THREE.Object3D | null;
+    return {
+      armBones: arms,
+      rightLegBone,
+      leftLegBone,
+      spineBone,
+      headBone,
+    };
   }, [clonedScene]);
-  const wasThrowInRef = useRef(false);
 
   useEffect(() => {
     if (idleName && actions[idleName]) {
@@ -219,7 +245,8 @@ const GLTFCharacter: React.FC<{
     }
     const moving = rawMoving || stopHoldRef.current > 0;
 
-    const target = moving && runName ? runName : idleName;
+    const movementAction = spd < 0.72 ? walkName ?? runName : runName ?? walkName;
+    const target = moving && movementAction ? movementAction : idleName;
     if (target && target !== currentActionRef.current && actions[target]) {
       const prev = actions[currentActionRef.current];
       const next = actions[target]!;
@@ -236,22 +263,31 @@ const GLTFCharacter: React.FC<{
       actions[target]!.timeScale = Math.max(0.85, Math.min(1.6, spd));
     }
 
-    if (isKicking && rightLegBone) {
-      rightLegBone.rotation.x -= 0.72;
-    }
+    const kickProgress = Math.max(0, Math.min(1, animStateRef?.current.kickProgress ?? 0.5));
+    const kickPose = isKicking ? Math.sin(kickProgress * Math.PI) : 0;
+    const headProgress = Math.max(0, Math.min(1, animStateRef?.current.headProgress ?? 0));
+    const headPose = animStateRef?.current.isHeading ? Math.sin(headProgress * Math.PI) : 0;
+    const slideProgress = Math.max(0, Math.min(1, animStateRef?.current.slideProgress ?? 0));
+    const slidePose = getSlideBlend(slideProgress);
+    if (rightLegBone && kickPose > 0) rightLegBone.rotation.x -= kickPose * 0.9;
+    if (rightLegBone && slidePose > 0) rightLegBone.rotation.x -= slidePose * 0.8;
+    if (leftLegBone && slidePose > 0) leftLegBone.rotation.x += slidePose * 0.5;
+    if (spineBone && headPose > 0) spineBone.rotation.x -= headPose * 0.22;
+    if (headBone && headPose > 0) headBone.rotation.x += headPose * 0.18;
+    if (spineBone && slidePose > 0) spineBone.rotation.x += slidePose * 0.4;
 
     if (isThrowIn && armBones.length > 0) {
-      wasThrowInRef.current = true;
-      armBones.forEach(({ bone, side }) => {
+      for (let i = 0; i < armBones.length; i++) {
+        const { bone, side } = armBones[i];
         bone.rotation.x = -2.35;
         bone.rotation.z = side === 'left' ? -0.22 : 0.22;
-      });
-    } else if (wasThrowInRef.current && armBones.length > 0) {
-      wasThrowInRef.current = false;
-      armBones.forEach(({ bone, restX, restZ }) => {
-        bone.rotation.x = restX;
-        bone.rotation.z = restZ;
-      });
+      }
+    } else if (slidePose > 0) {
+      for (let i = 0; i < armBones.length; i++) {
+        const { bone, side } = armBones[i];
+        bone.rotation.x -= slidePose * 0.18;
+        bone.rotation.z += (side === 'left' ? -0.24 : 0.24) * slidePose;
+      }
     }
   });
 
@@ -287,6 +323,12 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
     const spd = animStateRef ? animStateRef.current.speedRatio : speedRatio;
     const kicking = animStateRef ? animStateRef.current.isKicking : isKicking;
     const throwing = animStateRef ? Boolean(animStateRef.current.isThrowIn) : false;
+    const kickProgress = Math.max(0, Math.min(1, animStateRef?.current.kickProgress ?? 0.5));
+    const kickPose = kicking ? Math.sin(kickProgress * Math.PI) : 0;
+    const headProgress = Math.max(0, Math.min(1, animStateRef?.current.headProgress ?? 0));
+    const headPose = animStateRef?.current.isHeading ? Math.sin(headProgress * Math.PI) : 0;
+    const slideProgress = Math.max(0, Math.min(1, animStateRef?.current.slideProgress ?? 0));
+    const slidePose = getSlideBlend(slideProgress);
 
     if (moving) {
       phaseRef.current += dt * (8 + spd * 7);
@@ -299,12 +341,16 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
 
     if (torsoRef.current) {
       torsoRef.current.position.y = 1.02 + idleBob;
-      torsoRef.current.rotation.x = throwing ? -0.15 : moving ? 0.12 : 0;
+      torsoRef.current.rotation.x = throwing
+        ? -0.15
+        : headPose > 0
+          ? -0.22 * headPose
+          : 0.55 * slidePose + (moving ? 0.12 : 0);
     }
-    if (leftArmRef.current) leftArmRef.current.rotation.x = throwing ? -2.75 : -swing * 0.85;
-    if (rightArmRef.current) rightArmRef.current.rotation.x = throwing ? -2.75 : swing * 0.85;
-    if (leftLegRef.current) leftLegRef.current.rotation.x = swing;
-    if (rightLegRef.current) rightLegRef.current.rotation.x = kicking ? -0.95 : -swing;
+    if (leftArmRef.current) leftArmRef.current.rotation.x = throwing ? -2.75 : -swing * 0.85 - slidePose * 0.35;
+    if (rightArmRef.current) rightArmRef.current.rotation.x = throwing ? -2.75 : swing * 0.85 - slidePose * 0.35;
+    if (leftLegRef.current) leftLegRef.current.rotation.x = swing + slidePose * 0.55;
+    if (rightLegRef.current) rightLegRef.current.rotation.x = -kickPose * 0.95 - slidePose * 1.0 - swing;
   });
 
   return (

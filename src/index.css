@@ -253,7 +253,253 @@ input[type='range'].ui-range::-moz-range-thumb {
     transform: translateX(-50%) scale(0.72) !important;
   }
   .responsive-vs-grid {
+    grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) !important;
+    gap: 4px !important;
+  }
+  .team-select-slot {
+    gap: 5px !important;
+    padding: 6px !important;
+  }
+  .team-select-arrow,
+  .team-select-stats,
+  .team-select-slot-active .team-select-meta > span:last-child {
+    display: none !important;
+  }
+  .team-select-crest {
+    width: 30px;
+    height: 30px;
+  }
+  .team-select-meta {
+    gap: 3px !important;
+  }
+  .team-select-meta > span:first-child {
+    font-size: 8px !important;
+  }
+  .team-select-meta > span:first-child,
+  .team-select-meta > span.tabular,
+  .team-select-meta > span:last-child {
+    display: none !important;
+  }
+  .team-select-slot .font-display:not(.tabular) {
+    font-size: 13px !important;
+  }
+  .team-select-title,
+  .team-select-sky,
+  .team-select-count,
+  .team-select-side-label,
+  .team-select-team-copy,
+  .team-select-team-rating {
+    display: none !important;
+  }
+  .team-select-topbar {
+    justify-content: center !important;
+  }
+  .team-select-mode-row {
+    justify-content: center;
+    width: 100%;
+  }
+  .team-select-mode-row .ui-pill {
+    padding: 6px 10px !important;
+    font-size: 10px !important;
+  }
+  .team-select-toolbar > button {
+    display: none;
+  }
+  .team-select-panel {
+    padding: 8px !important;
     gap: 8px !important;
+  }
+  .team-select-team-grid {
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .team-select-team {
+    aspect-ratio: 1;
+    justify-content: center !important;
+    padding: 5px !important;
+    border-radius: 8px !important;
+  }
+  .team-select-team-crest {
+    width: 48px;
+    height: 48px;
+  }
+  .team-select-region-tabs {
+    gap: 5px !important;
+    padding-bottom: 4px !important;
+  }
+  .team-select-region-tabs .ui-pill {
+    padding: 5px 9px !important;
+    font-size: 10px !important;
+  }
+  .team-select-region-summary,
+  .team-select-municipality-filters {
+    display: none !important;
+  }
+  .team-select-municipality-select {
+    display: block !important;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .auth-screen {
+    justify-content: space-between;
+    gap: 4px;
+    padding: 8px 18px !important;
+  }
+  .auth-logo img {
+    width: min(44vw, 260px) !important;
+    height: clamp(68px, 20vh, 100px) !important;
+  }
+  .auth-content {
+    flex: 1 1 0 !important;
+    align-items: center !important;
+    overflow-y: auto;
+    padding: 2px 0;
+  }
+  .auth-card {
+    width: min(440px, 92vw) !important;
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 16px !important;
+    gap: 8px !important;
+  }
+  .auth-footer {
+    flex-shrink: 0;
+    font-size: 10px !important;
+  }
+  .team-select-topbar {
+    flex-wrap: nowrap !important;
+    gap: 12px !important;
+  }
+  .team-select-title {
+    display: block;
+    margin-left: auto;
+    font-size: 23px !important;
+  }
+  .team-select-sky {
+    display: none !important;
+  }
+  .team-select-mode-row {
+    flex-wrap: nowrap !important;
+  }
+  .team-select-mode-row .ui-pill {
+    padding: 5px 10px !important;
+    font-size: 10px !important;
+  }
+  .responsive-vs-grid {
+    display: none !important;
+  }
+  .team-select-panel {
+    max-width: none !important;
+    padding: 7px 10px !important;
+    gap: 6px !important;
+  }
+  .team-select-toolbar,
+  .team-select-region-summary,
+  .team-select-municipality-filters,
+  .team-select-standard-list {
+    display: none !important;
+  }
+  .team-select-region-tabs {
+    justify-content: center;
+    flex-wrap: nowrap !important;
+  }
+  .team-select-landscape-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px minmax(0, 1fr);
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .team-select-landscape-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 5px;
+    background: rgba(2, 6, 23, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+  }
+  .team-select-landscape-side-label {
+    flex: 0 0 auto;
+    padding: 2px 4px 5px;
+    color: #cbd5e1;
+    font-size: 10px;
+    font-weight: 800;
+    text-align: center;
+  }
+  .team-select-landscape-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: start;
+    gap: 4px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .team-select-landscape-team {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    min-width: 0;
+    padding: 2px;
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .team-select-landscape-team svg {
+    width: clamp(36px, 10vh, 46px);
+    height: clamp(36px, 10vh, 46px);
+  }
+  .team-select-landscape-team:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .team-select-landscape-home .team-select-landscape-selected {
+    background: rgba(250, 204, 21, 0.18);
+    border: 2px solid #facc15;
+  }
+  .team-select-landscape-away .team-select-landscape-selected {
+    background: rgba(74, 222, 128, 0.18);
+    border: 2px solid #4ade80;
+  }
+  .team-select-landscape-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    color: #fff;
+    text-align: center;
+  }
+  .team-select-landscape-center svg {
+    width: 38px;
+    height: 38px;
+  }
+  .team-select-landscape-name {
+    max-width: 100%;
+    overflow: hidden;
+    color: #cbd5e1;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .team-select-landscape-vs {
+    color: #facc15;
+    font-size: 23px;
+    line-height: 1;
+  }
+  .team-select-municipality-select {
+    display: block !important;
+    align-self: center;
+    max-width: 220px;
+    padding: 5px 8px !important;
+    font-size: 11px;
   }
 }
 

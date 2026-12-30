@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   MapPin,
-  Search,
   Trophy,
   Wifi,
 } from 'lucide-react';
@@ -83,9 +82,8 @@ export const TeamSelectScreen: React.FC = () => {
 
   const [activeSide, setActiveSide] = useState<'home' | 'away'>('home');
   // null = shows the Regions picker screen; non-null = shows teams inside that region
-  const [selectedRegion, setSelectedRegion] = useState<TeamRegion | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState<TeamRegion | null>('Clássicos MT');
   const [municipalityFilter, setMunicipalityFilter] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
   const [showP2PLobby, setShowP2PLobby] = useState(false);
 
   const p2pStatus = useP2PStore((s) => s.connectionStatus);
@@ -100,8 +98,7 @@ export const TeamSelectScreen: React.FC = () => {
     }
   }, [isP2P, p2pRole]);
 
-  const isSearching = searchQuery.trim().length > 0;
-  const showingTeams = selectedRegion !== null || isSearching;
+  const showingTeams = selectedRegion !== null;
 
   const regionCounts = useMemo(() => {
     const map: Record<TeamRegion, TeamData[]> = {
@@ -128,22 +125,12 @@ export const TeamSelectScreen: React.FC = () => {
   }, [regionCounts.Interior]);
 
   const filteredTeams = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      return MT_TEAMS.filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) ||
-          t.city.toLowerCase().includes(q) ||
-          (t.region ?? '').toLowerCase().includes(q) ||
-          (t.polo ?? '').toLowerCase().includes(q)
-      );
-    }
     if (!selectedRegion) return [];
     return getTeamsByRegion(
       selectedRegion,
       selectedRegion === 'Interior' ? municipalityFilter : undefined
     );
-  }, [selectedRegion, municipalityFilter, searchQuery]);
+  }, [selectedRegion, municipalityFilter]);
 
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
@@ -175,14 +162,7 @@ export const TeamSelectScreen: React.FC = () => {
 
   const handleBack = () => {
     audioManager.playMenuClick();
-    if (isSearching) {
-      setSearchQuery('');
-    } else if (selectedRegion !== null) {
-      setSelectedRegion(null);
-      setMunicipalityFilter('ALL');
-    } else {
-      setScreen('MAIN_MENU');
-    }
+    setScreen('MAIN_MENU');
   };
 
   useEffect(() => {
@@ -209,7 +189,7 @@ export const TeamSelectScreen: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeSide, homeTeamId, awayTeamId, matchMode, isP2P, p2pRole, filteredTeams, selectedRegion, isSearching]);
+  }, [activeSide, homeTeamId, awayTeamId, matchMode, isP2P, p2pRole, filteredTeams]);
 
   const renderCompactSlot = (team: TeamData, side: 'home' | 'away') => {
     const isHome = side === 'home';
@@ -228,7 +208,7 @@ export const TeamSelectScreen: React.FC = () => {
         onKeyDown={(e) => {
           if (!isLocked && (e.key === 'Enter' || e.key === ' ')) setActiveSide(side);
         }}
-        className="ui-surface"
+        className={`ui-surface team-select-slot ${isSelected ? 'team-select-slot-active' : ''}`}
         style={{
           padding: '8px 12px',
           display: 'flex',
@@ -244,7 +224,7 @@ export const TeamSelectScreen: React.FC = () => {
         <button
           type="button"
           aria-label="Time anterior"
-          className="ui-pill"
+          className="ui-pill team-select-arrow"
           disabled={isLocked}
           style={{ padding: 4, flexShrink: 0 }}
           onClick={(e) => {
@@ -255,10 +235,10 @@ export const TeamSelectScreen: React.FC = () => {
           <ChevronLeft size={14} />
         </button>
 
-        <TeamCrest team={team} size={42} />
+        <TeamCrest team={team} size={42} className="team-select-crest" />
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="team-select-meta" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ fontSize: 10, fontWeight: 800, color: accent, letterSpacing: 0.4 }}>
               {isHome ? 'P1 • CASA' : matchMode === '1P_2P' ? 'P2 • FORA' : 'CPU • FORA'}
             </span>
@@ -294,7 +274,7 @@ export const TeamSelectScreen: React.FC = () => {
           >
             {team.name}
           </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 3 }}>
+          <div className="team-select-stats" style={{ display: 'flex', gap: 8, marginTop: 3 }}>
             <ThinStat label="ATQ" value={team.stars.attack} color="#ef4444" />
             <ThinStat label="MEI" value={team.stars.midfield} color="#22c55e" />
             <ThinStat label="DEF" value={team.stars.defense} color="#38bdf8" />
@@ -304,7 +284,7 @@ export const TeamSelectScreen: React.FC = () => {
         <button
           type="button"
           aria-label="Próximo time"
-          className="ui-pill"
+          className="ui-pill team-select-arrow"
           disabled={isLocked}
           style={{ padding: 4, flexShrink: 0 }}
           onClick={(e) => {
@@ -318,10 +298,41 @@ export const TeamSelectScreen: React.FC = () => {
     );
   };
 
+  const renderLandscapeTeamGrid = (side: 'home' | 'away') => {
+    const isHome = side === 'home';
+    const isLocked = isP2P && ((p2pRole === 'host' && !isHome) || (p2pRole === 'guest' && isHome));
+    const selectedTeamId = isHome ? homeTeamId : awayTeamId;
+
+    return (
+      <div className={`team-select-landscape-grid ${isHome ? 'team-select-landscape-home' : 'team-select-landscape-away'}`}>
+        {filteredTeams.map((team) => {
+          const isSelected = team.id === selectedTeamId;
+          return (
+            <button
+              key={team.id}
+              type="button"
+              className={`team-select-landscape-team ${isSelected ? 'team-select-landscape-selected' : ''}`}
+              aria-label={team.name}
+              title={team.name}
+              disabled={isLocked}
+              onClick={() => {
+                setActiveSide(side);
+                selectTeamDirect(side, team.id);
+              }}
+            >
+              <TeamCrest team={team} size={48} />
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <div className="ui-backdrop" style={{ zIndex: 25, padding: '14px 20px', gap: 10 }}>
       {/* Top Bar */}
       <div
+        className="team-select-topbar"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -330,7 +341,7 @@ export const TeamSelectScreen: React.FC = () => {
           gap: 8,
         }}
       >
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div className="team-select-mode-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button
             className={`ui-pill ${matchMode === '1P_CPU' ? 'ui-pill-primary' : ''}`}
             style={{ padding: '5px 12px', fontSize: 11 }}
@@ -365,12 +376,12 @@ export const TeamSelectScreen: React.FC = () => {
           </button>
         </div>
 
-        <h2 className="font-display" style={{ fontSize: 20, color: '#fff', letterSpacing: 1 }}>
-          SELEÇÃO DE TIMES • {MT_TEAMS.length} CLUBES
+        <h2 className="font-display team-select-title" style={{ fontSize: 20, color: '#fff', letterSpacing: 1 }}>
+          SELECIONAR TIME
         </h2>
 
         <button
-          className="ui-pill"
+          className="ui-pill team-select-sky"
           style={{ padding: '5px 12px', fontSize: 11 }}
           onClick={() => {
             audioManager.playMenuClick();
@@ -385,6 +396,7 @@ export const TeamSelectScreen: React.FC = () => {
 
       {/* Compact Live VS Bar */}
       <div
+        className="responsive-vs-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
@@ -404,7 +416,7 @@ export const TeamSelectScreen: React.FC = () => {
 
       {/* Main 2-Stage Panel: Regions Picker -> Teams Inside Selected Region */}
       <div
-        className="ui-surface"
+        className="ui-surface team-select-panel"
         style={{
           flex: 1,
           minHeight: 0,
@@ -417,7 +429,7 @@ export const TeamSelectScreen: React.FC = () => {
           gap: 10,
         }}
       >
-        {/* Toolbar: Breadcrumb / Step Title + Search */}
+        {/* Region and active side */}
         <div
           style={{
             display: 'flex',
@@ -427,7 +439,7 @@ export const TeamSelectScreen: React.FC = () => {
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="team-select-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {showingTeams ? (
               <>
                 <button
@@ -438,7 +450,6 @@ export const TeamSelectScreen: React.FC = () => {
                     audioManager.playMenuClick();
                     setSelectedRegion(null);
                     setMunicipalityFilter('ALL');
-                    setSearchQuery('');
                   }}
                 >
                   <ArrowLeft size={12} />
@@ -452,12 +463,12 @@ export const TeamSelectScreen: React.FC = () => {
                     letterSpacing: 0.8,
                   }}
                 >
-                  {isSearching ? 'BUSCA GLOBAL' : selectedRegion}
+                  {selectedRegion}
                 </span>
-                <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                <span className="team-select-count" style={{ fontSize: 11, color: '#94a3b8' }}>
                   • {filteredTeams.length} {filteredTeams.length === 1 ? 'clube' : 'clubes'}
                 </span>
-                <span style={{ fontSize: 11, color: activeSide === 'home' ? '#facc15' : '#4ade80' }}>
+                <span className="team-select-side-label" style={{ fontSize: 11, color: activeSide === 'home' ? '#facc15' : '#4ade80' }}>
                   (escolhendo para {activeSide === 'home' ? 'P1 • CASA' : matchMode === '1P_2P' ? 'P2 • FORA' : 'CPU • FORA'})
                 </span>
               </>
@@ -472,30 +483,45 @@ export const TeamSelectScreen: React.FC = () => {
             )}
           </div>
 
-          {/*<div style={{ position: 'relative', minWidth: 200 }}>
-            <Search
-              size={12}
-              color="#94a3b8"
-              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
-            />
-           <input
-              type="text"
-              placeholder="Buscar clube, cidade ou polo..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '6px 10px 6px 28px',
-                borderRadius: 9999,
-                background: 'rgba(15, 23, 42, 0.85)',
-                border: '1px solid rgba(255, 255, 255, 0.16)',
-                color: '#fff',
-                fontSize: 11,
-                outline: 'none',
-              }}
-            />
-          </div>*/}
         </div>
+
+        <div className="team-select-region-tabs" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+          {TEAM_REGIONS.map((region) => (
+            <button
+              key={region}
+              type="button"
+              className={`ui-pill ${selectedRegion === region ? 'ui-pill-primary' : ''}`}
+              style={{ flexShrink: 0, padding: '5px 11px', borderRadius: 6, fontSize: 10 }}
+              onClick={() => {
+                audioManager.playMenuClick();
+                setSelectedRegion(region);
+                setMunicipalityFilter('ALL');
+              }}
+            >
+              {region}
+            </button>
+          ))}
+        </div>
+
+        {showingTeams && (
+          <div className="team-select-landscape-layout">
+            <section className="team-select-landscape-side" aria-label="Seleção do time da casa">
+              <div className="team-select-landscape-side-label">CASA</div>
+              {renderLandscapeTeamGrid('home')}
+            </section>
+            <div className="team-select-landscape-center">
+              <TeamCrest team={homeTeam} size={46} />
+              <span className="team-select-landscape-name">{homeTeam.shortName}</span>
+              <span className="font-display team-select-landscape-vs">VS</span>
+              <span className="team-select-landscape-name">{awayTeam.shortName}</span>
+              <TeamCrest team={awayTeam} size={46} />
+            </div>
+            <section className="team-select-landscape-side" aria-label="Seleção do time visitante">
+              <div className="team-select-landscape-side-label">FORA</div>
+              {renderLandscapeTeamGrid('away')}
+            </section>
+          </div>
+        )}
 
         {/* STAGE 1: Available Regions Grid */}
         {!showingTeams && (
@@ -608,14 +634,14 @@ export const TeamSelectScreen: React.FC = () => {
         {/* STAGE 2: Teams Inside Selected Region (with optional Interior Municipality chips) */}
         {showingTeams && (
           <>
-            {selectedRegion && selectedRegion !== 'Clássicos MT' && !isSearching && (
-              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+            {selectedRegion && selectedRegion !== 'Clássicos MT' && (
+              <div className="team-select-region-summary" style={{ fontSize: 10, color: '#94a3b8' }}>
                 {REGION_POLO_SUMMARY[selectedRegion]}
               </div>
             )}
 
-            {selectedRegion === 'Interior' && !isSearching && (
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {selectedRegion === 'Interior' && (
+              <div className="team-select-municipality-filters" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className={`ui-pill ${municipalityFilter === 'ALL' ? 'ui-pill-primary' : ''}`}
@@ -641,7 +667,22 @@ export const TeamSelectScreen: React.FC = () => {
               </div>
             )}
 
+            {selectedRegion === 'Interior' && (
+              <select
+                className="team-select-municipality-select"
+                value={municipalityFilter}
+                onChange={(event) => setMunicipalityFilter(event.target.value)}
+                style={{ display: 'none', padding: '7px 10px', borderRadius: 6, background: '#0f172a', color: '#fff', border: '1px solid rgba(255,255,255,0.16)' }}
+              >
+                <option value="ALL">Todos os municípios</option>
+                {INTERIOR_MUNICIPALITIES.map((municipality) => (
+                  <option key={municipality} value={municipality}>{municipality}</option>
+                ))}
+              </select>
+            )}
+
             <div
+              className="team-select-team-grid team-select-standard-list"
               style={{
                 flex: 1,
                 minHeight: 0,
@@ -663,6 +704,9 @@ export const TeamSelectScreen: React.FC = () => {
                 return (
                   <button
                     key={team.id}
+                    className="team-select-team"
+                    aria-label={team.name}
+                    title={team.name}
                     type="button"
                     onClick={() => selectTeamDirect(activeSide, team.id)}
                     style={{
@@ -687,10 +731,9 @@ export const TeamSelectScreen: React.FC = () => {
                         }`,
                     }}
                   >
-                    <TeamCrest team={team} size={32} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        className="font-display"
+                    <TeamCrest team={team} size={42} className="team-select-team-crest" />
+                    <div className="team-select-team-copy" style={{ flex: 1, minWidth: 0 }}>
+                      <div className="font-display team-select-team-city"
                         style={{
                           fontSize: 13,
                           lineHeight: 1.05,
@@ -715,7 +758,7 @@ export const TeamSelectScreen: React.FC = () => {
                         {team.polo ? ` • ${team.polo}` : ''}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                    <div className="team-select-team-rating" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
                       <span className="font-display tabular" style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1 }}>
                         {avgOvr}
                       </span>
@@ -740,7 +783,7 @@ export const TeamSelectScreen: React.FC = () => {
 
               {filteredTeams.length === 0 && (
                 <div style={{ padding: 16, fontSize: 12, color: '#94a3b8' }}>
-                  Nenhum clube encontrado para esta busca.
+                  Nenhum clube nesta região.
                 </div>
               )}
             </div>
@@ -761,7 +804,7 @@ export const TeamSelectScreen: React.FC = () => {
       >
         <button type="button" className="ui-pill" onClick={handleBack}>
           <ArrowLeft size={14} />
-          <span>{showingTeams ? 'Voltar às Regiões' : 'Voltar'}</span>
+          <span>Voltar</span>
         </button>
 
         <button

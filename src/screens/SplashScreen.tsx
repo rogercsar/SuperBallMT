@@ -34,20 +34,7 @@ export const SplashScreen: React.FC = () => {
       }}
     >
       <div className="ui-fade-up" style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 12, letterSpacing: 4, color: '#4ade80', fontWeight: 700 }}>
-          KODEI SISTEMAS • MATO GROSSO
-        </div>
-        <h1
-          className="font-display"
-          style={{
-            fontSize: 'clamp(3rem, 7vw, 4.8rem)',
-            color: '#facc15',
-            textShadow: '0 6px 28px rgba(0, 0, 0, 0.8)',
-            marginTop: 6,
-          }}
-        >
-          SUPERBALL <span style={{ color: '#fff' }}>MT</span>
-        </h1>
+        <img src="/images/logo.png" alt="Superball MT - Futebol Amador" style={{ width: 'min(70vw, 420px)', maxHeight: '52dvh', objectFit: 'contain', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,0.65))' }} />
       </div>
 
       <div style={{ position: 'absolute', bottom: 24, right: 28, display: 'flex', alignItems: 'center', gap: 10 }}>
