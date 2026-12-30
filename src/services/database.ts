@@ -399,24 +399,7 @@ export async function resetUserPassword(params: {
 export async function syncTeamsToSupabase(): Promise<void> {
   if (teamsSynced) return;
   teamsSynced = true;
-  try {
-    const rows = CLASSIC_MT_TEAMS.map((t) => ({
-      id: t.id,
-      name: t.name,
-      short_name: t.shortName,
-      city: t.city,
-      stadium: t.stadium,
-      default_formation: t.defaultFormation,
-      attack_stars: t.stars.attack,
-      midfield_stars: t.stars.midfield,
-      defense_stars: t.stars.defense,
-      primary_color: t.crest.primary,
-      secondary_color: t.crest.secondary,
-    }));
-    await supabase.from('teams').upsert(rows, { onConflict: 'id' });
-  } catch {
-    // Graceful fallback if offline or schema is read-only
-  }
+  // public.teams is read-only for anonymous clients under RLS security hardening
 }
 
 export async function saveMatchResult(params: {
