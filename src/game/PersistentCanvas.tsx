@@ -101,8 +101,10 @@ export const PersistentCanvas: React.FC = () => {
                   : 1
           }
           gl={{
-            antialias: !(isMobile && graphicsQuality === 'low'),
-            powerPreference: 'high-performance',
+            antialias: !isMobile && graphicsQuality !== 'low',
+            powerPreference: isMobile ? 'default' : 'high-performance',
+            failIfMajorPerformanceCaveat: false,
+            stencil: false,
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: graphicsQuality === 'low' ? 1.12 : 1.05,
             outputColorSpace: THREE.SRGBColorSpace,
@@ -137,8 +139,8 @@ export const PersistentCanvas: React.FC = () => {
             intensity={sky.sunIntensity}
             color={sky.sunColor}
             castShadow={graphicsQuality !== 'low'}
-            shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : graphicsQuality === 'medium' ? 1024 : 512}
-            shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : graphicsQuality === 'medium' ? 1024 : 512}
+            shadow-mapSize-width={isMobile ? 512 : graphicsQuality === 'high' ? 2048 : 1024}
+            shadow-mapSize-height={isMobile ? 512 : graphicsQuality === 'high' ? 2048 : 1024}
             shadow-camera-left={-44}
             shadow-camera-right={44}
             shadow-camera-top={56}
@@ -160,7 +162,7 @@ export const PersistentCanvas: React.FC = () => {
             <MenuCameraRig mode={isLoading ? 'loading' : 'orbit'} />
           )}
 
-          {graphicsQuality === 'high' && isMatchActive && (
+          {!isMobile && graphicsQuality === 'high' && isMatchActive && (
             <EffectComposer multisampling={0}>
               <Bloom intensity={0.32} luminanceThreshold={0.86} luminanceSmoothing={0.4} />
             </EffectComposer>

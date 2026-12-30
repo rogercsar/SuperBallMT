@@ -38,8 +38,10 @@ function probeWebGL(): { gpuRenderer: string; maxTextureSize: number } {
       }
     }
 
-    const loseCtx = gl.getExtension('WEBGL_lose_context');
-    loseCtx?.loseContext();
+    // Never call WEBGL_lose_context.loseContext() here: on mobile browsers it can
+    // taint or block subsequent WebGL context creation for the main 3D Canvas.
+    canvas.width = 0;
+    canvas.height = 0;
 
     return { gpuRenderer, maxTextureSize };
   } catch {

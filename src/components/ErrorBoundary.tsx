@@ -60,6 +60,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <p style={{ fontSize: 13, color: '#aeb9ad', maxWidth: 420 }}>
             {this.props.fallbackMessage || this.state.errorMessage}
           </p>
+          {this.props.fallbackMessage && this.state.errorMessage && (
+            <p style={{ fontSize: 11, color: '#94a3b8', maxWidth: 420, wordBreak: 'break-word' }}>
+              Detalhe: {this.state.errorMessage}
+            </p>
+          )}
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" className="ui-pill ui-pill-primary" onClick={this.handleRetry}>
               Tentar Novamente
