@@ -1921,7 +1921,7 @@ export const MatchEngine: React.FC = () => {
       return;
     }
 
-    if (isTraining && activeDrill === 'free' && matchFlowPhaseRef.current === 'GOAL_CELEBRATION' && goalResetTimerRef.current > 0) {
+    if ((!isTraining || activeDrill === 'free') && matchFlowPhaseRef.current === 'GOAL_CELEBRATION' && goalResetTimerRef.current > 0) {
       goalResetTimerRef.current -= dt;
 
       if (isTraining) {
@@ -3122,12 +3122,15 @@ export const MatchEngine: React.FC = () => {
     }
 
     const homeOwnGoalZ = -homeAttackDirRef.current * HALF_L;
-    const ballNearHomeGoal = Math.abs(ballPos.current.z - homeOwnGoalZ) < 30;
+    const ballNearHomeBox =
+      matchFlowPhaseRef.current === 'PLAYING' &&
+      Math.abs(ballPos.current.z - homeOwnGoalZ) < 18 &&
+      dribblerIdxRef.current === null;
 
     for (let idx = 0; idx < playersRef.current.length; idx++) {
       const p = playersRef.current[idx];
       if (p.sentOff) continue;
-      if (p.isGK && (isTraining || p.team !== 'home' || !ballNearHomeGoal || gkHoldRef.current)) {
+      if (p.isGK && (isTraining || p.team !== 'home' || !ballNearHomeBox || gkHoldRef.current)) {
         continue;
       }
       if (
