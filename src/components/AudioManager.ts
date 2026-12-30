@@ -24,14 +24,136 @@ const GOAL_NARRATIONS_AWAY = [
   './sounds/narr-nao-e-assim.mp3',
 ];
 
+export interface LocalAudioTrack {
+  id: string;
+  name: string;
+  url: string;
+}
+
+type MusicSource = 'none' | 'radio' | 'youtube' | 'local';
+type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'error';
+
+interface YTPlayerInstance {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  stopVideo: () => void;
+  nextVideo: () => void;
+  previousVideo: () => void;
+  setVolume: (vol: number) => void;
+  mute: () => void;
+  unMute: () => void;
+  loadPlaylist: (opts: { list: string; listType: 'playlist'; index?: number }) => void;
+  loadVideoById: (videoId: string) => void;
+  getVideoData?: () => { title?: string };
+  getPlayerState?: () => number;
+}
+
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        el: HTMLElement | string,
+        opts: {
+          width?: number | string;
+          height?: number | string;
+          videoId?: string;
+          playerVars?: Record<string, string | number>;
+          events?: {
+            onReady?: (e: { target: YTPlayerInstance }) => void;
+            onStateChange?: (e: { data: number; target: YTPlayerInstance }) => void;
+            onError?: () => void;
+          };
+        }
+      ) => YTPlayerInstance;
+      PlayerState?: {
+        ENDED: number;
+        PLAYING: number;
+        PAUSED: number;
+        BUFFERING: number;
+      };
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+export function parseYouTubeSource(
+  raw: string
+): { kind: 'playlist'; listId: string } | { kind: 'video'; videoId: string } | null {
+  const input = raw.trim();
+  if (!input) return null;
+  if (/^(PL|RD|UU|OLAK5uy_)[A-Za-z0-9_-]{8,}$/.test(input)) {
+    return { kind: 'playlist', listId: input };
+  }
+  if (/^[A-Za-z0-9_-]{11}$/.test(input)) {
+    return { kind: 'video', videoId: input };
+  }
+  try {
+    const parsed = new URL(input);
+    const host = parsed.hostname.toLowerCase();
+    const isYt =
+      host === 'youtube.com' ||
+      host.endsWith('.youtube.com') ||
+      host === 'youtu.be' ||
+      host === 'music.youtube.com';
+    if (!isYt) return null;
+
+    const listId = parsed.searchParams.get('list');
+    if (listId && /^[A-Za-z0-9_-]{8,}$/.test(listId)) {
+      return { kind: 'playlist', listId };
+    }
+    if (host === 'youtu.be') {
+      const vid = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (vid && /^[A-Za-z0-9_-]{11}$/.test(vid)) return { kind: 'video', videoId: vid };
+    }
+    const vParam = parsed.searchParams.get('v');
+    if (vParam && /^[A-Za-z0-9_-]{11}$/.test(vParam)) {
+      return { kind: 'video', videoId: vParam };
+    }
+    const shortsMatch = parsed.pathname.match(/\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/);
+    if (shortsMatch) return { kind: 'video', videoId: shortsMatch[1] };
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export const useAudioStatusStore = create<{
-  radioStatus: 'idle' | 'loading' | 'playing' | 'error';
+  musicSource: MusicSource;
+  radioStatus: PlaybackStatus;
   radioError: string | null;
-  setRadioStatus: (status: 'idle' | 'loading' | 'playing' | 'error', error?: string | null) => void;
+  youtubeStatus: PlaybackStatus;
+  youtubeError: string | null;
+  youtubeTitle: string | null;
+  localTracks: LocalAudioTrack[];
+  localCurrentIndex: number;
+  localPlaying: boolean;
+  setMusicSource: (source: MusicSource) => void;
+  setRadioStatus: (status: PlaybackStatus, error?: string | null) => void;
+  setYoutubeStatus: (status: PlaybackStatus, error?: string | null, title?: string | null) => void;
+  setLocalState: (patch: Partial<{
+    localTracks: LocalAudioTrack[];
+    localCurrentIndex: number;
+    localPlaying: boolean;
+  }>) => void;
 }>((set) => ({
+  musicSource: 'none',
   radioStatus: 'idle',
   radioError: null,
+  youtubeStatus: 'idle',
+  youtubeError: null,
+  youtubeTitle: null,
+  localTracks: [],
+  localCurrentIndex: 0,
+  localPlaying: false,
+  setMusicSource: (musicSource) => set({ musicSource }),
   setRadioStatus: (radioStatus, radioError = null) => set({ radioStatus, radioError }),
+  setYoutubeStatus: (youtubeStatus, youtubeError = null, youtubeTitle = undefined) =>
+    set((s) => ({
+      youtubeStatus,
+      youtubeError,
+      youtubeTitle: youtubeTitle === undefined ? s.youtubeTitle : youtubeTitle,
+    })),
+  setLocalState: (patch) => set(patch),
 }));
 
 class AudioManager {
@@ -44,6 +166,18 @@ class AudioManager {
 
   private radioAudio: HTMLAudioElement | null = null;
   private currentRadioUrl = '';
+
+  private localAudio: HTMLAudioElement | null = null;
+  private localTracks: LocalAudioTrack[] = [];
+  private localIndex = 0;
+  private wasLocalPlayingBeforeHide = false;
+
+  private ytPlayer: YTPlayerInstance | null = null;
+  private ytContainer: HTMLDivElement | null = null;
+  private ytApiLoading = false;
+  private ytReady = false;
+  private pendingYtSource: ReturnType<typeof parseYouTubeSource> = null;
+  private wasYtPlayingBeforeHide = false;
 
   private introAudio: HTMLAudioElement | null = null;
   private shouldPlayIntro = false;
@@ -100,9 +234,17 @@ class AudioManager {
     const onVisibility = () => {
       if (document.hidden) {
         this.wasRadioPlayingBeforeHide = Boolean(this.radioAudio && !this.radioAudio.paused);
+        this.wasLocalPlayingBeforeHide = Boolean(this.localAudio && !this.localAudio.paused);
+        this.wasYtPlayingBeforeHide = useAudioStatusStore.getState().youtubeStatus === 'playing';
         this.introAudio?.pause();
         this.crowdLoopAudio?.pause();
         this.radioAudio?.pause();
+        this.localAudio?.pause();
+        try {
+          this.ytPlayer?.pauseVideo();
+        } catch {
+          // ignore
+        }
         this.pauseAllWhistles();
         if (this.crowdBurstTimer !== null) {
           window.clearTimeout(this.crowdBurstTimer);
@@ -122,6 +264,16 @@ class AudioManager {
         ) {
           this.radioAudio.play().catch(() => {});
         }
+        if (this.wasLocalPlayingBeforeHide && this.localAudio) {
+          this.localAudio.play().catch(() => {});
+        }
+        if (this.wasYtPlayingBeforeHide && this.ytPlayer) {
+          try {
+            this.ytPlayer.playVideo();
+          } catch {
+            // ignore
+          }
+        }
         this.syncScreenAudio(useGameStore.getState().screen);
       }
     };
@@ -130,6 +282,12 @@ class AudioManager {
       this.introAudio?.pause();
       this.crowdLoopAudio?.pause();
       this.radioAudio?.pause();
+      this.localAudio?.pause();
+      try {
+        this.ytPlayer?.pauseVideo();
+      } catch {
+        // ignore
+      }
       this.pauseAllWhistles();
     });
   }
@@ -166,7 +324,9 @@ class AudioManager {
   private isRadioActive(): boolean {
     const { radioEnabled } = useGameStore.getState().options;
     const radioPlaying = Boolean(this.radioAudio && !this.radioAudio.paused && !this.radioAudio.ended);
-    return radioEnabled || radioPlaying;
+    const localPlaying = Boolean(this.localAudio && !this.localAudio.paused && !this.localAudio.ended);
+    const ytActive = useAudioStatusStore.getState().musicSource === 'youtube';
+    return radioEnabled || radioPlaying || localPlaying || ytActive;
   }
 
   private tryStartIntro() {
@@ -233,6 +393,7 @@ class AudioManager {
   }
 
   syncScreenAudio(screen: string) {
+    this.updateYouTubeContainerVisibility(screen);
     const introScreens = new Set([
       'SPLASH',
       'AUTH',
@@ -277,7 +438,10 @@ class AudioManager {
       return;
     }
 
+    this.stopYouTube(false);
+    this.stopLocal(false);
     this.stopIntro();
+    statusStore.setMusicSource('radio');
     if (this.radioAudio && this.currentRadioUrl === url && !this.radioAudio.error) {
       this.syncRadioVolume();
       statusStore.setRadioStatus('loading');
@@ -314,12 +478,14 @@ class AudioManager {
     });
   }
 
-  stopRadio() {
+  stopRadio(syncAfter = true) {
     if (this.radioAudio) {
       this.radioAudio.pause();
     }
-    useAudioStatusStore.getState().setRadioStatus('idle', null);
-    this.syncScreenAudio(useGameStore.getState().screen);
+    const statusStore = useAudioStatusStore.getState();
+    statusStore.setRadioStatus('idle', null);
+    if (statusStore.musicSource === 'radio') statusStore.setMusicSource('none');
+    if (syncAfter) this.syncScreenAudio(useGameStore.getState().screen);
   }
 
   syncRadioVolume() {
@@ -328,6 +494,290 @@ class AudioManager {
     const vol = Math.pow(Math.min(1, Math.max(0, masterVolume * musicVolume)), 2.0);
     this.radioAudio.volume = vol;
     this.radioAudio.muted = vol <= 0.0005;
+  }
+
+  // ===== YouTube Playlist / Video Player =====
+  private ensureYouTubeContainer(): HTMLDivElement | null {
+    if (typeof document === 'undefined') return null;
+    if (!this.ytContainer) {
+      const host = document.createElement('div');
+      host.id = 'superball-yt-host';
+      host.style.position = 'fixed';
+      host.style.bottom = '8px';
+      host.style.right = '8px';
+      host.style.width = '136px';
+      host.style.height = '76px';
+      host.style.borderRadius = '8px';
+      host.style.overflow = 'hidden';
+      host.style.border = '1px solid rgba(255,255,255,0.22)';
+      host.style.background = '#000';
+      host.style.boxShadow = '0 4px 16px rgba(0,0,0,0.5)';
+      host.style.display = 'none';
+      const inner = document.createElement('div');
+      inner.id = 'superball-yt-player';
+      host.appendChild(inner);
+      document.body.appendChild(host);
+      this.ytContainer = host;
+    }
+    return this.ytContainer;
+  }
+
+  private updateYouTubeContainerVisibility(screen: string) {
+    if (!this.ytContainer) return;
+    const active = useAudioStatusStore.getState().musicSource === 'youtube';
+    if (!active) {
+      this.ytContainer.style.display = 'none';
+      return;
+    }
+    const inGameplay = screen === 'MATCH' || screen === 'TRAINING';
+    this.ytContainer.style.display = 'block';
+    this.ytContainer.style.zIndex = inGameplay ? '5' : '45';
+    this.ytContainer.style.opacity = inGameplay ? '0.06' : '0.92';
+    this.ytContainer.style.pointerEvents = inGameplay ? 'none' : 'auto';
+  }
+
+  private applyYouTubeSource(source: NonNullable<ReturnType<typeof parseYouTubeSource>>) {
+    if (!this.ytPlayer || !this.ytReady) return;
+    if (source.kind === 'playlist') {
+      this.ytPlayer.loadPlaylist({ list: source.listId, listType: 'playlist', index: 0 });
+    } else {
+      this.ytPlayer.loadVideoById(source.videoId);
+    }
+    this.syncYouTubeVolume();
+  }
+
+  playYouTube(rawUrl: string) {
+    if (typeof window === 'undefined') return;
+    const parsed = parseYouTubeSource(rawUrl);
+    const statusStore = useAudioStatusStore.getState();
+    if (!parsed) {
+      statusStore.setYoutubeStatus('error', 'Link inválido. Cole uma URL de playlist ou vídeo do YouTube.');
+      return;
+    }
+
+    useGameStore.getState().updateOptions({ radioEnabled: false, youtubePlaylistUrl: rawUrl.trim() });
+    this.stopRadio(false);
+    this.stopLocal(false);
+    this.stopIntro();
+    statusStore.setMusicSource('youtube');
+    statusStore.setYoutubeStatus('loading', null);
+    this.pendingYtSource = parsed;
+
+    const host = this.ensureYouTubeContainer();
+    this.updateYouTubeContainerVisibility(useGameStore.getState().screen);
+    if (!host) return;
+
+    if (this.ytPlayer && this.ytReady) {
+      this.applyYouTubeSource(parsed);
+      return;
+    }
+
+    if (window.YT?.Player) {
+      this.createYouTubePlayer();
+      return;
+    }
+
+    if (!this.ytApiLoading) {
+      this.ytApiLoading = true;
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prevReady?.();
+        this.createYouTubePlayer();
+      };
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      script.onerror = () => {
+        this.ytApiLoading = false;
+        useAudioStatusStore
+          .getState()
+          .setYoutubeStatus('error', 'Não foi possível carregar a API do YouTube.');
+      };
+      document.head.appendChild(script);
+    }
+  }
+
+  private createYouTubePlayer() {
+    const inner = document.getElementById('superball-yt-player');
+    if (!inner || !window.YT?.Player || this.ytPlayer) return;
+    const initial = this.pendingYtSource;
+    const playerVars: Record<string, string | number> = {
+      autoplay: 1,
+      playsinline: 1,
+      rel: 0,
+      modestbranding: 1,
+      origin: window.location.origin,
+    };
+    if (initial?.kind === 'playlist') {
+      playerVars.listType = 'playlist';
+      playerVars.list = initial.listId;
+    }
+    this.ytPlayer = new window.YT.Player(inner, {
+      width: '100%',
+      height: '100%',
+      videoId: initial?.kind === 'video' ? initial.videoId : undefined,
+      playerVars,
+      events: {
+        onReady: (e) => {
+          this.ytReady = true;
+          this.syncYouTubeVolume();
+          if (this.pendingYtSource) {
+            this.applyYouTubeSource(this.pendingYtSource);
+          } else {
+            e.target.playVideo();
+          }
+        },
+        onStateChange: (e) => {
+          const st = useAudioStatusStore.getState();
+          const title = e.target.getVideoData?.()?.title || null;
+          if (e.data === 1) {
+            st.setYoutubeStatus('playing', null, title);
+          } else if (e.data === 3) {
+            st.setYoutubeStatus('loading', null, title);
+          } else if (e.data === 2 && st.musicSource === 'youtube') {
+            st.setYoutubeStatus('idle', null, title);
+          }
+        },
+        onError: () => {
+          useAudioStatusStore
+            .getState()
+            .setYoutubeStatus('error', 'Vídeo/playlist indisponível ou bloqueado para reprodução externa.');
+        },
+      },
+    });
+  }
+
+  nextYouTubeTrack() {
+    try {
+      this.ytPlayer?.nextVideo();
+    } catch {
+      // ignore
+    }
+  }
+
+  prevYouTubeTrack() {
+    try {
+      this.ytPlayer?.previousVideo();
+    } catch {
+      // ignore
+    }
+  }
+
+  stopYouTube(syncAfter = true) {
+    try {
+      this.ytPlayer?.pauseVideo();
+    } catch {
+      // ignore
+    }
+    const statusStore = useAudioStatusStore.getState();
+    statusStore.setYoutubeStatus('idle', null);
+    if (statusStore.musicSource === 'youtube') statusStore.setMusicSource('none');
+    this.updateYouTubeContainerVisibility(useGameStore.getState().screen);
+    if (syncAfter) this.syncScreenAudio(useGameStore.getState().screen);
+  }
+
+  syncYouTubeVolume() {
+    if (!this.ytPlayer || !this.ytReady) return;
+    const { masterVolume, musicVolume } = useGameStore.getState().options;
+    const vol = Math.pow(Math.min(1, Math.max(0, masterVolume * musicVolume)), 2.0);
+    try {
+      this.ytPlayer.setVolume(Math.round(vol * 100));
+      if (vol <= 0.0005) this.ytPlayer.mute();
+      else this.ytPlayer.unMute();
+    } catch {
+      // ignore
+    }
+  }
+
+  // ===== Local Audio Playlist =====
+  setLocalTracks(files: FileList | File[]) {
+    const fileArr = Array.from(files).filter(
+      (f) => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(f.name)
+    );
+    if (fileArr.length === 0) return;
+
+    this.localTracks.forEach((t) => URL.revokeObjectURL(t.url));
+    this.localTracks = fileArr.map((f, i) => ({
+      id: `${Date.now()}-${i}`,
+      name: f.name.replace(/\.[^/.]+$/, ''),
+      url: URL.createObjectURL(f),
+    }));
+    this.localIndex = 0;
+    useAudioStatusStore.getState().setLocalState({
+      localTracks: this.localTracks,
+      localCurrentIndex: 0,
+      localPlaying: false,
+    });
+    this.playLocalTrack(0);
+  }
+
+  playLocalTrack(index = this.localIndex) {
+    if (typeof window === 'undefined' || this.localTracks.length === 0) return;
+    const safeIdx = ((index % this.localTracks.length) + this.localTracks.length) % this.localTracks.length;
+    this.localIndex = safeIdx;
+    const track = this.localTracks[safeIdx];
+
+    useGameStore.getState().updateOptions({ radioEnabled: false });
+    this.stopRadio(false);
+    this.stopYouTube(false);
+    this.stopIntro();
+
+    if (!this.localAudio) {
+      this.localAudio = new Audio();
+      this.localAudio.addEventListener('ended', () => {
+        this.playLocalTrack(this.localIndex + 1);
+      });
+    }
+    if (this.localAudio.src !== track.url) {
+      this.localAudio.src = track.url;
+    }
+    this.syncLocalVolume();
+    const st = useAudioStatusStore.getState();
+    st.setMusicSource('local');
+    st.setLocalState({ localCurrentIndex: safeIdx, localPlaying: true });
+    this.localAudio.play().catch(() => {
+      useAudioStatusStore.getState().setLocalState({ localPlaying: false });
+    });
+  }
+
+  nextLocalTrack() {
+    if (this.localTracks.length === 0) return;
+    this.playLocalTrack(this.localIndex + 1);
+  }
+
+  prevLocalTrack() {
+    if (this.localTracks.length === 0) return;
+    this.playLocalTrack(this.localIndex - 1);
+  }
+
+  stopLocal(syncAfter = true) {
+    if (this.localAudio) {
+      this.localAudio.pause();
+    }
+    const st = useAudioStatusStore.getState();
+    st.setLocalState({ localPlaying: false });
+    if (st.musicSource === 'local') st.setMusicSource('none');
+    if (syncAfter) this.syncScreenAudio(useGameStore.getState().screen);
+  }
+
+  clearLocalTracks() {
+    this.stopLocal();
+    this.localTracks.forEach((t) => URL.revokeObjectURL(t.url));
+    this.localTracks = [];
+    this.localIndex = 0;
+    useAudioStatusStore.getState().setLocalState({
+      localTracks: [],
+      localCurrentIndex: 0,
+      localPlaying: false,
+    });
+  }
+
+  syncLocalVolume() {
+    if (!this.localAudio) return;
+    const { masterVolume, musicVolume } = useGameStore.getState().options;
+    const vol = Math.pow(Math.min(1, Math.max(0, masterVolume * musicVolume)), 2.0);
+    this.localAudio.volume = vol;
+    this.localAudio.muted = vol <= 0.0005;
   }
 
   syncMusicVolume() {
@@ -363,6 +813,8 @@ class AudioManager {
     if (this.crowdGainNode) this.crowdGainNode.gain.value = Math.pow(crowdVolume, 2.0) * 0.45;
     if (this.sfxGainNode) this.sfxGainNode.gain.value = Math.pow(sfxVolume, 2.0);
     this.syncRadioVolume();
+    this.syncYouTubeVolume();
+    this.syncLocalVolume();
     if (!this.musicGainNode && this.introAudio) this.syncMusicVolume();
     if (!this.crowdGainNode && this.crowdLoopAudio) this.syncCrowdVolume();
   }

@@ -41,6 +41,7 @@ export interface GameOptions {
   radioEnabled: boolean;
   selectedRadioId: string;
   customRadioUrl: string;
+  youtubePlaylistUrl: string;
   graphicsQuality: GraphicsQuality;
   cameraMode: CameraMode;
   skyId: SkyId;
@@ -113,6 +114,7 @@ const DEFAULT_OPTIONS: GameOptions = {
   radioEnabled: false,
   selectedRadioId: 'eletronica',
   customRadioUrl: '',
+  youtubePlaylistUrl: '',
   graphicsQuality: detectedDevice.recommendedQuality,
   cameraMode: 'broadcast',
   skyId: 'golden-sunset',

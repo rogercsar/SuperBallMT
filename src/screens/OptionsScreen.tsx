@@ -1,5 +1,19 @@
-import React, { useEffect, useState } from 'react';
-import { Volume2, Sliders, Gamepad2, Radio, Play, Square, ArrowLeft } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Volume2,
+  Sliders,
+  Gamepad2,
+  Radio,
+  Play,
+  Square,
+  ArrowLeft,
+  Youtube,
+  Music,
+  FolderOpen,
+  SkipBack,
+  SkipForward,
+  Trash2,
+} from 'lucide-react';
 import { RADIO_STATIONS } from '../data/radios';
 import { SKY_OPTIONS } from '../data/skys';
 import { audioManager, useAudioStatusStore } from '../components/AudioManager';
@@ -18,8 +32,16 @@ export const OptionsScreen: React.FC = () => {
 
   const [tab, setTab] = useState<OptionsTab>('audio');
   const [connectedGamepad, setConnectedGamepad] = useState<string | null>(null);
+  const localFileInputRef = useRef<HTMLInputElement | null>(null);
+  const musicSource = useAudioStatusStore((s) => s.musicSource);
   const radioStatus = useAudioStatusStore((s) => s.radioStatus);
   const radioError = useAudioStatusStore((s) => s.radioError);
+  const youtubeStatus = useAudioStatusStore((s) => s.youtubeStatus);
+  const youtubeError = useAudioStatusStore((s) => s.youtubeError);
+  const youtubeTitle = useAudioStatusStore((s) => s.youtubeTitle);
+  const localTracks = useAudioStatusStore((s) => s.localTracks);
+  const localCurrentIndex = useAudioStatusStore((s) => s.localCurrentIndex);
+  const localPlaying = useAudioStatusStore((s) => s.localPlaying);
 
   useEffect(() => {
     if (tab !== 'controls') return;
@@ -215,6 +237,214 @@ export const OptionsScreen: React.FC = () => {
               )}
               {radioStatus === 'error' && radioError && (
                 <div role="alert" style={{ fontSize: 11, color: '#fca5a5' }}>{radioError}</div>
+              )}
+            </div>
+
+            {/* Playlist do YouTube */}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#f87171' }}>
+                  <Youtube size={15} />
+                  <span>Playlist / Música do YouTube</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {musicSource === 'youtube' && (
+                    <>
+                      <button
+                        type="button"
+                        className="ui-pill"
+                        style={{ padding: '5px 10px', fontSize: 11 }}
+                        title="Faixa anterior"
+                        onClick={() => audioManager.prevYouTubeTrack()}
+                      >
+                        <SkipBack size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-pill"
+                        style={{ padding: '5px 10px', fontSize: 11 }}
+                        title="Próxima faixa"
+                        onClick={() => audioManager.nextYouTubeTrack()}
+                      >
+                        <SkipForward size={12} />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className={`ui-pill ${musicSource === 'youtube' ? 'ui-pill-red' : 'ui-pill-green'}`}
+                    style={{ padding: '5px 14px', fontSize: 11 }}
+                    disabled={musicSource !== 'youtube' && !options.youtubePlaylistUrl.trim()}
+                    onClick={() => {
+                      if (musicSource === 'youtube') {
+                        audioManager.stopYouTube();
+                      } else {
+                        audioManager.playYouTube(options.youtubePlaylistUrl);
+                      }
+                    }}
+                  >
+                    {musicSource === 'youtube' ? <Square size={11} /> : <Play size={11} />}
+                    <span>{musicSource === 'youtube' ? 'Parar' : 'Tocar'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  type="url"
+                  placeholder="Cole o link da playlist ou vídeo do YouTube (https://youtube.com/playlist?list=...)"
+                  value={options.youtubePlaylistUrl}
+                  onChange={(e) => updateOptions({ youtubePlaylistUrl: e.target.value })}
+                  style={{
+                    flex: 1,
+                    padding: '8px 12px',
+                    borderRadius: 9999,
+                    background: 'rgba(16,41,27,0.7)',
+                    border: '1px solid rgba(255,255,255,0.16)',
+                    color: '#fff',
+                    fontSize: 12,
+                    outline: 'none',
+                  }}
+                />
+              </div>
+
+              {youtubeStatus === 'loading' && (
+                <div style={{ fontSize: 11, color: '#e8b84b' }}>Carregando player do YouTube...</div>
+              )}
+              {youtubeStatus === 'playing' && (
+                <div style={{ fontSize: 11, color: '#4bb878' }}>
+                  Tocando do YouTube{youtubeTitle ? `: ${youtubeTitle}` : '.'}
+                </div>
+              )}
+              {youtubeStatus === 'error' && youtubeError && (
+                <div role="alert" style={{ fontSize: 11, color: '#fca5a5' }}>{youtubeError}</div>
+              )}
+            </div>
+
+            {/* Músicas Locais */}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#38bdf8' }}>
+                  <Music size={15} />
+                  <span>Músicas Locais ({localTracks.length})</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <input
+                    ref={localFileInputRef}
+                    type="file"
+                    accept="audio/*"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files.length > 0) {
+                        audioManager.setLocalTracks(e.target.files);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="ui-pill ui-pill-primary"
+                    style={{ padding: '5px 12px', fontSize: 11 }}
+                    onClick={() => localFileInputRef.current?.click()}
+                  >
+                    <FolderOpen size={12} />
+                    <span>Escolher Músicas</span>
+                  </button>
+                  {localTracks.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        className="ui-pill"
+                        style={{ padding: '5px 10px', fontSize: 11 }}
+                        title="Anterior"
+                        onClick={() => audioManager.prevLocalTrack()}
+                      >
+                        <SkipBack size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-pill"
+                        style={{ padding: '5px 10px', fontSize: 11 }}
+                        title="Próxima"
+                        onClick={() => audioManager.nextLocalTrack()}
+                      >
+                        <SkipForward size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`ui-pill ${localPlaying && musicSource === 'local' ? 'ui-pill-red' : 'ui-pill-green'}`}
+                        style={{ padding: '5px 12px', fontSize: 11 }}
+                        onClick={() => {
+                          if (localPlaying && musicSource === 'local') {
+                            audioManager.stopLocal();
+                          } else {
+                            audioManager.playLocalTrack(localCurrentIndex);
+                          }
+                        }}
+                      >
+                        {localPlaying && musicSource === 'local' ? <Square size={11} /> : <Play size={11} />}
+                        <span>{localPlaying && musicSource === 'local' ? 'Parar' : 'Tocar'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-pill"
+                        style={{ padding: '5px 10px', fontSize: 11, color: '#fca5a5' }}
+                        title="Limpar lista"
+                        onClick={() => audioManager.clearLocalTracks()}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {localTracks.length > 0 && (
+                <div
+                  style={{
+                    maxHeight: 115,
+                    overflowY: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    paddingRight: 4,
+                  }}
+                >
+                  {localTracks.map((track, idx) => {
+                    const isCurrent = musicSource === 'local' && idx === localCurrentIndex;
+                    return (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => audioManager.playLocalTrack(idx)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '6px 10px',
+                          borderRadius: 8,
+                          border: `1px solid ${isCurrent ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255,255,255,0.08)'}`,
+                          background: isCurrent ? 'rgba(56, 189, 248, 0.14)' : 'rgba(16, 41, 27, 0.45)',
+                          color: isCurrent ? '#38bdf8' : '#e6e1d3',
+                          fontSize: 11,
+                          fontWeight: isCurrent ? 700 : 500,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {idx + 1}. {track.name}
+                        </span>
+                        {isCurrent && localPlaying && (
+                          <span style={{ fontSize: 10, color: '#4bb878', marginLeft: 8, flexShrink: 0 }}>
+                            TOCANDO
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>
