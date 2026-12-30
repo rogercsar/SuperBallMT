@@ -3498,14 +3498,16 @@ export const MatchEngine: React.FC = () => {
         p.speedRatio = speedMag / 7.5;
       } else {
         p.isMoving = false;
-        const faceBallX = ballPos.current.x - p.pos.x;
-        const faceBallZ = ballPos.current.z - p.pos.z;
-        if (faceBallX * faceBallX + faceBallZ * faceBallZ > 0.25) {
-          p.rotY = lerpAngle(
-            p.rotY,
-            Math.atan2(faceBallX, faceBallZ),
-            1 - Math.exp(-7 * dt)
-          );
+        if (!(isTrainingSetPieceHold && isControlled)) {
+          const faceBallX = ballPos.current.x - p.pos.x;
+          const faceBallZ = ballPos.current.z - p.pos.z;
+          if (faceBallX * faceBallX + faceBallZ * faceBallZ > 0.25) {
+            p.rotY = lerpAngle(
+              p.rotY,
+              Math.atan2(faceBallX, faceBallZ),
+              1 - Math.exp(-7 * dt)
+            );
+          }
         }
       }
 
