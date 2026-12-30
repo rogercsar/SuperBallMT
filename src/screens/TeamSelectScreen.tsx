@@ -298,6 +298,109 @@ export const TeamSelectScreen: React.FC = () => {
     );
   };
 
+  const computeRadarStats = (team: TeamData): [number, number, number, number, number] => {
+    const starters = team.players.slice(0, 11);
+    const count = Math.max(1, starters.length);
+    const avg = (fn: (p: TeamData['players'][number]) => number) =>
+      starters.reduce((sum, p) => sum + fn(p), 0) / count;
+    const norm = (val: number) => Math.max(0.24, Math.min(1, 0.24 + ((val - 50) / 40) * 0.76));
+
+    const ent = norm(avg((p) => p.ovr) * 0.6 + team.stars.midfield * 20 * 0.4);
+    const def = norm(avg((p) => p.defending) * 0.6 + team.stars.defense * 20 * 0.4);
+    const tec = norm(avg((p) => p.passing));
+    const vel = norm(avg((p) => p.speed));
+    const ofe = norm(avg((p) => p.shooting) * 0.6 + team.stars.attack * 20 * 0.4);
+    return [ent, def, tec, vel, ofe];
+  };
+
+  const renderRadarPentagon = () => {
+    const cx = 105;
+    const cy = 92;
+    const radius = 50;
+    const labels = [
+      { text: 'ENT', x: 105, y: 26, anchor: 'middle' as const },
+      { text: 'DEF', x: 173, y: 80, anchor: 'start' as const },
+      { text: 'TEC', x: 150, y: 152, anchor: 'start' as const },
+      { text: 'VEL', x: 60, y: 152, anchor: 'end' as const },
+      { text: 'OFE', x: 37, y: 80, anchor: 'end' as const },
+    ];
+
+    const pointAt = (i: number, scale: number) => {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+      return `${(cx + Math.cos(angle) * radius * scale).toFixed(1)},${(cy + Math.sin(angle) * radius * scale).toFixed(1)}`;
+    };
+
+    const ringPoints = (scale: number) => [0, 1, 2, 3, 4].map((i) => pointAt(i, scale)).join(' ');
+    const homeStats = computeRadarStats(homeTeam);
+    const awayStats = computeRadarStats(awayTeam);
+    const homePoints = homeStats.map((v, i) => pointAt(i, v)).join(' ');
+    const awayPoints = awayStats.map((v, i) => pointAt(i, v)).join(' ');
+
+    const homeOvr = Math.round(homeTeam.players.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / Math.max(1, Math.min(11, homeTeam.players.length)));
+    const awayOvr = Math.round(awayTeam.players.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / Math.max(1, Math.min(11, awayTeam.players.length)));
+
+    return (
+      <div className="team-select-radar-box">
+        <svg viewBox="0 0 210 166" className="team-select-radar-svg" role="img" aria-label="Comparação de força dos times">
+          {[0.36, 0.68, 1].map((scale) => (
+            <polygon
+              key={scale}
+              points={ringPoints(scale)}
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.16)"
+              strokeWidth={1}
+            />
+          ))}
+          {[0, 1, 2, 3, 4].map((i) => {
+            const [x2, y2] = pointAt(i, 1).split(',');
+            return (
+              <line
+                key={i}
+                x1={cx}
+                y1={cy}
+                x2={x2}
+                y2={y2}
+                stroke="rgba(255, 255, 255, 0.12)"
+                strokeWidth={1}
+              />
+            );
+          })}
+          <polygon
+            points={awayPoints}
+            fill="rgba(75, 184, 120, 0.24)"
+            stroke="#4bb878"
+            strokeWidth={1.8}
+          />
+          <polygon
+            points={homePoints}
+            fill="rgba(232, 184, 75, 0.28)"
+            stroke="#e8b84b"
+            strokeWidth={2.1}
+            style={{ filter: 'drop-shadow(0 0 4px rgba(232, 184, 75, 0.65))' }}
+          />
+          {labels.map((lbl) => (
+            <text
+              key={lbl.text}
+              x={lbl.x}
+              y={lbl.y}
+              textAnchor={lbl.anchor}
+              fill="#f8fafc"
+              fontSize={12}
+              fontWeight={800}
+              letterSpacing={0.6}
+            >
+              {lbl.text}
+            </text>
+          ))}
+        </svg>
+        <div className="team-select-radar-legend">
+          <span style={{ color: '#e8b84b' }}>● {homeTeam.shortName} {homeOvr}</span>
+          <span style={{ color: '#4bb878' }}>● {awayTeam.shortName} {awayOvr}</span>
+        </div>
+      </div>
+    );
+  };
+
   const renderLandscapeTeamGrid = (side: 'home' | 'away') => {
     const isHome = side === 'home';
     const isLocked = isP2P && ((p2pRole === 'host' && !isHome) || (p2pRole === 'guest' && isHome));
@@ -394,25 +497,27 @@ export const TeamSelectScreen: React.FC = () => {
         </button>
       </div>
 
-      {/* Compact Live VS Bar */}
-      <div
-        className="responsive-vs-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
-          gap: 10,
-          alignItems: 'center',
-          width: '100%',
-          maxWidth: 980,
-          margin: '0 auto',
-        }}
-      >
-        {renderCompactSlot(homeTeam, 'home')}
-        <div className="font-display" style={{ fontSize: 24, color: '#e8b84b', padding: '0 2px' }}>
-          VS
+      {/* Compact Live VS Bar (shown while picking region) */}
+      {!showingTeams && (
+        <div
+          className="responsive-vs-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+            gap: 10,
+            alignItems: 'center',
+            width: '100%',
+            maxWidth: 980,
+            margin: '0 auto',
+          }}
+        >
+          {renderCompactSlot(homeTeam, 'home')}
+          <div className="font-display" style={{ fontSize: 24, color: '#e8b84b', padding: '0 2px' }}>
+            VS
+          </div>
+          {renderCompactSlot(awayTeam, 'away')}
         </div>
-        {renderCompactSlot(awayTeam, 'away')}
-      </div>
+      )}
 
       {/* Main 2-Stage Panel: Regions Picker -> Teams Inside Selected Region */}
       <div
@@ -506,18 +611,33 @@ export const TeamSelectScreen: React.FC = () => {
         {showingTeams && (
           <div className="team-select-landscape-layout">
             <section className="team-select-landscape-side" aria-label="Seleção do time da casa">
-              <div className="team-select-landscape-side-label">CASA</div>
+              <div className="team-select-landscape-side-label" style={{ color: '#e8b84b' }}>
+                CASA • {homeTeam.shortName}
+              </div>
               {renderLandscapeTeamGrid('home')}
             </section>
             <div className="team-select-landscape-center">
-              <TeamCrest team={homeTeam} size={46} />
-              <span className="team-select-landscape-name">{homeTeam.shortName}</span>
-              <span className="font-display team-select-landscape-vs">VS</span>
-              <span className="team-select-landscape-name">{awayTeam.shortName}</span>
-              <TeamCrest team={awayTeam} size={46} />
+              <div className="team-select-center-vs">
+                <div className="team-select-center-team">
+                  <TeamCrest team={homeTeam} size={46} />
+                  <span className="team-select-landscape-name" style={{ color: '#e8b84b' }}>
+                    {homeTeam.shortName}
+                  </span>
+                </div>
+                <span className="font-display team-select-landscape-vs">VS</span>
+                <div className="team-select-center-team">
+                  <TeamCrest team={awayTeam} size={46} />
+                  <span className="team-select-landscape-name" style={{ color: '#4bb878' }}>
+                    {awayTeam.shortName}
+                  </span>
+                </div>
+              </div>
+              {renderRadarPentagon()}
             </div>
             <section className="team-select-landscape-side" aria-label="Seleção do time visitante">
-              <div className="team-select-landscape-side-label">FORA</div>
+              <div className="team-select-landscape-side-label" style={{ color: '#4bb878' }}>
+                FORA • {awayTeam.shortName}
+              </div>
               {renderLandscapeTeamGrid('away')}
             </section>
           </div>
@@ -680,113 +800,6 @@ export const TeamSelectScreen: React.FC = () => {
                 ))}
               </select>
             )}
-
-            <div
-              className="team-select-team-grid team-select-standard-list"
-              style={{
-                flex: 1,
-                minHeight: 0,
-                overflowY: 'auto',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
-                gap: 8,
-                alignContent: 'start',
-                paddingRight: 4,
-              }}
-            >
-              {filteredTeams.map((team) => {
-                const isHome = team.id === homeTeamId;
-                const isAway = team.id === awayTeamId;
-                const avgOvr = Math.round(
-                  team.players.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / 11
-                );
-
-                return (
-                  <button
-                    key={team.id}
-                    className="team-select-team"
-                    aria-label={team.name}
-                    title={team.name}
-                    type="button"
-                    onClick={() => selectTeamDirect(activeSide, team.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 9,
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      color: '#fff',
-                      background: isHome
-                        ? 'rgba(232, 184, 75, 0.14)'
-                        : isAway
-                          ? 'rgba(75, 184, 120, 0.14)'
-                          : 'rgba(16, 41, 27, 0.62)',
-                      border: `1px solid ${isHome
-                        ? 'rgba(232, 184, 75, 0.8)'
-                        : isAway
-                          ? 'rgba(75, 184, 120, 0.8)'
-                          : 'rgba(255, 255, 255, 0.08)'
-                        }`,
-                    }}
-                  >
-                    <TeamCrest team={team} size={42} className="team-select-team-crest" />
-                    <div className="team-select-team-copy" style={{ flex: 1, minWidth: 0 }}>
-                      <div className="font-display team-select-team-city"
-                        style={{
-                          fontSize: 13,
-                          lineHeight: 1.05,
-                          color: isHome ? '#e8b84b' : isAway ? '#4bb878' : '#fff',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {team.name}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 9,
-                          color: '#aeb9ad',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {team.city}
-                        {team.polo ? ` • ${team.polo}` : ''}
-                      </div>
-                    </div>
-                    <div className="team-select-team-rating" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                      <span className="font-display tabular" style={{ fontSize: 14, color: '#d6d3c4', lineHeight: 1 }}>
-                        {avgOvr}
-                      </span>
-                      {(isHome || isAway) && (
-                        <span
-                          style={{
-                            fontSize: 8,
-                            fontWeight: 800,
-                            padding: '1px 5px',
-                            borderRadius: 99,
-                            background: isHome ? '#e8b84b' : '#4bb878',
-                            color: '#07180f',
-                          }}
-                        >
-                          {isHome ? 'CASA' : 'FORA'}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-
-              {filteredTeams.length === 0 && (
-                <div style={{ padding: 16, fontSize: 12, color: '#aeb9ad' }}>
-                  Nenhum clube nesta região.
-                </div>
-              )}
-            </div>
           </>
         )}
       </div>
