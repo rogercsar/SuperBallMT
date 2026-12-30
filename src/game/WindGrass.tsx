@@ -1,7 +1,17 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { Component, ReactNode, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GraphicsQuality, TurfType } from '../store/gameStore';
+
+class GrassErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 const vertexShader = /* glsl */ `
 uniform float time;
@@ -85,13 +95,13 @@ interface WindGrassProps {
   graphicsQuality: GraphicsQuality;
 }
 
-export const WindGrass: React.FC<WindGrassProps> = ({
+const WindGrassMesh: React.FC<WindGrassProps> = ({
   width,
   length,
   turfType,
   graphicsQuality,
 }) => {
-  const count = graphicsQuality === 'high' ? 45000 : graphicsQuality === 'medium' ? 16000 : 0;
+  const count = graphicsQuality === 'high' ? 24000 : graphicsQuality === 'medium' ? 12000 : 0;
 
   const geometry = useMemo(() => {
     if (count === 0) return null;
@@ -147,18 +157,6 @@ export const WindGrass: React.FC<WindGrassProps> = ({
     });
   }, [count, turfType]);
 
-  useEffect(() => {
-    return () => {
-      geometry?.dispose();
-    };
-  }, [geometry]);
-
-  useEffect(() => {
-    return () => {
-      material?.dispose();
-    };
-  }, [material]);
-
   useFrame((_, delta) => {
     if (material) {
       material.uniforms.time.value += Math.min(delta, 0.05);
@@ -169,3 +167,9 @@ export const WindGrass: React.FC<WindGrassProps> = ({
 
   return <mesh geometry={geometry} material={material} position={[0, 0.002, 0]} frustumCulled={false} />;
 };
+
+export const WindGrass: React.FC<WindGrassProps> = (props) => (
+  <GrassErrorBoundary>
+    <WindGrassMesh {...props} />
+  </GrassErrorBoundary>
+);
