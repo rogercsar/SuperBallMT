@@ -81,7 +81,7 @@ export const HUD: React.FC = () => {
         ? `PRO1 ${timeStr}`
         : half === 4
           ? `PRO2 ${timeStr}`
-          : `${half}ºT ${timeStr}${stoppageStr}`;
+          : `${half}ºT ${timeStr}`;
 
   return (
     <div
@@ -143,6 +143,25 @@ export const HUD: React.FC = () => {
             </span>
           )}
         </div>
+
+        {/* Stoppage Time Badge outside Scoreboard */}
+        {screen !== 'TRAINING' && stoppageMinutes > 0 && (half === 1 || half === 2) && (
+          <div
+            className="tabular"
+            style={{
+              padding: '4px 10px',
+              borderRadius: 9999,
+              background: 'rgba(22, 101, 52, 0.85)',
+              border: '1px solid rgba(74, 222, 128, 0.55)',
+              color: '#86efac',
+              fontSize: 12,
+              fontWeight: 800,
+              letterSpacing: 0.4,
+            }}
+          >
+            {stoppageStr.trim()}
+          </div>
+        )}
 
         {/* Right Controls (includes compact player pill on touch screens so nothing overlaps) */}
         <div

@@ -2707,32 +2707,6 @@ export const MatchEngine: React.FC = () => {
         stoppageTrackerRef.current.deadSeconds += dt;
       }
 
-      if (firstHalfStoppageTimerRef.current !== null) {
-        firstHalfStoppageTimerRef.current -= dt;
-        store.setElapsedSeconds(45 * 60, 1, stoppageMinutesRef.current);
-        if (firstHalfStoppageTimerRef.current > 0) {
-          return;
-        }
-        firstHalfStoppageTimerRef.current = null;
-        halfTwoStartedRef.current = true;
-        stoppageMinutesRef.current = 0;
-        stoppageAnnouncedRef.current = false;
-        stoppageTrackerRef.current = { goals: 0, fouls: 0, cards: 0, setPieces: 0, deadSeconds: 0 };
-        store.setElapsedSeconds(45 * 60, 2, 0);
-        homeAttackDirRef.current = -1; // Swap sides!
-        audioManager.playWhistle('long');
-        emitHostEvent('whistle', { kind: 'long' });
-        resetPositionsForKickoff('away'); // Away kicks off 2nd half!
-        kickoffPauseTimerRef.current = 1.7;
-        store.setHalfTime(true);
-        const banner = { label: '2º TEMPO • LADOS INVERTIDOS', teamShort: awayTeam.shortName, color: '#e8b84b' };
-        store.setEventBanner(banner);
-        emitHostEvent('banner', banner);
-        return;
-      }
-
-      matchClockRef.current += dt;
-
       const computeRefereeStoppageMinutes = () => {
         const tr = stoppageTrackerRef.current;
         const subsCount = store.homeSubsUsed + store.awaySubsUsed;
@@ -2747,27 +2721,14 @@ export const MatchEngine: React.FC = () => {
         return Math.min(6, Math.round(score));
       };
 
-      if (matchPhaseRef.current === 'regular') {
-        const targetVirtualTotal = options.matchHalves === 1 ? 45 * 60 : 90 * 60;
-        const virtualSeconds = (matchClockRef.current / totalRealSeconds) * targetVirtualTotal;
-        const half: 1 | 2 = options.matchHalves === 2 && virtualSeconds >= 45 * 60 ? 2 : 1;
-
-        if (half === 2 && !halfTwoStartedRef.current) {
-          const addedMins = computeRefereeStoppageMinutes();
-          stoppageMinutesRef.current = addedMins;
-          if (addedMins > 0) {
-            firstHalfStoppageTimerRef.current = addedMins * 2.0;
-            const banner = {
-              label: `+${addedMins}' ACRÉSCIMOS (1ºT)`,
-              teamShort: 'INTERVALO PRÓXIMO',
-              color: '#e8b84b',
-            };
-            store.setEventBanner(banner);
-            emitHostEvent('banner', banner);
-            store.setElapsedSeconds(45 * 60, 1, addedMins);
-            return;
-          }
+      if (firstHalfStoppageTimerRef.current !== null) {
+        firstHalfStoppageTimerRef.current -= dt;
+        store.setElapsedSeconds(45 * 60, 1, stoppageMinutesRef.current);
+        if (firstHalfStoppageTimerRef.current <= 0) {
+          firstHalfStoppageTimerRef.current = null;
           halfTwoStartedRef.current = true;
+          stoppageMinutesRef.current = 0;
+          stoppageAnnouncedRef.current = false;
           stoppageTrackerRef.current = { goals: 0, fouls: 0, cards: 0, setPieces: 0, deadSeconds: 0 };
           store.setElapsedSeconds(45 * 60, 2, 0);
           homeAttackDirRef.current = -1; // Swap sides!
@@ -2781,51 +2742,88 @@ export const MatchEngine: React.FC = () => {
           emitHostEvent('banner', banner);
           return;
         }
+      } else {
+        matchClockRef.current += dt;
 
-        // Stoppage time analysis near end of regulation
-        if (matchClockRef.current >= totalRealSeconds && !stoppageAnnouncedRef.current) {
-          stoppageAnnouncedRef.current = true;
-          const addedMins = computeRefereeStoppageMinutes();
-          stoppageMinutesRef.current = addedMins;
-          const banner =
-            addedMins > 0
-              ? { label: `+${addedMins}' ACRÉSCIMOS`, teamShort: 'FIM PRÓXIMO', color: '#e8b84b' }
-              : { label: 'SEM ACRÉSCIMOS', teamShort: 'FIM DE JOGO', color: '#4bb878' };
-          store.setEventBanner(banner);
-          emitHostEvent('banner', banner);
-        }
-        const stoppageRealSec = stoppageMinutesRef.current * 2.0;
+        if (matchPhaseRef.current === 'regular') {
+          const targetVirtualTotal = options.matchHalves === 1 ? 45 * 60 : 90 * 60;
+          const virtualSeconds = (matchClockRef.current / totalRealSeconds) * targetVirtualTotal;
+          const half: 1 | 2 = options.matchHalves === 2 && virtualSeconds >= 45 * 60 ? 2 : 1;
 
-        store.setElapsedSeconds(Math.min(targetVirtualTotal, virtualSeconds), half, stoppageMinutesRef.current);
+          if (half === 2 && !halfTwoStartedRef.current) {
+            const addedMins = computeRefereeStoppageMinutes();
+            stoppageMinutesRef.current = addedMins;
+            if (addedMins > 0) {
+              firstHalfStoppageTimerRef.current = addedMins * 2.0;
+              const banner = {
+                label: `+${addedMins}' ACRÉSCIMOS (1ºT)`,
+                teamShort: 'INTERVALO PRÓXIMO',
+                color: '#e8b84b',
+              };
+              store.setEventBanner(banner);
+              emitHostEvent('banner', banner);
+              store.setElapsedSeconds(45 * 60, 1, addedMins);
+            } else {
+              halfTwoStartedRef.current = true;
+              stoppageTrackerRef.current = { goals: 0, fouls: 0, cards: 0, setPieces: 0, deadSeconds: 0 };
+              store.setElapsedSeconds(45 * 60, 2, 0);
+              homeAttackDirRef.current = -1; // Swap sides!
+              audioManager.playWhistle('long');
+              emitHostEvent('whistle', { kind: 'long' });
+              resetPositionsForKickoff('away'); // Away kicks off 2nd half!
+              kickoffPauseTimerRef.current = 1.7;
+              store.setHalfTime(true);
+              const banner = { label: '2º TEMPO • LADOS INVERTIDOS', teamShort: awayTeam.shortName, color: '#e8b84b' };
+              store.setEventBanner(banner);
+              emitHostEvent('banner', banner);
+              return;
+            }
+          } else {
+            // Stoppage time analysis near end of regulation
+            if (matchClockRef.current >= totalRealSeconds && !stoppageAnnouncedRef.current) {
+              stoppageAnnouncedRef.current = true;
+              const addedMins = computeRefereeStoppageMinutes();
+              stoppageMinutesRef.current = addedMins;
+              const banner =
+                addedMins > 0
+                  ? { label: `+${addedMins}' ACRÉSCIMOS`, teamShort: 'FIM PRÓXIMO', color: '#e8b84b' }
+                  : { label: 'SEM ACRÉSCIMOS', teamShort: 'FIM DE JOGO', color: '#4bb878' };
+              store.setEventBanner(banner);
+              emitHostEvent('banner', banner);
+            }
+            const stoppageRealSec = stoppageMinutesRef.current * 2.0;
 
-        if (matchClockRef.current >= totalRealSeconds + stoppageRealSec) {
-          const isTied = store.homeScore === store.awayScore;
-          if (isTied && options.extraTimeEnabled) {
-            matchPhaseRef.current = 'extra';
-            matchClockRef.current = 0;
-            extraHalfTwoStartedRef.current = false;
-            stoppageMinutesRef.current = 0;
-            stoppageAnnouncedRef.current = false;
-            homeAttackDirRef.current = 1;
-            audioManager.playWhistle('long');
-            emitHostEvent('whistle', { kind: 'long' });
-            resetPositionsForKickoff('home');
-            kickoffPauseTimerRef.current = 1.7;
-            const banner = { label: 'PRORROGAÇÃO', teamShort: 'PREPARE-SE', color: '#e8b84b' };
-            store.setEventBanner(banner);
-            emitHostEvent('banner', banner);
-            return;
+            store.setElapsedSeconds(Math.min(targetVirtualTotal, virtualSeconds), half, stoppageMinutesRef.current);
+
+            if (matchClockRef.current >= totalRealSeconds + stoppageRealSec) {
+              const isTied = store.homeScore === store.awayScore;
+              if (isTied && options.extraTimeEnabled) {
+                matchPhaseRef.current = 'extra';
+                matchClockRef.current = 0;
+                extraHalfTwoStartedRef.current = false;
+                stoppageMinutesRef.current = 0;
+                stoppageAnnouncedRef.current = false;
+                homeAttackDirRef.current = 1;
+                audioManager.playWhistle('long');
+                emitHostEvent('whistle', { kind: 'long' });
+                resetPositionsForKickoff('home');
+                kickoffPauseTimerRef.current = 1.7;
+                const banner = { label: 'PRORROGAÇÃO', teamShort: 'PREPARE-SE', color: '#e8b84b' };
+                store.setEventBanner(banner);
+                emitHostEvent('banner', banner);
+                return;
+              }
+              if (isTied && options.penaltiesEnabled) {
+                startPenaltyShootout(virtualSeconds);
+                return;
+              }
+              audioManager.playWhistle('long');
+              emitHostEvent('end');
+              setScreen('POST_MATCH');
+              return;
+            }
           }
-          if (isTied && options.penaltiesEnabled) {
-            startPenaltyShootout(virtualSeconds);
-            return;
-          }
-          audioManager.playWhistle('long');
-          emitHostEvent('end');
-          setScreen('POST_MATCH');
-          return;
-        }
-      } else if (matchPhaseRef.current === 'extra') {
+        } else if (matchPhaseRef.current === 'extra') {
         const extraDuration = Math.max(25, totalRealSeconds * 0.35);
         const virtualSeconds = 90 * 60 + (matchClockRef.current / extraDuration) * (30 * 60);
         const half: 3 | 4 = virtualSeconds >= 105 * 60 ? 4 : 3;
@@ -2856,6 +2854,7 @@ export const MatchEngine: React.FC = () => {
           setScreen('POST_MATCH');
           return;
         }
+      }
       }
     }
 
