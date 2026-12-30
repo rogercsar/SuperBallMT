@@ -68,6 +68,7 @@ export const MatchEngine: React.FC = () => {
   const lastTouchTeam = useRef<'home' | 'away'>('home');
   const lastTouchName = useRef<string>(homeSquad[10]?.name ?? 'Atacante');
   const lastTouchIdxRef = useRef<number>(10);
+  const lastTouchWasFootPassRef = useRef<boolean>(false);
   const lastScorerTeamRef = useRef<'home' | 'away'>('home');
   const replayBufferRef = useRef<
     Array<{ ball: [number, number, number]; players: [number, number, number, number][] }>
@@ -338,8 +339,9 @@ export const MatchEngine: React.FC = () => {
       dribblerIdxRef.current !== null && playersRef.current[dribblerIdxRef.current] === player;
     if (!isDribbler && horizDist > 3.2) return false;
 
-    // Header check if ball is in the air
-    if (ballPos.current.y >= 0.75 && ballPos.current.y <= 2.95) {
+    // Header / chest check if ball is in the air
+    const isHeaderOrChest = ballPos.current.y >= 0.72 && ballPos.current.y <= 2.95;
+    if (isHeaderOrChest) {
       player.headerTimer = 0.42;
     }
 
@@ -351,6 +353,7 @@ export const MatchEngine: React.FC = () => {
     lastTouchName.current = player.data.name;
     const kIdx = playersRef.current.indexOf(player);
     if (kIdx >= 0) lastTouchIdxRef.current = kIdx;
+    lastTouchWasFootPassRef.current = !player.isGK && !isHeaderOrChest && type !== 'shoot';
 
     if (type === 'pass' || type === 'one_two') {
       const facing = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY));
@@ -1883,10 +1886,19 @@ export const MatchEngine: React.FC = () => {
             targetX = THREE.MathUtils.clamp(ballPos.current.x, -20, 20);
             targetZ = ballPos.current.z;
             if (p.pos.distanceTo(ballPos.current) < 1.45 && kickGraceTimerRef.current <= 0 && aiKickCooldownRef.current <= 0) {
-              gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
-              p.gkDiveTimer = 0;
-              dribblerIdxRef.current = idx;
-              ballVel.current.set(0, 0, 0);
+              const isFootBackpass = lastTouchTeam.current === p.team && lastTouchWasFootPassRef.current;
+              if (isFootBackpass) {
+                // Regra do recuo com os pés: goleiro não pode pegar com as mãos, só rebate/toca com os pés!
+                aiKickCooldownRef.current = 0.65;
+                kickGraceTimerRef.current = 0.3;
+                lastTouchWasFootPassRef.current = false;
+                executeKick(p, Math.random() < 0.5 ? 'pass' : 'lob_pass', 0.65);
+              } else {
+                gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
+                p.gkDiveTimer = 0;
+                dribblerIdxRef.current = idx;
+                ballVel.current.set(0, 0, 0);
+              }
             }
           } else if (oppHasBallInBox && distBallToGoal < 14) {
             targetX = THREE.MathUtils.clamp(ballPos.current.x, -14, 14);
@@ -1993,23 +2005,25 @@ export const MatchEngine: React.FC = () => {
         currentBallOwnerIdx = idx;
       }
 
-      // Goalkeeper active save hitbox (catches & holds shots, or parries rockets!)
+      // Goalkeeper active save hitbox (catches & holds shots/headers, or clears foot back-passes with feet!)
       if (p.isGK && aiKickCooldownRef.current <= 0 && kickGraceTimerRef.current <= 0 && !gkHoldRef.current) {
         const gkDx = Math.abs(p.pos.x - ballPos.current.x);
         const gkDz = Math.abs(p.pos.z - ballPos.current.z);
         if (gkDx < 1.8 && gkDz < 1.5 && ballPos.current.y < 2.55) {
+          const isFootBackpass = lastTouchTeam.current === p.team && lastTouchWasFootPassRef.current;
           lastTouchTeam.current = p.team;
           lastTouchName.current = p.data.name;
+          lastTouchWasFootPassRef.current = false;
           aiKickCooldownRef.current = 0.65;
           p.gkDiveTimer = 0;
-          if (ballVel.current.length() < 28) {
+          if (!isFootBackpass && ballVel.current.length() < 28) {
             // Catch and hold the ball before distributing
             gkHoldRef.current = { idx, team: p.team, timer: p.team === 'home' ? 4.5 : 2.2 };
             dribblerIdxRef.current = idx;
             ballVel.current.set(0, 0, 0);
             audioManager.playKick(0.35);
           } else {
-            // Parry extreme rocket shot
+            // Clear with feet (foot back-pass or extreme rocket shot)
             dribblerIdxRef.current = null;
             kickGraceTimerRef.current = 0.25;
             const clearDirZ = p.team === 'home' ? 1 : -1;
@@ -2064,6 +2078,7 @@ export const MatchEngine: React.FC = () => {
         lastTouchTeam.current = p.team;
         lastTouchName.current = p.data.name;
         lastTouchIdxRef.current = idx;
+        lastTouchWasFootPassRef.current = false;
         store.recordPossession(p.team);
 
         if (!p.isGK) {
