@@ -42,7 +42,7 @@ export const App: React.FC = () => {
 
   return (
     <ErrorBoundary>
-    <div style={{ width: '100dvw', height: '100dvh', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', overflow: 'hidden' }}>
       <PersistentCanvas />
 
       {screen === 'SPLASH' && <SplashScreen />}
