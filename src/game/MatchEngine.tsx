@@ -3120,7 +3120,11 @@ export const MatchEngine: React.FC = () => {
           if (dist > stopThreshold) {
             moveX = dx / dist;
             moveZ = dz / dist;
-            targetSpeed = baseSpeed * 0.82;
+            const boxRun =
+              Math.abs(ballPos.current.x) > 10 &&
+              Math.abs(ballPos.current.z) > HALF_L - 24 &&
+              Math.abs(target.z) > HALF_L - 20;
+            targetSpeed = baseSpeed * (boxRun ? 0.96 : 0.82);
             p.stamina = Math.min(100, p.stamina + dt * 4);
           } else {
             p.stamina = Math.min(100, p.stamina + dt * 10);

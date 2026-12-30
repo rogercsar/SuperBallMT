@@ -193,6 +193,8 @@ export function applySupportBehavior(
   const runnerIndex = player.team === 'home' ? assignments.homeRunner : assignments.awayRunner;
   const owner = players[ballOwnerIndex];
 
+  const onWingInFinalThird = Math.abs(ballX) > 10 && ballZ * attackDir > 26;
+
   if (playerIndex === runnerIndex && getActorPosition(player) === 'ATA') {
     let firstDefender = -Infinity;
     let secondDefender = -Infinity;
@@ -208,9 +210,16 @@ export function applySupportBehavior(
       }
     }
     const ballProgress = ballZ * attackDir;
-    const runProgress = Math.min(ballProgress + 6, secondDefender - 1.5);
+    const onsideCap = Math.max(ballProgress - 0.5, secondDefender - 1.3);
+    const runProgress = onWingInFinalThird
+      ? Math.min(43.5, onsideCap)
+      : Math.min(ballProgress + 6, onsideCap);
     target.z = attackDir * Math.max(target.z * attackDir, runProgress);
-    if (Math.abs(ballX) < 12) target.x += Math.sign(player.roleX || 1) * 3.2;
+    if (onWingInFinalThird) {
+      target.x = Math.sign(player.roleX || -Math.sign(ballX) || 1) * 5.2;
+    } else if (Math.abs(ballX) < 12) {
+      target.x += Math.sign(player.roleX || 1) * 3.2;
+    }
     target.x = Math.max(-32, Math.min(32, target.x));
     target.z = Math.max(-47, Math.min(47, target.z));
     return;
@@ -219,6 +228,25 @@ export function applySupportBehavior(
   const supportSlot =
     playerIndex === supportIndex ? 0 : playerIndex === supportB ? 1 : playerIndex === supportC ? 2 : -1;
   if (supportSlot >= 0 && owner) {
+    if (onWingInFinalThird) {
+      const wingSign = Math.sign(ballX) || 1;
+      if (supportSlot === 0) {
+        // Near-post / penalty-spot option
+        target.x = wingSign * 4.0;
+        target.z = attackDir * 41.5;
+      } else if (supportSlot === 1) {
+        // Far-post run
+        target.x = -wingSign * 6.5;
+        target.z = attackDir * 41.0;
+      } else {
+        // Edge of box cutback option
+        target.x = wingSign * 7.5;
+        target.z = attackDir * 32.5;
+      }
+      target.x = Math.max(-32, Math.min(32, target.x));
+      target.z = Math.max(-47, Math.min(47, target.z));
+      return;
+    }
     let nearestOpponent: TacticalActor | null = null;
     let nearestDistance = 64;
     for (let i = 0; i < players.length; i++) {

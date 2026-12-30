@@ -99,19 +99,42 @@ export function updateTacticalAnchors(
       const advance = position === 'ATA' ? 6.2 : position === 'MEI' ? 2.4 : 1.2;
       target.z += attackDir * advance;
 
+      const onWingInFinalThird = Math.abs(ballX) > 10 && ballProgress > HALF_L - 24;
+      if (onWingInFinalThird && (position === 'ATA' || position === 'MEI')) {
+        const wingSign = Math.sign(ballX) || 1;
+        const sameSide = Math.sign(player.roleX || 0) === wingSign;
+        if (position === 'ATA') {
+          // Strikers attack near post & far post inside the penalty box
+          target.x = sameSide ? wingSign * 4.5 : -wingSign * 6.0;
+          target.z = attackDir * (sameSide ? HALF_L - 6.5 : HALF_L - 8.0);
+        } else if (Math.abs(player.roleX) < 0.42) {
+          // Central midfielder attacks the penalty spot
+          target.x = -wingSign * 1.5;
+          target.z = attackDir * (HALF_L - 11.5);
+        } else if (!sameSide) {
+          // Opposite winger crashes the far post
+          target.x = -wingSign * 8.5;
+          target.z = attackDir * (HALF_L - 9.5);
+        } else {
+          // Same-side midfielder holds the edge of the box for a cutback
+          target.x = wingSign * 7.5;
+          target.z = attackDir * (HALF_L - 17.5);
+        }
+      }
+
       if (position === 'ATA' && Number.isFinite(secondDefender)) {
         const desiredProgress = Math.max(target.z * attackDir, ballProgress + 3.5);
-        const onsideLimit = Math.min(ballProgress + 7, secondDefender - 1.4);
+        const onsideLimit = Math.max(ballProgress - 0.5, Math.min(ballProgress + 7, secondDefender - 1.4));
         target.z = attackDir * Math.min(desiredProgress, onsideLimit);
       }
 
-      // Central midfielders sit just behind the ball as a safe square pass.
-      if (position === 'MEI' && Math.abs(player.roleX) < 0.42) {
+      // Central midfielders sit just behind the ball as a safe square pass (unless crashing the box for a cross).
+      if (position === 'MEI' && Math.abs(player.roleX) < 0.42 && !onWingInFinalThird) {
         const safeProgress = ballProgress - 4.2;
         if (target.z * attackDir > safeProgress) target.z = attackDir * safeProgress;
       }
 
-      if (Math.abs(player.roleX) > 0.45) {
+      if (Math.abs(player.roleX) > 0.45 && !onWingInFinalThird) {
         const width = Math.max(Math.abs(target.x), position === 'DEF' ? 16.5 : 18.5);
         target.x = Math.sign(player.roleX || 1) * width;
       }
@@ -119,18 +142,31 @@ export function updateTacticalAnchors(
       const retreat = position === 'ATA' ? 6.4 : position === 'MEI' ? 4.2 : 2.2;
       target.z -= attackDir * retreat;
 
+      const oppOnWingDeep = Math.abs(ballX) > 10 && ballProgress < -HALF_L + 24;
       if (position === 'DEF') {
-        // Stay on the edge of the box unless the ball is already in this half.
-        const boxMouth = -HALF_L + 20;
-        let maxProgress = boxMouth;
-        if (ballProgress < 8) maxProgress = Math.min(-6, ballProgress - 4);
-        if (ballProgress < -8) maxProgress = Math.min(4, ballProgress + 6);
-        const progress = target.z * attackDir;
-        if (progress > maxProgress) target.z = attackDir * maxProgress;
-        const minPair = -HALF_L + 8;
-        if (target.z * attackDir < minPair) target.z = attackDir * minPair;
+        if (oppOnWingDeep) {
+          // Drop into the box to track cross targets (near post, center, far post)
+          const boxDepth = Math.abs(player.roleX) < 0.35 ? -HALF_L + 7.5 : -HALF_L + 10.5;
+          target.z = attackDir * Math.max(-HALF_L + 5.5, Math.min(boxDepth, ballProgress + 4.5));
+          target.x = Math.max(-13.5, Math.min(13.5, ballX * 0.25 + player.roleX * 11));
+        } else {
+          // Stay on the edge of the box unless the ball is already in this half.
+          const boxMouth = -HALF_L + 20;
+          let maxProgress = boxMouth;
+          if (ballProgress < 8) maxProgress = Math.min(-6, ballProgress - 4);
+          if (ballProgress < -8) maxProgress = Math.min(4, ballProgress + 6);
+          const progress = target.z * attackDir;
+          if (progress > maxProgress) target.z = attackDir * maxProgress;
+          const minPair = -HALF_L + 8;
+          if (target.z * attackDir < minPair) target.z = attackDir * minPair;
+          target.x *= 0.78;
+        }
+      } else {
+        if (oppOnWingDeep && position === 'MEI') {
+          target.z = attackDir * Math.max(-HALF_L + 13, Math.min(-HALF_L + 20, target.z * attackDir));
+        }
+        target.x *= position === 'MEI' ? 0.86 : 0.92;
       }
-      target.x *= position === 'DEF' ? 0.78 : position === 'MEI' ? 0.86 : 0.92;
     }
 
     target.x = Math.max(-HALF_W + 2, Math.min(HALF_W - 2, target.x));
