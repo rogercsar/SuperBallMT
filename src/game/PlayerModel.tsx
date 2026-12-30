@@ -345,22 +345,34 @@ const GLTFCharacter: React.FC<{
     }
     const moving = rawMoving || stopHoldRef.current > 0;
 
-    const movementAction = spd < 0.72 ? walkName ?? runName : runName ?? walkName;
+    let movementAction = currentActionRef.current === walkName ? walkName ?? runName : runName ?? walkName;
+    if (currentActionRef.current === walkName) {
+      if (spd >= 0.52 && runName) movementAction = runName;
+    } else if (currentActionRef.current === runName) {
+      if (spd < 0.36 && walkName) movementAction = walkName;
+    } else {
+      movementAction = spd < 0.45 ? walkName ?? runName : runName ?? walkName;
+    }
+
     const target = moving && movementAction ? movementAction : idleName;
     if (!oneShotRef.current && target && target !== currentActionRef.current && actions[target]) {
       const prev = actions[currentActionRef.current];
       const next = actions[target]!;
       if (prev && prev !== next) {
-        prev.fadeOut(0.18);
+        prev.fadeOut(0.16);
       }
+      next.reset();
       next.enabled = true;
       next.setEffectiveWeight(1);
-      next.fadeIn(0.18).play();
+      next.fadeIn(0.16).play();
       currentActionRef.current = target;
     }
 
     if (!oneShotRef.current && target && actions[target] && moving) {
-      actions[target]!.timeScale = Math.max(0.85, Math.min(1.6, spd));
+      actions[target]!.timeScale =
+        target === walkName
+          ? THREE.MathUtils.clamp(spd * 1.8, 0.75, 1.35)
+          : THREE.MathUtils.clamp(spd * 1.15, 0.75, 1.55);
     }
 
     const slideProgress = Math.max(0, Math.min(1, animStateRef?.current.slideProgress ?? 0));
