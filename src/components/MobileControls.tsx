@@ -198,7 +198,9 @@ export const MobileControls: React.FC = () => {
             transform: 'translateX(-50%)',
           }}
         >
-          <span style={{ fontSize: 21, lineHeight: 1 }}>△</span>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#4ade80" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 4px rgba(74, 222, 128, 0.55))' }}>
+            <polygon points="12 4.5 20.5 19 3.5 19" />
+          </svg>
         </button>
 
         {/* □ Left: Chute / Carrinho (ou ✕+□ para Drible sem disparar chute ao soltar) */}
@@ -238,7 +240,9 @@ export const MobileControls: React.FC = () => {
             transform: 'translateY(-50%)',
           }}
         >
-          <span style={{ fontSize: 21, lineHeight: 1 }}>□</span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#f472b6" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 4px rgba(244, 114, 182, 0.55))' }}>
+            <rect x="4.5" y="4.5" width="15" height="15" rx="2" />
+          </svg>
         </button>
 
         {/* ○ Right: Cruzamento */}
@@ -263,7 +267,9 @@ export const MobileControls: React.FC = () => {
             transform: 'translateY(-50%)',
           }}
         >
-          <span style={{ fontSize: 21, lineHeight: 1 }}>◯</span>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#f87171" strokeWidth="2.6" style={{ filter: 'drop-shadow(0 0 4px rgba(248, 113, 113, 0.55))' }}>
+            <circle cx="12" cy="12" r="7.5" />
+          </svg>
         </button>
 
         {/* ✕ Bottom: Passe / Bote (ou ✕+□ para Drible sem disparar passe ao soltar) */}
@@ -303,7 +309,9 @@ export const MobileControls: React.FC = () => {
             transform: 'translateX(-50%)',
           }}
         >
-          <span style={{ fontSize: 21, lineHeight: 1 }}>✕</span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#60a5fa" strokeWidth="2.8" strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 4px rgba(96, 165, 250, 0.55))' }}>
+            <path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" />
+          </svg>
         </button>
       </div>
     </div>

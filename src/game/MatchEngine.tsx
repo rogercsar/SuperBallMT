@@ -1114,15 +1114,34 @@ export const MatchEngine: React.FC = () => {
       const speed = (18 + power * 24) * shotStatMult;
 
       if (isSetPieceShot && (isHumanP1 || isHumanP2)) {
+        const isFreeKick =
+          (setPieceRef.current.active && setPieceRef.current.type === 'falta') ||
+          (isTraining && tCfgNow.drill === 'free_kick');
         const dirX = Math.sin(player.rotY);
         const dirZ = Math.cos(player.rotY);
         const towardGoal = dirZ * attackDirZ > 0.12;
         const horizDist = towardGoal
           ? Math.max(4, Math.abs(targetZ - ballPos.current.z) / Math.max(0.25, Math.abs(dirZ)))
           : 22;
-        const yVel = solveShotVerticalVelocity(ballPos.current.y, targetY, horizDist, speed);
-        ballSpinRef.current = THREE.MathUtils.clamp(-dirX * (1.5 + power * 2.0), -3.5, 3.5);
-        ballVel.current.set(dirX * speed, yVel, dirZ * speed);
+        const fkTargetY = isFreeKick
+          ? Math.min(GOAL_HEIGHT - 0.18, 1.45 + power * 0.95)
+          : targetY;
+        const fkSpeed = isFreeKick ? (22 + power * 22) * shotStatMult : speed;
+        const yVel =
+          solveShotVerticalVelocity(ballPos.current.y, fkTargetY, horizDist, fkSpeed) +
+          (isFreeKick ? 1.6 + power * 1.4 : 0);
+        ballSpinRef.current = THREE.MathUtils.clamp(
+          -dirX * (isFreeKick ? 3.4 + power * 3.2 : 1.5 + power * 2.0),
+          -5.5,
+          5.5
+        );
+        ballVel.current.set(dirX * fkSpeed, yVel, dirZ * fkSpeed);
+        if (isFreeKick) {
+          const defGk = playersRef.current.find(
+            (pl) => pl.isGK && pl.team !== player.team
+          );
+          if (defGk) defGk.gkReactTimer = 0.22;
+        }
         useMatchStore.getState().addShot(player.team);
       } else {
         let aimSide = (nextDeterministicRandom(aiRandomRef.current) - 0.5) * 1.7;
