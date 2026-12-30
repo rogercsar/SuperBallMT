@@ -24,6 +24,11 @@ export interface PlayerAnimState {
   slideProgress?: number;
   isDribbling?: boolean;
   isFalling?: boolean;
+  gkIsDiving?: boolean;
+  gkDiveSide?: 'left' | 'right';
+  gkDiveHeight?: 'high' | 'low';
+  gkIsGettingUp?: boolean;
+  gkDistributeStyle?: 'overarm' | 'underarm' | 'punt' | null;
 }
 
 export function getSlideBlend(progress: number): number {
@@ -177,8 +182,16 @@ const GLTFCharacter: React.FC<{
   );
 
   const { actions, names } = useAnimations(allClips, animGroupRef);
-  const oneShotRef = useRef<'KickShot' | 'HeaderJump' | 'DribbleFeint' | 'FallDown' | null>(null);
-  const prevTriggersRef = useRef({ kick: false, head: false, dribble: false, fall: false });
+  const oneShotRef = useRef<string | null>(null);
+  const prevTriggersRef = useRef({
+    kick: false,
+    head: false,
+    dribble: false,
+    fall: false,
+    gkDive: false,
+    gkGetUp: false,
+    gkDist: null as string | null,
+  });
 
   const { runName, walkName, idleName } = useMemo(
     () => ({
@@ -249,18 +262,39 @@ const GLTFCharacter: React.FC<{
     const isHeading = animStateRef ? Boolean(animStateRef.current.isHeading) : false;
     const isDribbling = animStateRef ? Boolean(animStateRef.current.isDribbling) : false;
     const isFalling = animStateRef ? Boolean(animStateRef.current.isFalling) : false;
+    const gkIsDiving = animStateRef ? Boolean(animStateRef.current.gkIsDiving) : false;
+    const gkIsGettingUp = animStateRef ? Boolean(animStateRef.current.gkIsGettingUp) : false;
+    const gkDistStyle = animStateRef ? animStateRef.current.gkDistributeStyle ?? null : null;
     const isThrowIn = animStateRef ? Boolean(animStateRef.current.isThrowIn) : false;
 
     const prevTr = prevTriggersRef.current;
-    let triggerOneShot: 'KickShot' | 'HeaderJump' | 'DribbleFeint' | 'FallDown' | null = null;
-    if (isFalling && !prevTr.fall) triggerOneShot = 'FallDown';
+    let triggerOneShot: string | null = null;
+    if (gkIsDiving && !prevTr.gkDive) {
+      const sideLabel = animStateRef?.current.gkDiveSide === 'left' ? 'Left' : 'Right';
+      const heightLabel = animStateRef?.current.gkDiveHeight === 'low' ? 'Low' : 'High';
+      triggerOneShot = `GoalkeeperDive_${sideLabel}_${heightLabel}`;
+    } else if (gkIsGettingUp && !prevTr.gkGetUp) {
+      const sideLabel = animStateRef?.current.gkDiveSide === 'left' ? 'Left' : 'Right';
+      triggerOneShot = `GetUpFromDive_${sideLabel}`;
+    } else if (gkDistStyle && gkDistStyle !== prevTr.gkDist) {
+      triggerOneShot =
+        gkDistStyle === 'punt'
+          ? 'GoalkeeperPunt_Right'
+          : gkDistStyle === 'underarm'
+            ? 'GoalkeeperThrow_Underarm_Right'
+            : 'GoalkeeperThrow_Overarm_Right';
+    } else if (isFalling && !prevTr.fall) triggerOneShot = 'FallDown';
     else if (isHeading && !prevTr.head) triggerOneShot = 'HeaderJump';
-    else if (isKicking && !prevTr.kick) triggerOneShot = 'KickShot';
+    else if (isKicking && !prevTr.kick) triggerOneShot = 'KickShot_Right';
     else if (isDribbling && !prevTr.dribble) triggerOneShot = 'DribbleFeint';
+
     prevTr.kick = isKicking;
     prevTr.head = isHeading;
     prevTr.dribble = isDribbling;
     prevTr.fall = isFalling;
+    prevTr.gkDive = gkIsDiving;
+    prevTr.gkGetUp = gkIsGettingUp;
+    prevTr.gkDist = gkDistStyle;
 
     if (triggerOneShot && actions[triggerOneShot]) {
       const prevAct = actions[oneShotRef.current || currentActionRef.current];
@@ -268,7 +302,8 @@ const GLTFCharacter: React.FC<{
       if (prevAct && prevAct !== nextAct) prevAct.fadeOut(0.1);
       nextAct.reset();
       nextAct.setLoop(THREE.LoopOnce, 1);
-      nextAct.clampWhenFinished = triggerOneShot === 'FallDown';
+      nextAct.clampWhenFinished =
+        triggerOneShot === 'FallDown' || triggerOneShot.startsWith('GoalkeeperDive_');
       nextAct.enabled = true;
       nextAct.setEffectiveWeight(1);
       nextAct.fadeIn(0.08).play();
@@ -277,10 +312,14 @@ const GLTFCharacter: React.FC<{
 
     if (oneShotRef.current) {
       const activeOneShot = actions[oneShotRef.current];
+      const isDive = oneShotRef.current.startsWith('GoalkeeperDive_');
       const finishedFall = oneShotRef.current === 'FallDown' && !isFalling;
+      const finishedDive = isDive && !gkIsDiving;
       const finishedOther =
-        oneShotRef.current !== 'FallDown' && (!activeOneShot || !activeOneShot.isRunning());
-      if (finishedFall || finishedOther) {
+        oneShotRef.current !== 'FallDown' &&
+        !isDive &&
+        (!activeOneShot || !activeOneShot.isRunning());
+      if (finishedFall || finishedDive || finishedOther) {
         activeOneShot?.fadeOut(0.14);
         oneShotRef.current = null;
         currentActionRef.current = '';

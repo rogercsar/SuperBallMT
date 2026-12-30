@@ -82,6 +82,9 @@ interface SimPlayer {
   gkDiveTimer: number;
   gkRecoverTimer: number;
   gkDiveDir: number;
+  gkDiveHeight: 'high' | 'low';
+  gkDistributeStyle: 'overarm' | 'underarm' | 'punt' | null;
+  gkDistributeTimer: number;
   gkReactTimer: number;
   gkReactLock: boolean;
   dribbleSkillTimer: number;
@@ -593,6 +596,9 @@ export const MatchEngine: React.FC = () => {
         gkDiveTimer: 0,
         gkRecoverTimer: 0,
         gkDiveDir: 0,
+        gkDiveHeight: 'high',
+        gkDistributeStyle: null,
+        gkDistributeTimer: 0,
         gkReactTimer: 0,
         gkReactLock: false,
         dribbleSkillTimer: 0,
@@ -628,6 +634,9 @@ export const MatchEngine: React.FC = () => {
         gkDiveTimer: 0,
         gkRecoverTimer: 0,
         gkDiveDir: 0,
+        gkDiveHeight: 'high',
+        gkDistributeStyle: null,
+        gkDistributeTimer: 0,
         gkReactTimer: 0,
         gkReactLock: false,
         dribbleSkillTimer: 0,
@@ -3141,6 +3150,10 @@ export const MatchEngine: React.FC = () => {
       }
       if (p.dribbleSkillTimer > 0) p.dribbleSkillTimer -= dt;
       if (p.fallTimer > 0) p.fallTimer = Math.max(0, p.fallTimer - dt);
+      if (p.gkDistributeTimer > 0) {
+        p.gkDistributeTimer = Math.max(0, p.gkDistributeTimer - dt);
+        if (p.gkDistributeTimer === 0) p.gkDistributeStyle = null;
+      }
 
       // Goalkeeper reaction delay: the keeper only reacts after a short read
       // time once a shot is heading toward their goal.
@@ -3165,6 +3178,10 @@ export const MatchEngine: React.FC = () => {
       }
       if (p.dribbleSkillTimer > 0) p.dribbleSkillTimer -= dt;
       if (p.fallTimer > 0) p.fallTimer = Math.max(0, p.fallTimer - dt);
+      if (p.gkDistributeTimer > 0) {
+        p.gkDistributeTimer = Math.max(0, p.gkDistributeTimer - dt);
+        if (p.gkDistributeTimer === 0) p.gkDistributeStyle = null;
+      }
       if (p.slideTimer > 0) p.slideTimer -= dt;
       if (p.headerTimer > 0) p.headerTimer = Math.max(0, p.headerTimer - dt);
       if (p.headerTimer <= 0) p.headerIsHead = false;
@@ -3287,6 +3304,12 @@ export const MatchEngine: React.FC = () => {
             gkHoldRef.current = null;
             aiKickCooldownRef.current = 0.75;
             kickGraceTimerRef.current = 0.35;
+            p.gkDistributeStyle = useLob
+              ? nextDeterministicRandom(aiRandomRef.current) < 0.45
+                ? 'punt'
+                : 'overarm'
+              : 'underarm';
+            p.gkDistributeTimer = 0.72;
             executeKick(p, useLob ? 'lob_pass' : 'pass', 0.6 + nextDeterministicRandom(aiRandomRef.current) * 0.3);
           }
         } else {
@@ -3356,6 +3379,7 @@ export const MatchEngine: React.FC = () => {
             p.gkDiveTimer = 0.55;
             p.gkRecoverTimer = 0;
             p.gkDiveDir = Math.sign(ballPos.current.x - p.pos.x);
+            p.gkDiveHeight = ballPos.current.y >= 1.1 ? 'high' : 'low';
           }
 
           if (p.gkDiveTimer > 0) {
@@ -3549,6 +3573,13 @@ export const MatchEngine: React.FC = () => {
       p.animState.current.slideProgress = Math.max(0, Math.min(1, 1 - p.slideTimer / SLIDE_DURATION));
       p.animState.current.isDribbling = p.dribbleSkillTimer > 0;
       p.animState.current.isFalling = p.fallTimer > 0;
+      if (p.isGK) {
+        p.animState.current.gkIsDiving = p.gkDiveTimer > 0;
+        p.animState.current.gkDiveSide = p.gkDiveDir < 0 ? 'left' : 'right';
+        p.animState.current.gkDiveHeight = p.gkDiveHeight;
+        p.animState.current.gkIsGettingUp = p.gkDiveTimer <= 0 && p.gkRecoverTimer > 0;
+        p.animState.current.gkDistributeStyle = p.gkDistributeStyle;
+      }
 
       // Dribble / possession indicator
       const distBall = p.pos.distanceTo(ballPos.current);
@@ -3743,24 +3774,17 @@ export const MatchEngine: React.FC = () => {
       }
 
       if (g) {
-        const recoverBlend = getGkRecoveryBlend(p.gkRecoverTimer);
-        const fallBlend = p.gkDiveTimer > 0 ? 1 : 1 - recoverBlend;
-        const diveArc =
-          p.isGK && p.gkDiveTimer > 0 ? Math.sin((p.gkDiveTimer / 0.55) * Math.PI) * 0.28 : 0;
-        const recoveryDrop = p.isGK && p.gkRecoverTimer > 0 ? -(1 - recoverBlend) * 0.16 : 0;
         const headerArc = p.headerIsHead && p.headerTimer > 0
           ? Math.sin((p.headerTimer / 0.42) * Math.PI) * 0.28
           : 0;
         const slideProgress = Math.max(0, Math.min(1, 1 - p.slideTimer / SLIDE_DURATION));
         const slidePose = getSlideBlend(slideProgress);
         const skillSpin = p.dribbleSkillTimer > 0 ? (p.dribbleSkillTimer / 0.36) * Math.PI * 2 : 0;
-        g.position.set(p.pos.x, diveArc + recoveryDrop + headerArc - slidePose * 0.16, p.pos.z);
+        g.position.set(p.pos.x, headerArc - slidePose * 0.16, p.pos.z);
         g.rotation.set(
           slidePose * 0.85,
           p.rotY + skillSpin,
-          p.isGK
-            ? -p.gkDiveDir * 0.65 * fallBlend
-            : slidePose * Math.sign(p.vel.x || 1) * 0.22
+          p.isGK ? 0 : slidePose * Math.sign(p.vel.x || 1) * 0.22
         );
       }
     }
