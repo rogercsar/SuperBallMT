@@ -3767,7 +3767,15 @@ export const MatchEngine: React.FC = () => {
         ? playersRef.current[dribblerIdxRef.current]
         : null;
 
-    if (activeDribbler) {
+    const holdSetPieceBall =
+      isTraining &&
+      !trainingAttemptStartedRef.current &&
+      (activeDrill === 'free_kick' || activeDrill === 'corner' || activeDrill === 'penalty');
+
+    if (holdSetPieceBall) {
+      ballVel.current.set(0, 0, 0);
+      ballSpinRef.current = 0;
+    } else if (activeDribbler) {
       const footX = activeDribbler.pos.x + Math.sin(activeDribbler.rotY) * 0.68;
       const footZ = activeDribbler.pos.z + Math.cos(activeDribbler.rotY) * 0.68;
       ballPos.current.x = THREE.MathUtils.lerp(ballPos.current.x, footX, 0.55);
@@ -3952,7 +3960,9 @@ export const MatchEngine: React.FC = () => {
           }
         } else {
           // free_kick, corner, penalty, dribbling
-          const outOfBounds = boundary.kind === 'endline' || boundary.kind === 'throw_in';
+          const outOfBounds =
+            (trainingAttemptStartedRef.current || activeDrill === 'dribbling') &&
+            (boundary.kind === 'endline' || boundary.kind === 'throw_in');
           const awayPickedUp =
             gkHoldRef.current?.team === 'away' ||
             (activeDrill === 'dribbling' &&
