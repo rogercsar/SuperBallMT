@@ -110,10 +110,25 @@ export const MainMenuScreen: React.FC = () => {
   }, [focusedIdx, entries.length]);
 
   return (
-    <div className="ui-backdrop-left" style={{ zIndex: 25, padding: '24px 36px' }}>
+    <div
+      className="ui-backdrop-left"
+      style={{
+        zIndex: 25,
+        padding: 'clamp(10px, 2.5dvh, 24px) clamp(16px, 4vw, 36px)',
+        gap: 'clamp(6px, 1.5dvh, 14px)',
+      }}
+    >
       {/* Clean Floating Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <img src="/images/logo.png" alt="Superball MT" style={{ width: 'min(52vw, 250px)', height: 105, objectFit: 'contain' }} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+        <img
+          src="/images/logo.png"
+          alt="Superball MT"
+          style={{
+            width: 'min(44vw, 240px)',
+            height: 'clamp(48px, 14dvh, 100px)',
+            objectFit: 'contain',
+          }}
+        />
 
         <button
           onClick={() => {
@@ -132,7 +147,19 @@ export const MainMenuScreen: React.FC = () => {
       </div>
 
       {/* Left-Aligned Floating Text Menu (No heavy boxes) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 340 }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          gap: 'clamp(2px, 0.8dvh, 6px)',
+          maxWidth: 360,
+          paddingRight: 8,
+        }}
+      >
         {entries.map((item, idx) => {
           const isActive = idx === focusedIdx;
           const Icon = item.Icon;
@@ -140,24 +167,25 @@ export const MainMenuScreen: React.FC = () => {
             <button
               key={item.id}
               className={`ui-nav-item ${isActive ? 'ui-nav-item-active' : ''}`}
+              style={{ padding: 'clamp(5px, 1dvh, 8px) 14px', gap: 12 }}
               onMouseEnter={() => setFocusedIdx(idx)}
               onClick={item.action}
             >
               <div
                 style={{
                   width: 3,
-                  height: 22,
+                  height: 'clamp(16px, 3.2dvh, 22px)',
                   borderRadius: 99,
                   background: isActive ? '#e8b84b' : 'transparent',
                 }}
               />
-              <Icon size={20} />
+              <Icon size={18} />
               <div>
-                <div className="font-display" style={{ fontSize: 24, lineHeight: 1 }}>
+                <div className="font-display" style={{ fontSize: 'clamp(17px, 4.2dvh, 24px)', lineHeight: 1 }}>
                   {item.label}
                 </div>
                 {isActive && (
-                  <div style={{ fontSize: 11, color: '#d6d3c4', marginTop: 2 }}>{item.subtitle}</div>
+                  <div style={{ fontSize: 10, color: '#d6d3c4', marginTop: 1 }}>{item.subtitle}</div>
                 )}
               </div>
             </button>
@@ -166,7 +194,7 @@ export const MainMenuScreen: React.FC = () => {
 
       </div>
 
-      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
+      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', flexShrink: 0 }}>
         EDIÇÃO MATO GROSSO
       </div>
     </div>
