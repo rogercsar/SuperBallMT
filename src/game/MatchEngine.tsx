@@ -240,6 +240,14 @@ export const MatchEngine: React.FC = () => {
   const extraHalfTwoStartedRef = useRef<boolean>(false);
   const stoppageMinutesRef = useRef<number>(0);
   const stoppageAnnouncedRef = useRef<boolean>(false);
+  const firstHalfStoppageTimerRef = useRef<number | null>(null);
+  const stoppageTrackerRef = useRef<{
+    goals: number;
+    fouls: number;
+    cards: number;
+    setPieces: number;
+    deadSeconds: number;
+  }>({ goals: 0, fouls: 0, cards: 0, setPieces: 0, deadSeconds: 0 });
   const penaltyKickNumRef = useRef<number>(0);
 
   const penaltySimRef = useRef<{
@@ -707,6 +715,8 @@ export const MatchEngine: React.FC = () => {
     extraHalfTwoStartedRef.current = false;
     stoppageMinutesRef.current = 0;
     stoppageAnnouncedRef.current = false;
+    firstHalfStoppageTimerRef.current = null;
+    stoppageTrackerRef.current = { goals: 0, fouls: 0, cards: 0, setPieces: 0, deadSeconds: 0 };
     penaltyKickNumRef.current = 0;
     goalResetTimerRef.current = 0;
     gkHoldRef.current = null;
@@ -1208,6 +1218,10 @@ export const MatchEngine: React.FC = () => {
     preferredIdx?: number
   ) => {
     const store = useMatchStore.getState();
+    stoppageTrackerRef.current.setPieces += 1;
+    if (type === 'falta' || type === 'penalti') {
+      stoppageTrackerRef.current.fouls += 1;
+    }
     dribblerIdxRef.current = null;
     gkHoldRef.current = null;
     ballSpinRef.current = 0;
@@ -2685,7 +2699,53 @@ export const MatchEngine: React.FC = () => {
         return;
       }
 
+      if (
+        matchFlowPhaseRef.current === 'GOAL_CELEBRATION' ||
+        setPieceRef.current.active ||
+        gkHoldRef.current !== null
+      ) {
+        stoppageTrackerRef.current.deadSeconds += dt;
+      }
+
+      if (firstHalfStoppageTimerRef.current !== null) {
+        firstHalfStoppageTimerRef.current -= dt;
+        store.setElapsedSeconds(45 * 60, 1, stoppageMinutesRef.current);
+        if (firstHalfStoppageTimerRef.current > 0) {
+          return;
+        }
+        firstHalfStoppageTimerRef.current = null;
+        halfTwoStartedRef.current = true;
+        stoppageMinutesRef.current = 0;
+        stoppageAnnouncedRef.current = false;
+        stoppageTrackerRef.current = { goals: 0, fouls: 0, cards: 0, setPieces: 0, deadSeconds: 0 };
+        store.setElapsedSeconds(45 * 60, 2, 0);
+        homeAttackDirRef.current = -1; // Swap sides!
+        audioManager.playWhistle('long');
+        emitHostEvent('whistle', { kind: 'long' });
+        resetPositionsForKickoff('away'); // Away kicks off 2nd half!
+        kickoffPauseTimerRef.current = 1.7;
+        store.setHalfTime(true);
+        const banner = { label: '2º TEMPO • LADOS INVERTIDOS', teamShort: awayTeam.shortName, color: '#e8b84b' };
+        store.setEventBanner(banner);
+        emitHostEvent('banner', banner);
+        return;
+      }
+
       matchClockRef.current += dt;
+
+      const computeRefereeStoppageMinutes = () => {
+        const tr = stoppageTrackerRef.current;
+        const subsCount = store.homeSubsUsed + store.awaySubsUsed;
+        const score =
+          tr.goals * 0.85 +
+          tr.fouls * 0.35 +
+          tr.cards * 0.6 +
+          subsCount * 0.5 +
+          tr.setPieces * 0.18 +
+          tr.deadSeconds * 0.06;
+        if (score < 1.1) return 0;
+        return Math.min(6, Math.round(score));
+      };
 
       if (matchPhaseRef.current === 'regular') {
         const targetVirtualTotal = options.matchHalves === 1 ? 45 * 60 : 90 * 60;
@@ -2693,7 +2753,22 @@ export const MatchEngine: React.FC = () => {
         const half: 1 | 2 = options.matchHalves === 2 && virtualSeconds >= 45 * 60 ? 2 : 1;
 
         if (half === 2 && !halfTwoStartedRef.current) {
+          const addedMins = computeRefereeStoppageMinutes();
+          stoppageMinutesRef.current = addedMins;
+          if (addedMins > 0) {
+            firstHalfStoppageTimerRef.current = addedMins * 2.0;
+            const banner = {
+              label: `+${addedMins}' ACRÉSCIMOS (1ºT)`,
+              teamShort: 'INTERVALO PRÓXIMO',
+              color: '#e8b84b',
+            };
+            store.setEventBanner(banner);
+            emitHostEvent('banner', banner);
+            store.setElapsedSeconds(45 * 60, 1, addedMins);
+            return;
+          }
           halfTwoStartedRef.current = true;
+          stoppageTrackerRef.current = { goals: 0, fouls: 0, cards: 0, setPieces: 0, deadSeconds: 0 };
           store.setElapsedSeconds(45 * 60, 2, 0);
           homeAttackDirRef.current = -1; // Swap sides!
           audioManager.playWhistle('long');
@@ -2707,27 +2782,19 @@ export const MatchEngine: React.FC = () => {
           return;
         }
 
-        // Stoppage time calculation near end of regulation
-        const stoppageRealSec = stoppageMinutesRef.current * 2.2;
+        // Stoppage time analysis near end of regulation
         if (matchClockRef.current >= totalRealSeconds && !stoppageAnnouncedRef.current) {
           stoppageAnnouncedRef.current = true;
-          const eventsCount =
-            store.homeScore +
-            store.awayScore +
-            store.stats.homeFouls +
-            store.stats.awayFouls;
-          stoppageMinutesRef.current = Math.min(4, Math.max(1, Math.round(eventsCount * 0.45)));
-          store.setEventBanner({
-            label: `+${stoppageMinutesRef.current}' ACRÉSCIMOS`,
-            teamShort: 'FIM PRÓXIMO',
-            color: '#e8b84b',
-          });
-          emitHostEvent('banner', {
-            label: `+${stoppageMinutesRef.current}' ACRÉSCIMOS`,
-            teamShort: 'FIM PRÓXIMO',
-            color: '#e8b84b',
-          });
+          const addedMins = computeRefereeStoppageMinutes();
+          stoppageMinutesRef.current = addedMins;
+          const banner =
+            addedMins > 0
+              ? { label: `+${addedMins}' ACRÉSCIMOS`, teamShort: 'FIM PRÓXIMO', color: '#e8b84b' }
+              : { label: 'SEM ACRÉSCIMOS', teamShort: 'FIM DE JOGO', color: '#4bb878' };
+          store.setEventBanner(banner);
+          emitHostEvent('banner', banner);
         }
+        const stoppageRealSec = stoppageMinutesRef.current * 2.0;
 
         store.setElapsedSeconds(Math.min(targetVirtualTotal, virtualSeconds), half, stoppageMinutesRef.current);
 
@@ -3727,6 +3794,7 @@ export const MatchEngine: React.FC = () => {
           if (p.yellowCards >= 2) {
             p.sentOff = true;
             store.addCard(p.team, 'red', pKey);
+            stoppageTrackerRef.current.cards += 1;
             audioManager.playCard(true);
             store.setEventBanner({
               label: `CARTÃO VERMELHO! ${p.data.name}`,
@@ -3735,6 +3803,7 @@ export const MatchEngine: React.FC = () => {
             });
           } else if (nextDeterministicRandom(aiRandomRef.current) < 0.65 || inVictimAttackBox) {
             store.addCard(p.team, 'yellow', pKey);
+            stoppageTrackerRef.current.cards += 1;
             audioManager.playCard(false);
           }
 
@@ -3997,6 +4066,7 @@ export const MatchEngine: React.FC = () => {
         } else {
           audioManager.playWhistle('long');
           audioManager.playGoalRoar(boundary.scoringTeam === 'home');
+          stoppageTrackerRef.current.goals += 1;
           triggerHaptic(120, 0.6, 1.0);
           const scorerTeamName = boundary.scoringTeam === 'home' ? homeTeam.name : awayTeam.name;
           store.addGoal(boundary.scoringTeam, lastTouchName.current, scorerTeamName);
