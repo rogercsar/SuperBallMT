@@ -1315,7 +1315,7 @@ export const MatchEngine: React.FC = () => {
 
   // Slide tackle winning the ball: stronger than a standing steal, but still a
   // roll against the defender's `defending` attribute.
-  const attemptSlideTackle = (player: SimPlayer): boolean => {
+  const attemptSlideTackle = (player: SimPlayer, bonusMult = 1.85): boolean => {
     if (stealCooldownRef.current > 0 || player.tackleCooldown > 0) return false;
     const idx = playersRef.current.indexOf(player);
     if (idx < 0) return false;
@@ -1324,16 +1324,16 @@ export const MatchEngine: React.FC = () => {
     if (curDribbler && (curDribbler === player || curDribbler.team === player.team)) return false;
 
     if (curDribbler) {
-      const chance = computeStealChance(getDefendingStat(player.data), curDribbler.data.ovr, 1.55);
+      const chance = computeStealChance(getDefendingStat(player.data), curDribbler.data.ovr, bonusMult);
       if (nextDeterministicRandom(aiRandomRef.current) >= chance) {
-        player.tackleCooldown = 0.55;
+        player.tackleCooldown = 0.35;
         return false;
       }
     }
 
     dribblerIdxRef.current = idx;
-    kickGraceTimerRef.current = 0.1;
-    stealCooldownRef.current = 0.45;
+    kickGraceTimerRef.current = 0.08;
+    stealCooldownRef.current = 0.3;
     lastTouchTeam.current = player.team;
     lastTouchName.current = player.data.name;
     lastTouchIdxRef.current = idx;
@@ -1354,14 +1354,25 @@ export const MatchEngine: React.FC = () => {
       _tmpVec.normalize();
       player.rotY = Math.atan2(_tmpVec.x, _tmpVec.z);
     }
-    player.slideTimer = SLIDE_DURATION;
-    if (distToBall >= 3.2) return;
-    if (_tmpVec.lengthSq() > 0.01) {
-      player.pos.x = THREE.MathUtils.clamp(player.pos.x + _tmpVec.x * 0.9, -HALF_W + 0.6, HALF_W - 0.6);
-      player.pos.z = THREE.MathUtils.clamp(player.pos.z + _tmpVec.z * 0.9, -HALF_L + 0.6, HALF_L - 0.6);
+    if (distToBall < 2.9) {
+      // Quick standing poke/lunge steal when close behind/beside the opponent
+      if (_tmpVec.lengthSq() > 0.01) {
+        player.pos.x = THREE.MathUtils.clamp(player.pos.x + _tmpVec.x * 1.15, -HALF_W + 0.6, HALF_W - 0.6);
+        player.pos.z = THREE.MathUtils.clamp(player.pos.z + _tmpVec.z * 1.15, -HALF_L + 0.6, HALF_L - 0.6);
+      }
+      if (player.pos.distanceTo(ballPos.current) < 2.6) {
+        attemptSlideTackle(player, 2.35);
+      }
+      return;
     }
-    if (player.pos.distanceTo(ballPos.current) < 2.2) {
-      attemptSlideTackle(player);
+    player.slideTimer = SLIDE_DURATION;
+    if (distToBall >= 4.0) return;
+    if (_tmpVec.lengthSq() > 0.01) {
+      player.pos.x = THREE.MathUtils.clamp(player.pos.x + _tmpVec.x * 1.1, -HALF_W + 0.6, HALF_W - 0.6);
+      player.pos.z = THREE.MathUtils.clamp(player.pos.z + _tmpVec.z * 1.1, -HALF_L + 0.6, HALF_L - 0.6);
+    }
+    if (player.pos.distanceTo(ballPos.current) < 2.55) {
+      attemptSlideTackle(player, 2.15);
     }
   };
 
@@ -3347,8 +3358,8 @@ export const MatchEngine: React.FC = () => {
           moveX = Math.sin(p.rotY);
           moveZ = Math.cos(p.rotY);
           targetSpeed = baseSpeed * 1.65;
-          if (p.pos.distanceTo(ballPos.current) < 2.25) {
-            const wonSlide = attemptSlideTackle(p);
+          if (p.pos.distanceTo(ballPos.current) < 2.55) {
+            const wonSlide = attemptSlideTackle(p, 2.15);
             if (wonSlide && isControlled) triggerHaptic(45, 0.2, 0.4);
           }
         } else {
@@ -3357,7 +3368,8 @@ export const MatchEngine: React.FC = () => {
             moveX = uX / len;
             moveZ = uZ / len;
             if (uSprint && p.stamina > 5) {
-              targetSpeed *= 1.38;
+              const chasingOpponent = dribblerOwner !== null && dribblerOwner.team !== p.team;
+              targetSpeed *= chasingOpponent ? 1.46 : 1.38;
               p.stamina = Math.max(0, p.stamina - dt * 20);
             } else {
               p.stamina = Math.min(100, p.stamina + dt * 10);

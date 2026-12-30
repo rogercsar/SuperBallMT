@@ -65,7 +65,9 @@ export const MobileControls: React.FC = () => {
     onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
       if (btnPointersRef.current[key] !== e.pointerId) return;
       btnPointersRef.current[key] = null;
-      onUp(true);
+      // On iOS/Android multi-touch, pointercancel can fire during stick movement;
+      // treat as release so taps on △/□/○/✕ are never swallowed or left stuck charging.
+      onUp(false);
     },
   });
 
