@@ -37,10 +37,28 @@ class AudioManager {
   private lastNarrationAt = 0;
   private unlockBound = false;
   private wasRadioPlayingBeforeHide = false;
+  private whistleCache: Partial<Record<'kickoff' | 'long' | 'short' | 'stop' | 'foul', HTMLAudioElement>> = {};
 
   constructor() {
     this.bindUnlockHandler();
     this.bindVisibilityHandler();
+    this.preloadWhistles();
+  }
+
+  private preloadWhistles() {
+    if (typeof window === 'undefined') return;
+    const files: Record<'kickoff' | 'long' | 'short' | 'stop' | 'foul', string> = {
+      kickoff: './sounds/apito/whistle-kickoff.mp3',
+      long: './sounds/apito/whistle-long.mp3',
+      short: './sounds/apito/whistle-short.mp3',
+      stop: './sounds/apito/whistle-stop.mp3',
+      foul: './sounds/apito/whistle-foul.mp3',
+    };
+    (Object.keys(files) as Array<keyof typeof files>).forEach((k) => {
+      const a = new Audio(files[k]);
+      a.preload = 'auto';
+      this.whistleCache[k] = a;
+    });
   }
 
   private bindVisibilityHandler() {
@@ -366,15 +384,40 @@ class AudioManager {
     const resolved =
       kind === true ? 'long' : kind === false ? 'short' : kind;
 
-    const trackMap: Record<'kickoff' | 'long' | 'short' | 'stop' | 'foul', string> = {
-      kickoff: './sounds/apito/whistle-kickoff.mp3',
-      long: './sounds/apito/whistle-long.mp3',
-      short: './sounds/apito/whistle-short.mp3',
-      stop: './sounds/apito/whistle-stop.mp3',
-      foul: './sounds/apito/whistle-foul.mp3',
-    };
+    const cached = this.whistleCache[resolved];
+    const vol = Math.min(1, Math.max(0, sfxVol * 0.95));
 
-    this.playClip(trackMap[resolved], sfxVol * 0.72);
+    if (cached) {
+      try {
+        cached.pause();
+        cached.currentTime = 0;
+        cached.volume = vol;
+        cached.play().catch(() => this.playSynthWhistleFallback(resolved === 'long'));
+        return;
+      } catch {
+        // fall through to synth fallback
+      }
+    }
+    this.playSynthWhistleFallback(resolved === 'long');
+  }
+
+  private playSynthWhistleFallback(long = false) {
+    const ctx = this.getContext();
+    const vol = this.getSfxGain() * 0.22;
+    if (!ctx || vol <= 0.001) return;
+    const now = ctx.currentTime;
+    const dur = long ? 0.55 : 0.24;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(2850, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
   }
 
   playMatchKickoffNarration() {

@@ -31,6 +31,8 @@ interface MatchState {
   elapsedSeconds: number; // 0..90*60 virtual or real match seconds
   half: MatchHalf;
   penalties: PenaltyState | null;
+  replayActive: boolean;
+  skipReplayNonce: number;
   goalBanner: {
     active: boolean;
     team: 'home' | 'away';
@@ -62,8 +64,10 @@ interface MatchState {
   setEventBanner: (banner: { label: string; teamShort: string; color: string } | null) => void;
   addShot: (team: 'home' | 'away') => void;
   recordPossession: (team: 'home' | 'away') => void;
-  setElapsedSeconds: (seconds: number, half: MatchHalf) => void;
+  setElapsedSeconds: (seconds: MatchHalf | number, half?: MatchHalf) => void;
   setPenalties: (penalties: PenaltyState | null) => void;
+  setReplayActive: (active: boolean) => void;
+  triggerSkipReplay: () => void;
   setSelectedPlayerInfo: (name: string, number: number, stamina: number) => void;
   setBallOwner: (
     owner: { name: string; number: number; team: 'home' | 'away'; teamShort: string } | null
@@ -79,6 +83,8 @@ export const useMatchStore = create<MatchState>((set) => ({
   elapsedSeconds: 0,
   half: 1,
   penalties: null,
+  replayActive: false,
+  skipReplayNonce: 0,
   goalBanner: null,
   eventBanner: null,
   selectedPlayerName: 'Jogador',
@@ -102,6 +108,7 @@ export const useMatchStore = create<MatchState>((set) => ({
       elapsedSeconds: 0,
       half: 1,
       penalties: null,
+      replayActive: false,
       goalBanner: null,
       eventBanner: null,
       ballOwner: null,
@@ -156,8 +163,11 @@ export const useMatchStore = create<MatchState>((set) => ({
       },
     })),
 
-  setElapsedSeconds: (seconds, half) => set({ elapsedSeconds: seconds, half }),
+  setElapsedSeconds: (seconds, half) =>
+    set({ elapsedSeconds: Number(seconds), half: half ?? 1 }),
   setPenalties: (penalties) => set({ penalties }),
+  setReplayActive: (replayActive) => set({ replayActive }),
+  triggerSkipReplay: () => set((s) => ({ skipReplayNonce: s.skipReplayNonce + 1 })),
 
   setSelectedPlayerInfo: (name, number, stamina) =>
     set({

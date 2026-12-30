@@ -67,6 +67,14 @@ export const MatchEngine: React.FC = () => {
   const ballVel = useRef(new THREE.Vector3(0, 0, 0));
   const lastTouchTeam = useRef<'home' | 'away'>('home');
   const lastTouchName = useRef<string>(homeSquad[10]?.name ?? 'Atacante');
+  const lastTouchIdxRef = useRef<number>(10);
+  const lastScorerTeamRef = useRef<'home' | 'away'>('home');
+  const replayBufferRef = useRef<
+    Array<{ ball: [number, number, number]; players: [number, number, number, number][] }>
+  >([]);
+  const replayPlaybackIdxRef = useRef<number>(0);
+  const replayTickRef = useRef<number>(0);
+  const lastSkipNonceRef = useRef<number>(0);
 
   const controlledIdxRef = useRef<number>(10);
   const [controlledIdxState, setControlledIdxState] = useState(10);
@@ -250,7 +258,7 @@ export const MatchEngine: React.FC = () => {
     window.focus();
   }, [initialPlayers]);
 
-  const resetPositionsForKickoff = () => {
+  const resetPositionsForKickoff = (kickoffTeam: 'home' | 'away' = 'home') => {
     dribblerIdxRef.current = null;
     ballPos.current.set(0, BALL_RADIUS, 0);
     ballVel.current.set(0, 0, 0);
@@ -260,15 +268,33 @@ export const MatchEngine: React.FC = () => {
       const slot = p.team === 'home' ? homeForm.slots[p.index] : awayForm.slots[p.index];
       if (!slot) return;
       if (p.team === 'home') {
-        const z = p.index === 10 ? -1.8 : Math.min(-2.5, slot.z * (HALF_L * 0.92));
-        const x = p.index === 10 ? 0 : slot.x * (HALF_W * 0.88);
+        let x = p.index === 10 && kickoffTeam === 'home' ? 0 : slot.x * (HALF_W * 0.88);
+        let z =
+          p.index === 10 && kickoffTeam === 'home'
+            ? -0.95
+            : Math.min(-2.8, slot.z * (HALF_L * 0.92));
+        // If Away is kicking off, keep all Home players outside the center circle (r >= 10.6m)
+        if (kickoffTeam === 'away' && Math.hypot(x, z) < 10.6) {
+          z = -10.8;
+        }
         p.pos.set(x, 0, z);
         p.rotY = 0;
       } else {
-        p.pos.set(-slot.x * (HALF_W * 0.88), 0, Math.max(2.5, -slot.z * (HALF_L * 0.92)));
+        let x = p.index === 10 && kickoffTeam === 'away' ? 0 : -slot.x * (HALF_W * 0.88);
+        let z =
+          p.index === 10 && kickoffTeam === 'away'
+            ? 0.95
+            : Math.max(2.8, -slot.z * (HALF_L * 0.92));
+        // If Home is kicking off, keep all Away players outside the center circle (r >= 10.6m)
+        if (kickoffTeam === 'home' && Math.hypot(x, z) < 10.6) {
+          z = 10.8;
+        }
+        p.pos.set(x, 0, z);
         p.rotY = Math.PI;
       }
       p.vel.set(0, 0, 0);
+      p.isMoving = false;
+      p.animState.current.isMoving = false;
     });
     controlledIdxRef.current = 10;
     setControlledIdxState(10);
@@ -323,6 +349,8 @@ export const MatchEngine: React.FC = () => {
     audioManager.playKick(power);
     lastTouchTeam.current = player.team;
     lastTouchName.current = player.data.name;
+    const kIdx = playersRef.current.indexOf(player);
+    if (kIdx >= 0) lastTouchIdxRef.current = kIdx;
 
     if (type === 'pass' || type === 'one_two') {
       const facing = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY));
@@ -761,46 +789,123 @@ export const MatchEngine: React.FC = () => {
       return;
     }
 
-    // Goal celebration pause timer (keep ball physics inside the net!)
+    // Goal celebration run (5.4s -> 3.2s) + Goal Replay (3.2s -> 0s)
     if (goalResetTimerRef.current > 0) {
       goalResetTimerRef.current -= dt;
 
-      // Keep ball bouncing inside the goal net
-      ballVel.current.y -= 22 * dt;
-      ballPos.current.addScaledVector(ballVel.current, dt);
-      if (ballPos.current.y <= BALL_RADIUS) {
-        ballPos.current.y = BALL_RADIUS;
-        ballVel.current.y = Math.abs(ballVel.current.y) > 1.2 ? -ballVel.current.y * 0.35 : 0;
-        ballVel.current.x *= 0.85;
-        ballVel.current.z *= 0.85;
+      // Allow skipping celebration/replay with Skip button, Space, Enter, X, or Shift
+      const skipRequested =
+        store.skipReplayNonce !== lastSkipNonceRef.current ||
+        keysRef.current['Space'] ||
+        keysRef.current['Enter'] ||
+        virtualInput.passJustReleased ||
+        virtualInput.shootJustReleased;
+      if (skipRequested && goalResetTimerRef.current < 4.6) {
+        lastSkipNonceRef.current = store.skipReplayNonce;
+        virtualInput.passJustReleased = false;
+        virtualInput.shootJustReleased = false;
+        goalResetTimerRef.current = 0;
       }
-      // Back, side, and top net containment
-      const goalSign = ballPos.current.z >= 0 ? 1 : -1;
-      const maxNetZ = HALF_L + 1.85;
-      if (Math.abs(ballPos.current.z) > maxNetZ) {
-        ballPos.current.z = goalSign * maxNetZ;
-        ballVel.current.z = -ballVel.current.z * 0.2;
+
+      if (goalResetTimerRef.current > 3.2) {
+        // Phase 1: Scorer Celebration Run toward corner flag!
+        const scorer = playersRef.current[lastTouchIdxRef.current];
+        if (scorer) {
+          const cornerX = (scorer.pos.x >= 0 ? 1 : -1) * (HALF_W - 4);
+          const cornerZ = scorer.team === 'home' ? HALF_L - 4 : -HALF_L + 4;
+          const dx = cornerX - scorer.pos.x;
+          const dz = cornerZ - scorer.pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.6) {
+            scorer.pos.x += (dx / d) * 8.2 * dt;
+            scorer.pos.z += (dz / d) * 8.2 * dt;
+            scorer.rotY = Math.atan2(dx, dz);
+            scorer.isMoving = true;
+            scorer.animState.current.isMoving = true;
+            scorer.animState.current.speedRatio = 1.35;
+          }
+          const g = playerGroupRefs.current[lastTouchIdxRef.current];
+          if (g) {
+            g.position.set(scorer.pos.x, 0, scorer.pos.z);
+            g.rotation.y = scorer.rotY;
+          }
+          camera.position.lerp(
+            new THREE.Vector3(scorer.pos.x - 10, 4.5, scorer.pos.z - (scorer.team === 'home' ? 8 : -8)),
+            0.09
+          );
+          camera.lookAt(scorer.pos.x, 1.2, scorer.pos.z);
+        }
+      } else if (goalResetTimerRef.current > 0 && replayBufferRef.current.length > 0) {
+        // Phase 2: Slow-motion Goal Replay!
+        if (!store.replayActive) store.setReplayActive(true);
+        replayPlaybackIdxRef.current = Math.min(
+          replayBufferRef.current.length - 1,
+          replayPlaybackIdxRef.current + dt * 24
+        );
+        const frame = replayBufferRef.current[Math.floor(replayPlaybackIdxRef.current)];
+        if (frame) {
+          ballPos.current.set(frame.ball[0], frame.ball[1], frame.ball[2]);
+          if (ballRef.current) ballRef.current.position.copy(ballPos.current);
+          frame.players.forEach((pd, i) => {
+            const g = playerGroupRefs.current[i];
+            const pl = playersRef.current[i];
+            if (pl) {
+              pl.pos.set(pd[0], 0, pd[1]);
+              pl.rotY = pd[2];
+              pl.animState.current.isMoving = pd[3] === 1;
+            }
+            if (g) {
+              g.position.set(pd[0], 0, pd[1]);
+              g.rotation.y = pd[2];
+            }
+          });
+          camera.position.lerp(
+            new THREE.Vector3(ballPos.current.x - 14, 7.5, ballPos.current.z * 0.85),
+            0.12
+          );
+          camera.lookAt(ballPos.current.x, 0.8, ballPos.current.z);
+        }
       }
-      if (Math.abs(ballPos.current.x) > GOAL_HALF_W - BALL_RADIUS) {
-        ballPos.current.x = Math.sign(ballPos.current.x) * (GOAL_HALF_W - BALL_RADIUS);
-        ballVel.current.x = -ballVel.current.x * 0.25;
-      }
-      if (ballPos.current.y > GOAL_HEIGHT - BALL_RADIUS) {
-        ballPos.current.y = GOAL_HEIGHT - BALL_RADIUS;
-        ballVel.current.y = -Math.abs(ballVel.current.y) * 0.25;
-      }
-      if (ballRef.current) {
-        ballRef.current.position.copy(ballPos.current);
+
+      // Keep ball bouncing inside the goal net during Phase 1
+      if (goalResetTimerRef.current > 3.2) {
+        ballVel.current.y -= 22 * dt;
+        ballPos.current.addScaledVector(ballVel.current, dt);
+        if (ballPos.current.y <= BALL_RADIUS) {
+          ballPos.current.y = BALL_RADIUS;
+          ballVel.current.y = Math.abs(ballVel.current.y) > 1.2 ? -ballVel.current.y * 0.35 : 0;
+          ballVel.current.x *= 0.85;
+          ballVel.current.z *= 0.85;
+        }
+        const goalSign = ballPos.current.z >= 0 ? 1 : -1;
+        const maxNetZ = HALF_L + 1.85;
+        if (Math.abs(ballPos.current.z) > maxNetZ) {
+          ballPos.current.z = goalSign * maxNetZ;
+          ballVel.current.z = -ballVel.current.z * 0.2;
+        }
+        if (Math.abs(ballPos.current.x) > GOAL_HALF_W - BALL_RADIUS) {
+          ballPos.current.x = Math.sign(ballPos.current.x) * (GOAL_HALF_W - BALL_RADIUS);
+          ballVel.current.x = -ballVel.current.x * 0.25;
+        }
+        if (ballPos.current.y > GOAL_HEIGHT - BALL_RADIUS) {
+          ballPos.current.y = GOAL_HEIGHT - BALL_RADIUS;
+          ballVel.current.y = -Math.abs(ballVel.current.y) * 0.25;
+        }
+        if (ballRef.current) {
+          ballRef.current.position.copy(ballPos.current);
+        }
       }
 
       if (goalResetTimerRef.current <= 0) {
+        store.setReplayActive(false);
         store.clearGoalBanner();
-        resetPositionsForKickoff();
+        const kickoffTeam = lastScorerTeamRef.current === 'home' ? 'away' : 'home';
+        resetPositionsForKickoff(kickoffTeam);
         kickoffPauseTimerRef.current = 1.4;
         store.setEventBanner({
           label: 'SAÍDA DE BOLA',
-          teamShort: 'PREPARE-SE',
-          color: '#facc15',
+          teamShort: kickoffTeam === 'home' ? homeTeam.shortName : awayTeam.shortName,
+          color: kickoffTeam === 'home' ? '#facc15' : '#38bdf8',
         });
       }
       return;
@@ -1878,6 +1983,7 @@ export const MatchEngine: React.FC = () => {
       if (distBall < 1.05 && ballPos.current.y < 1.25 && kickGraceTimerRef.current <= 0) {
         lastTouchTeam.current = p.team;
         lastTouchName.current = p.data.name;
+        lastTouchIdxRef.current = idx;
         store.recordPossession(p.team);
 
         if (!p.isGK) {
@@ -1974,20 +2080,39 @@ export const MatchEngine: React.FC = () => {
     const inGoalX = Math.abs(ballPos.current.x) < GOAL_HALF_W - 0.15;
     const underCrossbar = ballPos.current.y < GOAL_HEIGHT;
 
+    // Record ~30Hz replay frames
+    replayTickRef.current += dt;
+    if (replayTickRef.current > 0.033) {
+      replayTickRef.current = 0;
+      replayBufferRef.current.push({
+        ball: [ballPos.current.x, ballPos.current.y, ballPos.current.z],
+        players: playersRef.current.map((pl) => [pl.pos.x, pl.pos.z, pl.rotY, pl.isMoving ? 1 : 0]),
+      });
+      if (replayBufferRef.current.length > 135) {
+        replayBufferRef.current.shift();
+      }
+    }
+
     if (ballPos.current.z > HALF_L && inGoalX && underCrossbar) {
       // Home Goal!
       dribblerIdxRef.current = null;
-      audioManager.playWhistle(true);
+      lastScorerTeamRef.current = 'home';
+      replayPlaybackIdxRef.current = 0;
+      lastSkipNonceRef.current = store.skipReplayNonce;
+      audioManager.playWhistle('long');
       audioManager.playGoalRoar(true);
       store.addGoal('home', lastTouchName.current, homeTeam.name);
-      goalResetTimerRef.current = 3.2;
+      goalResetTimerRef.current = 5.4;
     } else if (ballPos.current.z < -HALF_L && inGoalX && underCrossbar) {
       // Away Goal!
       dribblerIdxRef.current = null;
-      audioManager.playWhistle(true);
+      lastScorerTeamRef.current = 'away';
+      replayPlaybackIdxRef.current = 0;
+      lastSkipNonceRef.current = store.skipReplayNonce;
+      audioManager.playWhistle('long');
       audioManager.playGoalRoar(false);
       store.addGoal('away', lastTouchName.current, awayTeam.name);
-      goalResetTimerRef.current = 3.2;
+      goalResetTimerRef.current = 5.4;
     } else if (!isTraining) {
       // Match Set-Piece Rules: Lateral, Escanteio, Tiro de Meta, Falta
       const triggerSetPiece = (

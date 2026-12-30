@@ -1,5 +1,5 @@
 import React from 'react';
-import { Camera, Gamepad, Mic, MicOff, Pause } from 'lucide-react';
+import { Camera, FastForward, Gamepad, Mic, MicOff, Pause } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { useGameStore } from '../store/gameStore';
@@ -37,6 +37,8 @@ export const HUD: React.FC = () => {
   const penalties = useMatchStore((s) => s.penalties);
   const goalBanner = useMatchStore((s) => s.goalBanner);
   const eventBanner = useMatchStore((s) => s.eventBanner);
+  const replayActive = useMatchStore((s) => s.replayActive);
+  const triggerSkipReplay = useMatchStore((s) => s.triggerSkipReplay);
   const selectedPlayerName = useMatchStore((s) => s.selectedPlayerName);
   const selectedPlayerNumber = useMatchStore((s) => s.selectedPlayerNumber);
   const selectedPlayerStamina = useMatchStore((s) => s.selectedPlayerStamina);
@@ -206,6 +208,44 @@ export const HUD: React.FC = () => {
           <Pause size={13} />
         </button>
       </div>
+
+      {/* Replay Skip Pill */}
+      {replayActive && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 56,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            pointerEvents: 'auto',
+          }}
+        >
+          <span
+            className="font-display"
+            style={{
+              padding: '4px 12px',
+              borderRadius: 9999,
+              background: 'rgba(220, 38, 38, 0.85)',
+              color: '#fff',
+              fontSize: 12,
+              letterSpacing: 1.5,
+            }}
+          >
+            REPLAY
+          </span>
+          <button
+            className="ui-pill ui-pill-primary"
+            style={{ padding: '5px 14px', fontSize: 12 }}
+            onClick={() => triggerSkipReplay()}
+          >
+            <span>Pular</span>
+            <FastForward size={13} />
+          </button>
+        </div>
+      )}
 
       {/* Minimalist Floating Goal Celebration */}
       {goalBanner?.active && (
