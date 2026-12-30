@@ -176,61 +176,6 @@ export const MobileControls: React.FC = () => {
           touchAction: 'none',
         }}
       >
-        <div
-          style={{
-            position: 'absolute',
-            top: -40,
-            right: 0,
-            display: 'flex',
-            gap: 6,
-          }}
-        >
-          <button
-            type="button"
-            aria-label="Tabelinha (1-2)"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              virtualInput.oneTwoJustPressed = true;
-            }}
-            style={{
-              padding: '5px 10px',
-              borderRadius: 9999,
-              background: 'rgba(7, 24, 15, 0.72)',
-              border: '1px solid rgba(37, 138, 85, 0.5)',
-              color: '#258a55',
-              fontSize: 11,
-              fontWeight: 800,
-              touchAction: 'none',
-              userSelect: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            1-2
-          </button>
-          <button
-            type="button"
-            aria-label="Trocar jogador"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              virtualInput.switchJustPressed = true;
-            }}
-            style={{
-              padding: '5px 11px',
-              borderRadius: 9999,
-              background: 'rgba(7, 24, 15, 0.72)',
-              border: '1px solid rgba(255, 255, 255, 0.28)',
-              color: '#e8b84b',
-              fontSize: 13,
-              fontWeight: 800,
-              touchAction: 'none',
-              userSelect: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            ⇄
-          </button>
-        </div>
-
         {/* △ Top: Lançamento */}
         <button
           type="button"
