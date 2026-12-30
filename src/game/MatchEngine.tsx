@@ -1315,26 +1315,34 @@ export const MatchEngine: React.FC = () => {
     } else {
       const isMobile = gameState.deviceProfile.isMobile;
       const focusX = camFocusPlayer
-        ? THREE.MathUtils.lerp(camFocusPlayer.pos.x, ballPos.current.x, 0.45)
+        ? THREE.MathUtils.lerp(camFocusPlayer.pos.x, ballPos.current.x, 0.65)
         : ballPos.current.x;
       const focusZ = camFocusPlayer
-        ? THREE.MathUtils.lerp(camFocusPlayer.pos.z, ballPos.current.z, 0.55)
+        ? THREE.MathUtils.lerp(camFocusPlayer.pos.z, ballPos.current.z, 0.68)
         : ballPos.current.z;
       const camTargetZ = THREE.MathUtils.clamp(
-        focusZ * (isMobile ? 0.88 : 0.78),
-        isMobile ? -44 : -36,
-        isMobile ? 44 : 36
+        focusZ * (isMobile ? 0.9 : 0.82),
+        isMobile ? -46 : -40,
+        isMobile ? 46 : 40
       );
-      const baseDist = isMobile ? -22 : -36;
-      const camHeight = isMobile ? 13.5 : 21;
+      const baseDist = isMobile ? -23 : -36;
+      const camHeight = isMobile ? 14.5 : 21.5;
+      const xShift = focusX < 0 ? focusX * 0.85 : focusX * 0.52;
       const camTargetX = THREE.MathUtils.clamp(
-        baseDist + focusX * 0.55,
-        isMobile ? -34 : -52,
-        isMobile ? -10 : -16
+        baseDist + xShift,
+        isMobile ? -46 : -62,
+        isMobile ? -12 : -18
       );
+      const camLerp = 1 - Math.exp(-8.5 * dt);
       _camTarget.set(camTargetX, camHeight, camTargetZ);
-      camera.position.lerp(_camTarget, 0.12);
-      camera.lookAt(focusX * 0.68, 0.6, focusZ * 0.9);
+      camera.position.lerp(_camTarget, camLerp);
+      const lookAtX = THREE.MathUtils.clamp(
+        focusX < 0 ? focusX * 0.94 : focusX * 0.72,
+        -HALF_W + 0.5,
+        HALF_W - 0.5
+      );
+      const lookAtZ = THREE.MathUtils.clamp(focusZ * 0.92, -HALF_L + 1, HALF_L - 1);
+      camera.lookAt(lookAtX, 0.5, lookAtZ);
     }
 
     // Clear offside assistant flag after brief display
@@ -1550,8 +1558,57 @@ export const MatchEngine: React.FC = () => {
     }
 
     // Goal celebration run (8.0s -> 5.8s) + Goal Replay (5.8s -> 0s)
+    // In training mode: skip narration, celebration and replay; just let players return toward midfield.
     if (matchFlowPhaseRef.current === 'GOAL_CELEBRATION' && goalResetTimerRef.current > 0) {
       goalResetTimerRef.current -= dt;
+
+      if (isTraining) {
+        playersRef.current.forEach((p, idx) => {
+          if (p.sentOff) return;
+          const g = playerGroupRefs.current[idx];
+          if (p.gkRecoverTimer > 0) p.gkRecoverTimer = Math.max(0, p.gkRecoverTimer - dt);
+          if (p.gkDiveTimer > 0) {
+            p.gkDiveTimer = Math.max(0, p.gkDiveTimer - dt);
+            if (p.gkDiveTimer === 0) p.gkRecoverTimer = GK_RECOVERY_DURATION;
+          }
+          p.slideTimer = 0;
+
+          if (p.gkDiveTimer <= 0 && p.gkRecoverTimer <= 0) {
+            const dir = p.team === 'home' ? homeAttackDirRef.current : -homeAttackDirRef.current;
+            const targetX = p.index === 10 ? 0 : p.roleX * (HALF_W * 0.88);
+            const targetZ =
+              p.index === 10 ? -dir * 1.8 : -dir * Math.max(2.5, Math.abs(p.roleZ) * (HALF_L * 0.92));
+            const dx = targetX - p.pos.x;
+            const dz = targetZ - p.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.6) {
+              const walkSpeed = Math.min(7.5, Math.max(3.5, d * 1.4));
+              p.pos.x += (dx / d) * walkSpeed * dt;
+              p.pos.z += (dz / d) * walkSpeed * dt;
+              p.rotY = Math.atan2(dx, dz);
+              p.isMoving = true;
+              p.animState.current.isMoving = true;
+              p.animState.current.speedRatio = 0.85;
+            } else {
+              p.isMoving = false;
+              p.animState.current.isMoving = false;
+            }
+          }
+          if (g) {
+            g.position.set(p.pos.x, 0, p.pos.z);
+            g.rotation.set(0, p.rotY, 0);
+          }
+        });
+
+        if (goalResetTimerRef.current <= 0) {
+          replayBufferRef.current = [];
+          store.setReplayActive(false);
+          store.clearGoalBanner();
+          resetPositionsForKickoff('home');
+          kickoffPauseTimerRef.current = 0.5;
+        }
+        return;
+      }
 
       const skipRequested =
         store.skipReplayNonce !== lastSkipNonceRef.current || keysRef.current['Enter'];
@@ -3419,18 +3476,27 @@ export const MatchEngine: React.FC = () => {
       lastScorerTeamRef.current = boundary.scoringTeam;
       replayPlaybackIdxRef.current = 0;
       lastSkipNonceRef.current = store.skipReplayNonce;
-      audioManager.playWhistle('long');
-      audioManager.playGoalRoar(boundary.scoringTeam === 'home');
-      triggerHaptic(120, 0.6, 1.0);
-      const scorerTeamName = boundary.scoringTeam === 'home' ? homeTeam.name : awayTeam.name;
-      store.addGoal(boundary.scoringTeam, lastTouchName.current, scorerTeamName);
-      emitHostEvent('goal', {
-        team: boundary.scoringTeam,
-        scorerName: lastTouchName.current,
-        teamName: scorerTeamName,
-      });
-      goalResetTimerRef.current = 8.3;
-      matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
+
+      if (isTraining) {
+        audioManager.playWhistle('short');
+        store.addGoal(boundary.scoringTeam, lastTouchName.current, homeTeam.name);
+        store.clearGoalBanner();
+        goalResetTimerRef.current = 1.8;
+        matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
+      } else {
+        audioManager.playWhistle('long');
+        audioManager.playGoalRoar(boundary.scoringTeam === 'home');
+        triggerHaptic(120, 0.6, 1.0);
+        const scorerTeamName = boundary.scoringTeam === 'home' ? homeTeam.name : awayTeam.name;
+        store.addGoal(boundary.scoringTeam, lastTouchName.current, scorerTeamName);
+        emitHostEvent('goal', {
+          team: boundary.scoringTeam,
+          scorerName: lastTouchName.current,
+          teamName: scorerTeamName,
+        });
+        goalResetTimerRef.current = 8.3;
+        matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
+      }
     } else if (!isTraining) {
       if (boundary.kind === 'throw_in') {
         const oppTeam = lastTouchTeam.current === 'home' ? 'away' : 'home';
