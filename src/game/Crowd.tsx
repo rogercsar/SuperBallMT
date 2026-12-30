@@ -189,8 +189,8 @@ const CrowdContent: React.FC = () => {
   const awayColor = awayTeam.kits[awayKitIndex]?.shirt ?? awayTeam.kits[0].shirt;
 
   const activeModels = useMemo(() => {
-    if (graphicsQuality === 'low') return PEOPLE_MODELS.slice(0, 3);
-    if (graphicsQuality === 'medium') return PEOPLE_MODELS.slice(0, 6);
+    if (graphicsQuality === 'low') return [];
+    if (graphicsQuality === 'medium') return PEOPLE_MODELS.slice(0, 4);
     return PEOPLE_MODELS;
   }, [graphicsQuality]);
 
@@ -266,6 +266,8 @@ const CrowdContent: React.FC = () => {
 
     return { homeBuckets: hMap, awayBuckets: aMap };
   }, [graphicsQuality, activeModels]);
+
+  if (activeModels.length === 0) return null;
 
   return (
     <group>

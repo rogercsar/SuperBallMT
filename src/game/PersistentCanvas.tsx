@@ -88,7 +88,7 @@ export const PersistentCanvas: React.FC = () => {
           </div>
         )}
         <Canvas
-          shadows
+          shadows={graphicsQuality !== 'low'}
           dpr={
             isMobile
               ? graphicsQuality === 'high'
@@ -125,16 +125,18 @@ export const PersistentCanvas: React.FC = () => {
           <color attach="background" args={[sky.fogColor]} />
           <fog attach="fog" args={[sky.fogColor, 110, 260]} />
 
-          <Suspense fallback={null}>
-            <Environment files={sky.file} background />
-          </Suspense>
+          {graphicsQuality !== 'low' && (
+            <Suspense fallback={null}>
+              <Environment files={sky.file} background />
+            </Suspense>
+          )}
 
-          <ambientLight intensity={sky.ambientIntensity} color="#dbeafe" />
+          <ambientLight intensity={sky.ambientIntensity + (graphicsQuality === 'low' ? 0.35 : 0)} color="#dbeafe" />
           <directionalLight
             position={[35, 55, 25]}
             intensity={sky.sunIntensity}
             color={sky.sunColor}
-            castShadow
+            castShadow={graphicsQuality !== 'low'}
             shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : graphicsQuality === 'medium' ? 1024 : 512}
             shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : graphicsQuality === 'medium' ? 1024 : 512}
             shadow-camera-left={-44}

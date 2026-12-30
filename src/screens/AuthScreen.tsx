@@ -192,7 +192,7 @@ export const AuthScreen: React.FC = () => {
   return (
     <div className="ui-backdrop auth-screen" style={{ zIndex: 35, padding: '24px 20px' }}>
       <div className="auth-logo" style={{ textAlign: 'center', flexShrink: 0 }}>
-        <img src="/images/logo.png" alt="Superball MT - Futebol Amador" style={{ width: 'min(80vw, 360px)', height: 170, objectFit: 'contain' }} />
+        <img src="/images/logo.png" alt="Superball MT - Futebol Amador" style={{ width: 'min(90vw, 460px)', height: 'clamp(160px, 26vh, 225px)', objectFit: 'contain' }} />
       </div>
 
       <div className="auth-content" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>

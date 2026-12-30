@@ -323,46 +323,48 @@ class AudioManager {
   }
 
   syncRadioVolume() {
-    this.syncMusicVolume();
     if (!this.radioAudio) return;
     const { masterVolume, musicVolume } = useGameStore.getState().options;
-    const vol = Math.min(1, Math.max(0, masterVolume * musicVolume * 0.65));
+    const vol = Math.pow(Math.min(1, Math.max(0, masterVolume * musicVolume)), 2.0);
     this.radioAudio.volume = vol;
-    this.radioAudio.muted = vol <= 0.005;
+    this.radioAudio.muted = vol <= 0.0005;
   }
 
   syncMusicVolume() {
     const { masterVolume, musicVolume } = useGameStore.getState().options;
-    const vol = Math.min(1, Math.max(0, masterVolume * musicVolume * 0.65));
+    const perceptualMusic = Math.pow(musicVolume, 2.0) * 0.65;
     if (this.musicGainNode) {
-      this.musicGainNode.gain.value = vol;
+      this.musicGainNode.gain.value = perceptualMusic;
     }
     if (this.introAudio) {
-      this.introAudio.volume = this.musicGainNode ? 1 : vol;
-      this.introAudio.muted = vol <= 0.005;
+      const fallbackVol = Math.pow(masterVolume * musicVolume, 2.0) * 0.65;
+      this.introAudio.volume = this.musicGainNode ? 1 : fallbackVol;
+      this.introAudio.muted = fallbackVol <= 0.0005;
     }
   }
 
   syncCrowdVolume() {
-    const vol = Math.min(1, Math.max(0, this.getCrowdGain() * 0.42));
+    const { masterVolume, crowdVolume } = useGameStore.getState().options;
+    const perceptualCrowd = Math.pow(crowdVolume, 2.0) * 0.45;
     if (this.crowdGainNode) {
-      this.crowdGainNode.gain.value = vol;
+      this.crowdGainNode.gain.value = perceptualCrowd;
     }
     if (this.crowdLoopAudio) {
-      this.crowdLoopAudio.volume = this.crowdGainNode ? 1 : vol;
-      this.crowdLoopAudio.muted = vol <= 0.005;
+      const fallbackVol = Math.pow(masterVolume * crowdVolume, 2.0) * 0.45;
+      this.crowdLoopAudio.volume = this.crowdGainNode ? 1 : fallbackVol;
+      this.crowdLoopAudio.muted = fallbackVol <= 0.0005;
     }
   }
 
   syncAllVolumes() {
     const { masterVolume, sfxVolume, crowdVolume, musicVolume } = useGameStore.getState().options;
-    if (this.masterGainNode) this.masterGainNode.gain.value = masterVolume;
-    if (this.musicGainNode) this.musicGainNode.gain.value = musicVolume * 0.65;
-    if (this.crowdGainNode) this.crowdGainNode.gain.value = crowdVolume * 0.42;
-    if (this.sfxGainNode) this.sfxGainNode.gain.value = sfxVolume;
+    if (this.masterGainNode) this.masterGainNode.gain.value = Math.pow(masterVolume, 2.0);
+    if (this.musicGainNode) this.musicGainNode.gain.value = Math.pow(musicVolume, 2.0) * 0.65;
+    if (this.crowdGainNode) this.crowdGainNode.gain.value = Math.pow(crowdVolume, 2.0) * 0.45;
+    if (this.sfxGainNode) this.sfxGainNode.gain.value = Math.pow(sfxVolume, 2.0);
     this.syncRadioVolume();
-    this.syncMusicVolume();
-    this.syncCrowdVolume();
+    if (!this.musicGainNode && this.introAudio) this.syncMusicVolume();
+    if (!this.crowdGainNode && this.crowdLoopAudio) this.syncCrowdVolume();
   }
 
   private routeElementToBus(el: HTMLMediaElement, bus: 'music' | 'crowd' | 'sfx') {

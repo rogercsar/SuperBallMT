@@ -66,7 +66,7 @@ export const OptionsScreen: React.FC = () => {
         className="ui-range"
         min={0}
         max={1}
-        step={0.05}
+        step={0.01}
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
         onInput={(e) => onChange(parseFloat((e.target as HTMLInputElement).value))}

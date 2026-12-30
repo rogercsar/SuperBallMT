@@ -655,7 +655,9 @@ export const MatchEngine: React.FC = () => {
     );
     const isDribbler =
       dribblerIdxRef.current !== null && playersRef.current[dribblerIdxRef.current] === player;
-    if (!isDribbler && horizDist > 3.25) return false;
+    const isControlledCaller =
+      player.team === 'home' && player.index === controlledIdxRef.current;
+    if (!isDribbler && horizDist > (isControlledCaller ? 3.85 : 3.25)) return false;
 
     const isHeaderOrChest = ballPos.current.y >= 0.72 && ballPos.current.y <= 2.95;
     if (isHeaderOrChest) {
@@ -2465,17 +2467,19 @@ export const MatchEngine: React.FC = () => {
       virtualInput.lobPassJustReleased = false;
       virtualInput.shootJustReleased = false;
       virtualInput.crossJustReleased = false;
-      if (chargeRef.current.active && chargeRef.current.type === relType) {
-        const p = playersRef.current[controlledIdxRef.current];
-        if (p) {
-          const fired = executeKick(p, relType, chargeRef.current.power);
-          if (!fired && Math.hypot(p.pos.x - ballPos.current.x, p.pos.z - ballPos.current.z) < 12) {
-            pendingKickRef.current = { type: relType, power: chargeRef.current.power, timer: 1.4 };
-          }
+      const p = playersRef.current[controlledIdxRef.current];
+      const kickPower =
+        chargeRef.current.active && chargeRef.current.type === relType
+          ? chargeRef.current.power
+          : 0.42;
+      if (p) {
+        const fired = executeKick(p, relType, kickPower);
+        if (!fired && Math.hypot(p.pos.x - ballPos.current.x, p.pos.z - ballPos.current.z) < 12) {
+          pendingKickRef.current = { type: relType, power: kickPower, timer: 1.4 };
         }
-        chargeRef.current.active = false;
-        store.setKickPower(0);
       }
+      chargeRef.current.active = false;
+      store.setKickPower(0);
     }
 
     // P2 Input (P2P Host consumes guest input + reliable kick queue, OR local keyboard/gamepad[1])

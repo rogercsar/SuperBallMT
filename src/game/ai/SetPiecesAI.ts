@@ -131,41 +131,43 @@ export function arrangeSetPiecePositions(
     for (let i = 0; i < players.length; i++) {
       const player = players[i];
       if (player.team !== takingTeam || player.sentOff || player.isGK || player.index === takerIndex) continue;
-      if (player.index === 9 || player.index === 10 || getActorPosition(player) === 'MEI' && player.index === 7) {
+      if (player.index === 9 || player.index === 10 || (getActorPosition(player) === 'MEI' && player.index === 7)) {
         const lane = player.index === 9 ? -1 : player.index === 10 ? 1 : 0;
         player.pos.x = xBase + lane * 4;
         player.pos.z = spotZ + attackDir * (getActorPosition(player) === 'ATA' ? 8 : 5);
       }
     }
 
+    // Keep opponents marking receivers from a realistic distance (no wall right on the throw-in)
+    let assignedMarkers = 0;
     for (let i = 0; i < players.length; i++) {
       const marker = players[i];
       if (marker.team === takingTeam || marker.sentOff || marker.isGK) continue;
-      let closestReceiver: SetPieceActor | null = null;
-      let closestDistance = Infinity;
-      for (let j = 0; j < players.length; j++) {
-        const receiver = players[j];
-        if (
-          receiver.team !== takingTeam || receiver.sentOff || receiver.isGK ||
-          receiver.index === takerIndex ||
-          (receiver.index !== 9 && receiver.index !== 10 && receiver.index !== 7)
-        ) continue;
-        const dx = marker.pos.x - receiver.pos.x;
-        const dz = marker.pos.z - receiver.pos.z;
-        const distance = dx * dx + dz * dz;
-        if (distance < closestDistance) {
-          closestDistance = distance;
-          closestReceiver = receiver;
+      if (assignedMarkers < 2) {
+        const receiverIdx = assignedMarkers === 0 ? 9 : 10;
+        const receiver = players.find((p) => p.team === takingTeam && p.index === receiverIdx);
+        if (receiver) {
+          const dx = receiver.pos.x - spotX;
+          const dz = receiver.pos.z - spotZ;
+          const len = Math.max(1, Math.hypot(dx, dz));
+          marker.pos.x = receiver.pos.x - (dx / len) * 2.5;
+          marker.pos.z = receiver.pos.z - (dz / len) * 2.5;
+          assignedMarkers++;
+          continue;
         }
       }
-      if (closestReceiver && closestDistance > 0.01) {
-        const dx = marker.pos.x - closestReceiver.pos.x;
-        const dz = marker.pos.z - closestReceiver.pos.z;
-        const distance = Math.sqrt(closestDistance);
-        marker.pos.x = closestReceiver.pos.x + (dx / distance) * 2.8;
-        marker.pos.z = closestReceiver.pos.z + (dz / distance) * 2.8;
+      // Push any opponent away from the throw-in spot by at least 5m so they never form a wall
+      const dxSpot = marker.pos.x - spotX;
+      const dzSpot = marker.pos.z - spotZ;
+      const distSpot = Math.hypot(dxSpot, dzSpot);
+      if (distSpot < 5.0) {
+        const nx = distSpot > 0.1 ? dxSpot / distSpot : spotX > 0 ? -1 : 1;
+        const nz = distSpot > 0.1 ? dzSpot / distSpot : 0;
+        marker.pos.x = spotX + nx * 5.2;
+        marker.pos.z = spotZ + nz * 5.2;
       }
     }
+    return;
   }
 }
 
