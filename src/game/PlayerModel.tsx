@@ -11,6 +11,7 @@ import {
   attachUniformGLBToMannequin,
   useModelAvailability,
 } from './AssetLoader';
+import { createSoccerAnimationClips } from './soccerAnimations';
 
 export interface PlayerAnimState {
   isMoving: boolean;
@@ -21,6 +22,8 @@ export interface PlayerAnimState {
   isHeading?: boolean;
   headProgress?: number;
   slideProgress?: number;
+  isDribbling?: boolean;
+  isFalling?: boolean;
 }
 
 export function getSlideBlend(progress: number): number {
@@ -168,7 +171,14 @@ const GLTFCharacter: React.FC<{
     };
   }, [disposeUniform]);
 
-  const { actions, names } = useAnimations(gltf.animations, animGroupRef);
+  const allClips = useMemo(
+    () => [...gltf.animations, ...createSoccerAnimationClips(clonedScene)],
+    [gltf.animations, clonedScene]
+  );
+
+  const { actions, names } = useAnimations(allClips, animGroupRef);
+  const oneShotRef = useRef<'KickShot' | 'HeaderJump' | 'DribbleFeint' | 'FallDown' | null>(null);
+  const prevTriggersRef = useRef({ kick: false, head: false, dribble: false, fall: false });
 
   const { runName, walkName, idleName } = useMemo(
     () => ({
@@ -236,7 +246,46 @@ const GLTFCharacter: React.FC<{
     const rawMoving = animStateRef ? animStateRef.current.isMoving : isMoving;
     const spd = animStateRef ? animStateRef.current.speedRatio : speedRatio;
     const isKicking = animStateRef ? animStateRef.current.isKicking : false;
+    const isHeading = animStateRef ? Boolean(animStateRef.current.isHeading) : false;
+    const isDribbling = animStateRef ? Boolean(animStateRef.current.isDribbling) : false;
+    const isFalling = animStateRef ? Boolean(animStateRef.current.isFalling) : false;
     const isThrowIn = animStateRef ? Boolean(animStateRef.current.isThrowIn) : false;
+
+    const prevTr = prevTriggersRef.current;
+    let triggerOneShot: 'KickShot' | 'HeaderJump' | 'DribbleFeint' | 'FallDown' | null = null;
+    if (isFalling && !prevTr.fall) triggerOneShot = 'FallDown';
+    else if (isHeading && !prevTr.head) triggerOneShot = 'HeaderJump';
+    else if (isKicking && !prevTr.kick) triggerOneShot = 'KickShot';
+    else if (isDribbling && !prevTr.dribble) triggerOneShot = 'DribbleFeint';
+    prevTr.kick = isKicking;
+    prevTr.head = isHeading;
+    prevTr.dribble = isDribbling;
+    prevTr.fall = isFalling;
+
+    if (triggerOneShot && actions[triggerOneShot]) {
+      const prevAct = actions[oneShotRef.current || currentActionRef.current];
+      const nextAct = actions[triggerOneShot]!;
+      if (prevAct && prevAct !== nextAct) prevAct.fadeOut(0.1);
+      nextAct.reset();
+      nextAct.setLoop(THREE.LoopOnce, 1);
+      nextAct.clampWhenFinished = triggerOneShot === 'FallDown';
+      nextAct.enabled = true;
+      nextAct.setEffectiveWeight(1);
+      nextAct.fadeIn(0.08).play();
+      oneShotRef.current = triggerOneShot;
+    }
+
+    if (oneShotRef.current) {
+      const activeOneShot = actions[oneShotRef.current];
+      const finishedFall = oneShotRef.current === 'FallDown' && !isFalling;
+      const finishedOther =
+        oneShotRef.current !== 'FallDown' && (!activeOneShot || !activeOneShot.isRunning());
+      if (finishedFall || finishedOther) {
+        activeOneShot?.fadeOut(0.14);
+        oneShotRef.current = null;
+        currentActionRef.current = '';
+      }
+    }
 
     if (rawMoving) {
       stopHoldRef.current = 0.16;
@@ -247,7 +296,7 @@ const GLTFCharacter: React.FC<{
 
     const movementAction = spd < 0.72 ? walkName ?? runName : runName ?? walkName;
     const target = moving && movementAction ? movementAction : idleName;
-    if (target && target !== currentActionRef.current && actions[target]) {
+    if (!oneShotRef.current && target && target !== currentActionRef.current && actions[target]) {
       const prev = actions[currentActionRef.current];
       const next = actions[target]!;
       if (prev && prev !== next) {
@@ -259,21 +308,14 @@ const GLTFCharacter: React.FC<{
       currentActionRef.current = target;
     }
 
-    if (target && actions[target] && moving) {
+    if (!oneShotRef.current && target && actions[target] && moving) {
       actions[target]!.timeScale = Math.max(0.85, Math.min(1.6, spd));
     }
 
-    const kickProgress = Math.max(0, Math.min(1, animStateRef?.current.kickProgress ?? 0.5));
-    const kickPose = isKicking ? Math.sin(kickProgress * Math.PI) : 0;
-    const headProgress = Math.max(0, Math.min(1, animStateRef?.current.headProgress ?? 0));
-    const headPose = animStateRef?.current.isHeading ? Math.sin(headProgress * Math.PI) : 0;
     const slideProgress = Math.max(0, Math.min(1, animStateRef?.current.slideProgress ?? 0));
     const slidePose = getSlideBlend(slideProgress);
-    if (rightLegBone && kickPose > 0) rightLegBone.rotation.x -= kickPose * 0.9;
     if (rightLegBone && slidePose > 0) rightLegBone.rotation.x -= slidePose * 0.8;
     if (leftLegBone && slidePose > 0) leftLegBone.rotation.x += slidePose * 0.5;
-    if (spineBone && headPose > 0) spineBone.rotation.x -= headPose * 0.22;
-    if (headBone && headPose > 0) headBone.rotation.x += headPose * 0.18;
     if (spineBone && slidePose > 0) spineBone.rotation.x += slidePose * 0.4;
 
     if (isThrowIn && armBones.length > 0) {

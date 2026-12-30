@@ -86,6 +86,7 @@ interface SimPlayer {
   gkReactLock: boolean;
   dribbleSkillTimer: number;
   slideTimer: number;
+  fallTimer: number;
   headerTimer: number;
   headerIsHead: boolean;
   oneTwoRunTimer: number;
@@ -596,6 +597,7 @@ export const MatchEngine: React.FC = () => {
         gkReactLock: false,
         dribbleSkillTimer: 0,
         slideTimer: 0,
+        fallTimer: 0,
         headerTimer: 0,
         headerIsHead: false,
         oneTwoRunTimer: 0,
@@ -630,6 +632,7 @@ export const MatchEngine: React.FC = () => {
         gkReactLock: false,
         dribbleSkillTimer: 0,
         slideTimer: 0,
+        fallTimer: 0,
         headerTimer: 0,
         headerIsHead: false,
         oneTwoRunTimer: 0,
@@ -3137,6 +3140,7 @@ export const MatchEngine: React.FC = () => {
         }
       }
       if (p.dribbleSkillTimer > 0) p.dribbleSkillTimer -= dt;
+      if (p.fallTimer > 0) p.fallTimer = Math.max(0, p.fallTimer - dt);
 
       // Goalkeeper reaction delay: the keeper only reacts after a short read
       // time once a shot is heading toward their goal.
@@ -3160,6 +3164,7 @@ export const MatchEngine: React.FC = () => {
         }
       }
       if (p.dribbleSkillTimer > 0) p.dribbleSkillTimer -= dt;
+      if (p.fallTimer > 0) p.fallTimer = Math.max(0, p.fallTimer - dt);
       if (p.slideTimer > 0) p.slideTimer -= dt;
       if (p.headerTimer > 0) p.headerTimer = Math.max(0, p.headerTimer - dt);
       if (p.headerTimer <= 0) p.headerIsHead = false;
@@ -3542,6 +3547,8 @@ export const MatchEngine: React.FC = () => {
       p.animState.current.isHeading = p.headerIsHead && p.headerTimer > 0;
       p.animState.current.headProgress = Math.max(0, Math.min(1, 1 - p.headerTimer / 0.42));
       p.animState.current.slideProgress = Math.max(0, Math.min(1, 1 - p.slideTimer / SLIDE_DURATION));
+      p.animState.current.isDribbling = p.dribbleSkillTimer > 0;
+      p.animState.current.isFalling = p.fallTimer > 0;
 
       // Dribble / possession indicator
       const distBall = p.pos.distanceTo(ballPos.current);
@@ -3636,6 +3643,7 @@ export const MatchEngine: React.FC = () => {
             const spotZ = getPenaltySpotZ(victimAttackDir);
             triggerSetPiece('penalti', victim.team, 0, spotZ, victim.index);
           } else {
+            victim.fallTimer = 1.25;
             const spotX = THREE.MathUtils.clamp(victim.pos.x, -HALF_W + 2, HALF_W - 2);
             const spotZ = THREE.MathUtils.clamp(victim.pos.z, -HALF_L + 3, HALF_L - 3);
             triggerSetPiece('falta', victim.team, spotX, spotZ, victim.index);
