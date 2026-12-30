@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { TurfType, useGameStore } from '../store/gameStore';
 import { getStadiumTheme } from '../data/stadiums';
 import { FOOTBALL_PATHS } from './AssetLoader';
+import { WindGrass } from './WindGrass';
 
 export const PITCH_WIDTH = 64;
 export const PITCH_LENGTH = 100;
@@ -14,7 +15,7 @@ export const GOAL_HALF_W = GOAL_WIDTH / 2;
 export const GOAL_HEIGHT = 2.44;
 export const GOAL_DEPTH = 2.2;
 
-const LINE_Y = 0.02;
+const LINE_Y = 0.035;
 const LINE_THICK = 0.16;
 
 function createPitchTexture(turfType: TurfType): THREE.CanvasTexture {
@@ -236,6 +237,7 @@ const CornerFlag: React.FC<{
 
 export const Pitch: React.FC = () => {
   const turfType = useGameStore((s) => s.options.turfType);
+  const graphicsQuality = useGameStore((s) => s.options.graphicsQuality);
   const selectedStadium = useGameStore((s) => s.options.selectedStadium);
   const stadiumTheme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
   const grassTexture = useMemo(() => createPitchTexture(turfType), [turfType]);
@@ -303,6 +305,14 @@ export const Pitch: React.FC = () => {
         <planeGeometry args={[PITCH_WIDTH, PITCH_LENGTH]} />
         <meshStandardMaterial map={grassTexture} roughness={0.85} />
       </mesh>
+
+      {/* 3D Animated Wind Grass (active on Medium/High graphics) */}
+      <WindGrass
+        width={PITCH_WIDTH + 10}
+        length={PITCH_LENGTH + 10}
+        turfType={turfType}
+        graphicsQuality={graphicsQuality}
+      />
 
       {/* Touchlines */}
       <mesh position={[-HALF_W, LINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
