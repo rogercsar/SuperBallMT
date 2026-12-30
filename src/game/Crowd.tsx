@@ -195,6 +195,9 @@ const CrowdContent: React.FC = () => {
   }, [graphicsQuality]);
 
   const { homeBuckets, awayBuckets } = useMemo(() => {
+    if (activeModels.length === 0) {
+      return { homeBuckets: [] as SpectatorData[][], awayBuckets: [] as SpectatorData[][] };
+    }
     const rng = createSeededRng(202607);
     const hMap: SpectatorData[][] = activeModels.map(() => []);
     const aMap: SpectatorData[][] = activeModels.map(() => []);
