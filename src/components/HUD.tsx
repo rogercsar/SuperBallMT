@@ -1,6 +1,7 @@
 import React from 'react';
-import { Camera, FastForward, Gamepad, Mic, MicOff, Pause } from 'lucide-react';
+import { Camera, CheckCircle2, FastForward, Gamepad, Mic, MicOff, Pause, RotateCcw, Trophy } from 'lucide-react';
 import { getTeamById } from '../data/teams';
+import { CAREER_STAGES } from '../data/trainingModes';
 import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { useGameStore } from '../store/gameStore';
 import { useMatchStore } from '../store/matchStore';
@@ -33,6 +34,10 @@ export const HUD: React.FC = () => {
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
   const elapsedSeconds = useMatchStore((s) => s.elapsedSeconds);
+  const trainingProgress = useMatchStore((s) => s.trainingProgress);
+  const trainingConfig = useGameStore((s) => s.trainingConfig);
+  const setTrainingConfig = useGameStore((s) => s.setTrainingConfig);
+  const bumpMatchNonce = useGameStore((s) => s.bumpMatchNonce);
   const stoppageMinutes = useMatchStore((s) => s.stoppageMinutes);
   const half = useMatchStore((s) => s.half);
   const penalties = useMatchStore((s) => s.penalties);
@@ -232,6 +237,128 @@ export const HUD: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Training / Career Objective Pill */}
+      {screen === 'TRAINING' && trainingProgress?.active && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(48px + env(safe-area-inset-top, 0px))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(7, 24, 15, 0.78)',
+            border: '1px solid rgba(232, 184, 75, 0.5)',
+            borderRadius: 9999,
+            padding: '5px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 11,
+            fontWeight: 700,
+            color: '#fff',
+            whiteSpace: 'nowrap',
+            maxWidth: '92vw',
+          }}
+        >
+          <span style={{ color: '#e8b84b' }}>{trainingProgress.title}</span>
+          <span style={{ color: '#d6d3c4', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {trainingProgress.objective}
+          </span>
+          {trainingProgress.target > 0 && (
+            <span className="tabular" style={{ color: '#4bb878' }}>
+              {trainingProgress.current}/{trainingProgress.target}
+            </span>
+          )}
+          {trainingProgress.maxAttempts !== null && (
+            <span className="tabular" style={{ color: '#94a3b8' }}>
+              Tent. {trainingProgress.attempts}/{trainingProgress.maxAttempts}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Career Stage Result Modal */}
+      {screen === 'TRAINING' &&
+        trainingProgress?.active &&
+        trainingProgress.status !== 'playing' && (() => {
+          const isWin = trainingProgress.status === 'success';
+          const curIdx = CAREER_STAGES.findIndex((s) => s.id === trainingConfig.careerStageId);
+          const nextStage = curIdx >= 0 && curIdx + 1 < CAREER_STAGES.length ? CAREER_STAGES[curIdx + 1] : null;
+          return (
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 35,
+                background: 'rgba(7, 24, 15, 0.75)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 20,
+                pointerEvents: 'auto',
+              }}
+            >
+              <div
+                className="ui-surface"
+                style={{
+                  padding: '22px 26px',
+                  maxWidth: 400,
+                  width: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  gap: 12,
+                }}
+              >
+                {isWin ? <Trophy size={38} color="#e8b84b" /> : <RotateCcw size={34} color="#f87171" />}
+                <h3 className="font-display" style={{ fontSize: 28, color: isWin ? '#4bb878' : '#f87171' }}>
+                  {isWin ? 'FASE CONCLUÍDA!' : 'TENTATIVAS ESGOTADAS'}
+                </h3>
+                <div style={{ fontSize: 13, color: '#d6d3c4' }}>
+                  {trainingProgress.title} — {trainingProgress.objective}
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
+                  {isWin && nextStage && (
+                    <button
+                      type="button"
+                      className="ui-pill ui-pill-green"
+                      style={{ padding: '8px 16px', fontSize: 12 }}
+                      onClick={() => {
+                        setTrainingConfig({
+                          category: 'career',
+                          drill: nextStage.drill,
+                          careerStageId: nextStage.id,
+                        });
+                        bumpMatchNonce();
+                      }}
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>Próxima Fase</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="ui-pill ui-pill-primary"
+                    style={{ padding: '8px 16px', fontSize: 12 }}
+                    onClick={() => bumpMatchNonce()}
+                  >
+                    <RotateCcw size={14} />
+                    <span>Repetir</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ui-pill"
+                    style={{ padding: '8px 16px', fontSize: 12 }}
+                    onClick={() => setScreen('TRAINING_SELECT')}
+                  >
+                    <span>Treinos</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* Penalty Dots Strip */}
       {penalties && (

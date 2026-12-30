@@ -76,6 +76,16 @@ interface MatchState {
   offsideFlagSide: 'left' | 'right' | null;
   stats: MatchStats;
   radarDots: RadarDot[];
+  trainingProgress: {
+    active: boolean;
+    title: string;
+    objective: string;
+    current: number;
+    target: number;
+    attempts: number;
+    maxAttempts: number | null;
+    status: 'playing' | 'success' | 'failed';
+  } | null;
 
   resetMatch: () => void;
   addGoal: (team: 'home' | 'away', scorerName: string, teamName: string) => void;
@@ -100,6 +110,7 @@ interface MatchState {
   setSprinting: (sprinting: boolean) => void;
   setOffsideFlagSide: (side: 'left' | 'right' | null) => void;
   setRadarDots: (dots: RadarDot[]) => void;
+  setTrainingProgress: (progress: MatchState['trainingProgress']) => void;
   applyRemoteSnapshot: (partial: Partial<MatchState>) => void;
 }
 
@@ -142,6 +153,7 @@ export const useMatchStore = create<MatchState>((set) => ({
   offsideFlagSide: null,
   stats: initialStats(),
   radarDots: [],
+  trainingProgress: null,
 
   resetMatch: () =>
     set({
@@ -309,5 +321,6 @@ export const useMatchStore = create<MatchState>((set) => ({
   setOffsideFlagSide: (offsideFlagSide) =>
     set((state) => (state.offsideFlagSide === offsideFlagSide ? state : { offsideFlagSide })),
   setRadarDots: (radarDots) => set({ radarDots }),
+  setTrainingProgress: (trainingProgress) => set({ trainingProgress }),
   applyRemoteSnapshot: (partial) => set(partial),
 }));

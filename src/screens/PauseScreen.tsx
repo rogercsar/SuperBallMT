@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Play, RotateCcw, Users, Settings, LogOut } from 'lucide-react';
 import { getTeamById } from '../data/teams';
+import { getTrainingChallengeById, getTrainingDrillLabel } from '../data/trainingModes';
 import { TeamCrest } from '../components/TeamCrest';
 import { audioManager } from '../components/AudioManager';
 import { p2pManager } from '../services/p2pManager';
@@ -14,6 +15,11 @@ export const PauseScreen: React.FC = () => {
   const bumpMatchNonce = useGameStore((s) => s.bumpMatchNonce);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
+  const trainingConfig = useGameStore((s) => s.trainingConfig);
+  const activeChallenge = getTrainingChallengeById(trainingConfig.careerStageId);
+  const trainingPauseLabel = activeChallenge
+    ? activeChallenge.title.toUpperCase()
+    : getTrainingDrillLabel(trainingConfig.drill);
 
   const homeScore = useMatchStore((s) => s.homeScore);
   const awayScore = useMatchStore((s) => s.awayScore);
@@ -73,12 +79,12 @@ export const PauseScreen: React.FC = () => {
       },
     },
     {
-      label: 'SAIR PARA O MENU',
+      label: activePlayScreen === 'TRAINING' ? 'TROCAR TREINO' : 'SAIR PARA O MENU',
       Icon: LogOut,
       action: () => {
         audioManager.playMenuClick();
         p2pManager.resetMatchP2P();
-        setScreen('MAIN_MENU');
+        setScreen(activePlayScreen === 'TRAINING' ? 'TRAINING_SELECT' : 'MAIN_MENU');
       },
     },
   ];
@@ -124,7 +130,7 @@ export const PauseScreen: React.FC = () => {
       {/* Clean Floating Score Header */}
       <div style={{ textAlign: 'center' }}>
         <div style={{ fontSize: 11, color: '#aeb9ad', letterSpacing: 2, marginBottom: 8 }}>
-          PAUSA • {activePlayScreen === 'TRAINING' ? 'TREINO LIVRE' : halfLabel}
+          PAUSA • {activePlayScreen === 'TRAINING' ? trainingPauseLabel : halfLabel}
         </div>
         {activePlayScreen === 'TRAINING' ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>

@@ -17,6 +17,7 @@ import { TeamManagementScreen } from './screens/TeamManagementScreen';
 import { KitSelectScreen } from './screens/KitSelectScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { PauseScreen } from './screens/PauseScreen';
+import { TrainingSelectScreen } from './screens/TrainingSelectScreen';
 import { PostMatchScreen } from './screens/PostMatchScreen';
 import { HalfTimeScreen } from './screens/HalfTimeScreen';
 
@@ -55,6 +56,7 @@ export const App: React.FC = () => {
       {screen === 'TEAM_MANAGEMENT' && <TeamManagementScreen />}
       {screen === 'KIT_SELECT' && <KitSelectScreen />}
       {screen === 'LOADING' && <LoadingScreen />}
+      {screen === 'TRAINING_SELECT' && <TrainingSelectScreen />}
       {(screen === 'MATCH' || screen === 'TRAINING') && <HUD />}
       {screen === 'MATCH' && <HalfTimeScreen />}
       {screen === 'PAUSE' && <PauseScreen />}

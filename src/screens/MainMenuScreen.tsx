@@ -49,13 +49,12 @@ export const MainMenuScreen: React.FC = () => {
     {
       id: 'treino',
       label: 'TREINO',
-      subtitle: 'Pratique chutes, passes e dribles livremente',
+      subtitle: 'Treino livre, específico (faltas, escanteio, pênaltis) e Carreira',
       Icon: Dumbbell,
       action: () => {
         audioManager.playMenuConfirm();
         useGameStore.getState().setActiveTournamentId(null);
-        useGameStore.getState().bumpMatchNonce();
-        setScreen('TRAINING');
+        setScreen('TRAINING_SELECT');
       },
     },
     {

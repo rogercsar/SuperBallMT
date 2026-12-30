@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { FormationId } from '../data/formations';
+import { TrainingCategory, TrainingDrillType } from '../data/trainingModes';
 import { SkyId } from '../data/skys';
 import { MT_TEAMS, PlayerData, getTeamById } from '../data/teams';
 import { UserProfile } from '../services/database';
@@ -19,6 +20,7 @@ export type GameScreen =
   | 'KIT_SELECT'
   | 'LOADING'
   | 'MATCH'
+  | 'TRAINING_SELECT'
   | 'TRAINING'
   | 'PAUSE'
   | 'POST_MATCH';
@@ -79,10 +81,22 @@ interface GameState {
   matchNonce: number;
   currentProfile: UserProfile | null;
   activeTournamentId: string | null;
+  trainingConfig: {
+    category: TrainingCategory;
+    drill: TrainingDrillType;
+    careerStageId: string | null;
+  };
+  completedCareerStages: string[];
   autoQuality: boolean;
   deviceProfile: DeviceProfile;
 
   setScreen: (screen: GameScreen, returnTo?: GameScreen) => void;
+  setTrainingConfig: (config: {
+    category: TrainingCategory;
+    drill: TrainingDrillType;
+    careerStageId: string | null;
+  }) => void;
+  completeCareerStage: (stageId: string) => void;
   setMatchMode: (mode: MatchMode) => void;
   setCurrentProfile: (profile: UserProfile | null) => void;
   setActiveTournamentId: (id: string | null) => void;
@@ -153,6 +167,8 @@ export const useGameStore = create<GameState>()(
       matchNonce: 0,
       currentProfile: null,
       activeTournamentId: null,
+      trainingConfig: { category: 'free', drill: 'free', careerStageId: null },
+      completedCareerStages: [],
       autoQuality: true,
       deviceProfile: detectedDevice,
       options: DEFAULT_OPTIONS,
@@ -172,6 +188,13 @@ export const useGameStore = create<GameState>()(
       setMatchMode: (matchMode) => set({ matchMode }),
       setCurrentProfile: (currentProfile) => set({ currentProfile }),
       setActiveTournamentId: (activeTournamentId) => set({ activeTournamentId }),
+      setTrainingConfig: (trainingConfig) => set({ trainingConfig }),
+      completeCareerStage: (stageId) =>
+        set((state) => ({
+          completedCareerStages: state.completedCareerStages.includes(stageId)
+            ? state.completedCareerStages
+            : [...state.completedCareerStages, stageId],
+        })),
 
       setManagingSide: (side) => set({ managingSide: side }),
 
@@ -249,6 +272,7 @@ export const useGameStore = create<GameState>()(
           radioEnabled: false,
         },
         autoQuality: state.autoQuality,
+        completedCareerStages: state.completedCareerStages,
       }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<GameState> | undefined;
@@ -257,6 +281,9 @@ export const useGameStore = create<GameState>()(
         return {
           ...currentState,
           autoQuality: autoQ,
+          completedCareerStages: Array.isArray(persisted.completedCareerStages)
+            ? persisted.completedCareerStages
+            : currentState.completedCareerStages,
           options: {
             ...currentState.options,
             ...(persisted.options ?? {}),
