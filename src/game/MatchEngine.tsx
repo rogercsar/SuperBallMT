@@ -1396,7 +1396,8 @@ export const MatchEngine: React.FC = () => {
     if (pIdx < 0) return false;
     const hasBall = dribblerIdxRef.current === pIdx;
     const distToBall = player.pos.distanceTo(ballPos.current);
-    if (!hasBall && distToBall > 2.6) return false;
+    const maxAllowedDist = fakeShotWindowRef.current > 0 ? 9.5 : 2.6;
+    if (!hasBall && distToBall > maxAllowedDist) return false;
 
     chargeRef.current.active = false;
     useMatchStore.getState().setKickPower(0);
@@ -3032,7 +3033,7 @@ export const MatchEngine: React.FC = () => {
       if (ctrl) executeKick(ctrl, 'one_two', 0.55);
     }
 
-    if (virtualInput.passHeld) {
+    if (virtualInput.passHeld || virtualInput.passJustReleased) {
       const ctrl = playersRef.current[controlledIdxRef.current];
       if (
         ctrl &&
@@ -3103,6 +3104,9 @@ export const MatchEngine: React.FC = () => {
           ? chargeRef.current.power
           : 0.42;
       if (p) {
+        if (relType === 'shoot') {
+          fakeShotWindowRef.current = 0.34;
+        }
         const fired = executeKick(p, relType, kickPower);
         if (!fired && Math.hypot(p.pos.x - ballPos.current.x, p.pos.z - ballPos.current.z) < 12) {
           pendingKickRef.current = { type: relType, power: kickPower, timer: 1.4 };
@@ -3210,6 +3214,9 @@ export const MatchEngine: React.FC = () => {
             }
           }
           if (justReleased(bIdx) && chargeRef.current.active && chargeRef.current.type === kType) {
+            if (kType === 'shoot') {
+              fakeShotWindowRef.current = 0.34;
+            }
             if (p) executeKick(p, kType, chargeRef.current.power);
             chargeRef.current.active = false;
             store.setKickPower(0);

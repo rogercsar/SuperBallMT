@@ -1,4 +1,4 @@
-import React, { Suspense, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
@@ -132,6 +132,25 @@ export const PersistentCanvas: React.FC = () => {
     (screen === 'TEAM_MANAGEMENT' && returnScreen === 'PAUSE');
 
   const isLoading = screen === 'LOADING';
+
+  useEffect(() => {
+    let t1: number | undefined;
+    let t2: number | undefined;
+    const syncViewport = () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      t1 = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+      t2 = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 260);
+    };
+    window.addEventListener('orientationchange', syncViewport);
+    window.visualViewport?.addEventListener('resize', syncViewport);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener('orientationchange', syncViewport);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
+    };
+  }, []);
 
   return (
     <ErrorBoundary
