@@ -107,6 +107,8 @@ function buildIceConfig(): RTCConfiguration {
   const servers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
   ];
   const turnUrl = import.meta.env.VITE_TURN_URL;
   const turnUser = import.meta.env.VITE_TURN_USERNAME;
@@ -396,6 +398,7 @@ class P2PManager {
 
   private async startPeerConnection(isHost: boolean) {
     this.closePeerOnly();
+    this.isHostPeer = isHost;
 
     const pc = new RTCPeerConnection(buildIceConfig());
     this.pc = pc;
@@ -429,10 +432,31 @@ class P2PManager {
     };
 
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+      if (pc.connectionState === 'connected') {
+        if (this.disconnectTimer !== null) {
+          window.clearTimeout(this.disconnectTimer);
+          this.disconnectTimer = null;
+        }
+      } else if (pc.connectionState === 'disconnected') {
+        if (this.disconnectTimer === null) {
+          this.disconnectTimer = window.setTimeout(() => {
+            this.disconnectTimer = null;
+            if (this.pc === pc && pc.connectionState !== 'connected') {
+              useP2PStore.getState().setState({
+                connectionStatus: 'error',
+                errorMsg: 'Conexão P2P perdida.',
+              });
+            }
+          }, 5000);
+        }
+      } else if (pc.connectionState === 'failed') {
+        if (this.disconnectTimer !== null) {
+          window.clearTimeout(this.disconnectTimer);
+          this.disconnectTimer = null;
+        }
         useP2PStore.getState().setState({
           connectionStatus: 'error',
-          errorMsg: 'Conexão P2P perdida.',
+          errorMsg: 'Falha na conexão P2P. Tente novamente.',
         });
       }
     };
@@ -572,6 +596,10 @@ class P2PManager {
     };
   }
 
+  private pendingIceCandidates: RTCIceCandidateInit[] = [];
+  private disconnectTimer: number | null = null;
+  private isHostPeer = false;
+
   private async handleSignal(signal: {
     type?: string;
     sdp?: RTCSessionDescriptionInit;
@@ -579,7 +607,17 @@ class P2PManager {
   }) {
     if (!this.pc || !signal?.type) return;
     if (signal.type === 'sdp' && signal.sdp) {
+      if (signal.sdp.type === 'offer' && this.pc.signalingState !== 'stable') {
+        if (this.isHostPeer) return;
+        await this.pc.setLocalDescription({ type: 'rollback' }).catch(() => {});
+      }
       await this.pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+      if (this.pendingIceCandidates.length > 0) {
+        const queued = this.pendingIceCandidates.splice(0);
+        for (const cand of queued) {
+          await this.pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        }
+      }
       if (signal.sdp.type === 'offer') {
         const answer = await this.pc.createAnswer();
         await this.pc.setLocalDescription(answer);
@@ -594,7 +632,11 @@ class P2PManager {
         });
       }
     } else if (signal.type === 'ice' && signal.candidate) {
-      await this.pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(() => {});
+      if (!this.pc.remoteDescription) {
+        this.pendingIceCandidates.push(signal.candidate);
+      } else {
+        await this.pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(() => {});
+      }
     }
   }
 
@@ -728,6 +770,12 @@ class P2PManager {
   }
 
   private closePeerOnly() {
+    if (this.disconnectTimer !== null) {
+      window.clearTimeout(this.disconnectTimer);
+      this.disconnectTimer = null;
+    }
+    this.pendingIceCandidates = [];
+    this.isHostPeer = false;
     if (this.stateDc) {
       this.stateDc.close();
       this.stateDc = null;
