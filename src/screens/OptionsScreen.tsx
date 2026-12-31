@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { RADIO_STATIONS } from '../data/radios';
 import { SKY_OPTIONS } from '../data/skys';
+import { BALL_OPTIONS } from '../data/balls';
 import { audioManager, useAudioStatusStore } from '../components/AudioManager';
 import { DifficultyLevel, GamepadPreset, GraphicsQuality, InputDeviceMode, useGameStore } from '../store/gameStore';
 
@@ -535,6 +536,22 @@ export const OptionsScreen: React.FC = () => {
                     onClick={() => updateOptions({ skyId: sky.id })}
                   >
                     {sky.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
+              <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>BOLA DA PARTIDA</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {BALL_OPTIONS.map((ball) => (
+                  <button
+                    key={ball.id}
+                    className={`ui-pill ${(options.selectedBallId ?? 'default') === ball.id ? 'ui-pill-primary' : ''}`}
+                    style={{ padding: '5px 10px', fontSize: 11 }}
+                    onClick={() => updateOptions({ selectedBallId: ball.id })}
+                  >
+                    {ball.name}
                   </button>
                 ))}
               </div>

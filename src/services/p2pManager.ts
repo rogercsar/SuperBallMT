@@ -421,14 +421,10 @@ class P2PManager {
     };
 
     pc.ontrack = (e) => {
-      const stream = e.streams[0];
-      if (!stream) return;
-      if (!this.remoteAudio) {
-        this.remoteAudio = new Audio();
-        this.remoteAudio.autoplay = true;
-      }
-      this.remoteAudio.srcObject = stream;
-      this.remoteAudio.play().catch(() => {});
+      const stream = e.streams[0] ?? new MediaStream([e.track]);
+      const audio = this.ensureRemoteAudio();
+      audio.srcObject = stream;
+      audio.play().catch(() => {});
       useP2PStore.getState().setState({ remoteAudioConnected: true });
     };
 
@@ -602,8 +598,23 @@ class P2PManager {
     }
   }
 
+  private ensureRemoteAudio(): HTMLAudioElement {
+    if (!this.remoteAudio) {
+      const audio = new Audio();
+      audio.autoplay = true;
+      audio.setAttribute('playsinline', 'true');
+      (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+      this.remoteAudio = audio;
+    }
+    return this.remoteAudio;
+  }
+
   async toggleMic(): Promise<boolean> {
     const store = useP2PStore.getState();
+    const audio = this.ensureRemoteAudio();
+    if (audio.srcObject) {
+      audio.play().catch(() => {});
+    }
     if (this.localStream) {
       const next = !store.micEnabled;
       this.localStream.getAudioTracks().forEach((t) => {
@@ -623,7 +634,7 @@ class P2PManager {
           this.pc!.addTrack(track, stream);
         });
         // Renegotiate SDP so remote peer actually receives the newly added audio track
-        if (this.channel && this.peerId) {
+        if (this.channel && this.peerId && this.pc.signalingState === 'stable') {
           await this.sendOffer(this.pc);
         }
       }

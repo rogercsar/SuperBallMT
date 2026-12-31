@@ -112,7 +112,7 @@ export const Stadium: React.FC = () => {
     <group>
       {/* Stadium Concrete Ground */}
       <mesh position={[0, -0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[140, 180]} />
+        <planeGeometry args={[180, 220]} />
         <meshStandardMaterial color={theme.groundColor} roughness={0.95} />
       </mesh>
 

@@ -2,8 +2,8 @@ import React, { Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { getStadiumTheme } from '../data/stadiums';
+import { getBallOption } from '../data/balls';
 import { useGameStore } from '../store/gameStore';
-import { FOOTBALL_PATHS } from './AssetLoader';
 import { BALL_RADIUS } from './sim/physics';
 
 export { BALL_RADIUS };
@@ -29,10 +29,14 @@ function createSoccerBallTexture(baseTint: string, patchColor: string): THREE.Ca
   return new THREE.CanvasTexture(canvas);
 }
 
-const GLTFSoccerBall: React.FC<{ tint: string }> = ({ tint }) => {
-  const gltf = useGLTF(FOOTBALL_PATHS.ball);
+const GLTFSoccerBall: React.FC<{ url: string; tint: string; isDefault: boolean }> = ({
+  url,
+  tint,
+  isDefault,
+}) => {
+  const gltf = useGLTF(url);
 
-  const { cloned, scale, yOffset, createdMats } = useMemo(() => {
+  const { cloned, scale, offset, createdMats } = useMemo(() => {
     const c = gltf.scene.clone(true);
     const tintCol = new THREE.Color(tint);
     const mats: THREE.Material[] = [];
@@ -43,7 +47,7 @@ const GLTFSoccerBall: React.FC<{ tint: string }> = ({ tint }) => {
         mesh.castShadow = true;
         if (mesh.material) {
           const mat = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
-          if (mat.color) mat.color.lerp(tintCol, 0.35);
+          if (mat.color && isDefault) mat.color.lerp(tintCol, 0.35);
           mesh.material = mat;
           mats.push(mat);
         }
@@ -61,10 +65,14 @@ const GLTFSoccerBall: React.FC<{ tint: string }> = ({ tint }) => {
     return {
       cloned: c,
       scale: computedScale,
-      yOffset: -center.y * computedScale,
+      offset: [-center.x * computedScale, -center.y * computedScale, -center.z * computedScale] as [
+        number,
+        number,
+        number,
+      ],
       createdMats: mats,
     };
-  }, [gltf.scene, tint]);
+  }, [gltf.scene, tint, isDefault]);
 
   useEffect(() => {
     return () => {
@@ -75,7 +83,7 @@ const GLTFSoccerBall: React.FC<{ tint: string }> = ({ tint }) => {
   return (
     <primitive
       object={cloned}
-      position={[0, yOffset, 0]}
+      position={offset}
       scale={[scale, scale, scale]}
     />
   );
@@ -103,14 +111,21 @@ const ProceduralBall: React.FC<{ tint: string; trailColor: string }> = ({
 
 export const BallMesh = React.forwardRef<THREE.Group>((_, ref) => {
   const selectedStadium = useGameStore((s) => s.options.selectedStadium);
+  const selectedBallId = useGameStore((s) => s.options.selectedBallId);
   const theme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
+  const ballOption = useMemo(() => getBallOption(selectedBallId), [selectedBallId]);
 
   return (
     <group ref={ref} position={[0, BALL_RADIUS, 0]}>
       <Suspense
         fallback={<ProceduralBall tint={theme.ballTint} trailColor={theme.ballTrailColor} />}
       >
-        <GLTFSoccerBall tint={theme.ballTint} />
+        <GLTFSoccerBall
+          key={ballOption.url}
+          url={ballOption.url}
+          tint={theme.ballTint}
+          isDefault={ballOption.id === 'default'}
+        />
       </Suspense>
     </group>
   );

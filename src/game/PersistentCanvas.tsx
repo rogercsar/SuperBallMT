@@ -4,21 +4,32 @@ import { Environment } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { getSkyById } from '../data/skys';
+import { getTeamById } from '../data/teams';
 import { useGameStore } from '../store/gameStore';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Pitch } from './Pitch';
+import { PlayerModel } from './PlayerModel';
 import { Stadium } from './Stadium';
 import { MatchEngine } from './MatchEngine';
 
 const _menuTarget = new THREE.Vector3();
 
-const MenuCameraRig: React.FC<{ mode: 'orbit' | 'loading' }> = ({ mode }) => {
+const MenuCameraRig: React.FC<{ mode: 'orbit' | 'loading' | 'kit_select' }> = ({ mode }) => {
   const { camera } = useThree();
   const angleRef = useRef(0);
+  const prevModeRef = useRef(mode);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
-    if (mode === 'loading') {
+    if (mode === 'kit_select') {
+      _menuTarget.set(5.6, 1.75, 0);
+      if (prevModeRef.current !== 'kit_select') {
+        camera.position.copy(_menuTarget);
+      } else {
+        camera.position.lerp(_menuTarget, 0.25);
+      }
+      camera.lookAt(0, 1.02, 0);
+    } else if (mode === 'loading') {
       angleRef.current += dt * 0.12;
       _menuTarget.set(Math.sin(angleRef.current) * 18, 4.2, Math.cos(angleRef.current) * 24);
       camera.position.lerp(_menuTarget, 0.05);
@@ -29,9 +40,80 @@ const MenuCameraRig: React.FC<{ mode: 'orbit' | 'loading' }> = ({ mode }) => {
       camera.position.lerp(_menuTarget, 0.05);
       camera.lookAt(0, 0, 0);
     }
+    prevModeRef.current = mode;
   });
 
   return null;
+};
+
+const KitSelectShowcase3D: React.FC = () => {
+  const homeTeamId = useGameStore((s) => s.homeTeamId);
+  const awayTeamId = useGameStore((s) => s.awayTeamId);
+  const homeKitIndex = useGameStore((s) => s.homeKitIndex);
+  const awayKitIndex = useGameStore((s) => s.awayKitIndex);
+  const size = useThree((s) => s.size);
+
+  const aspect = size.width / Math.max(1, size.height);
+  const halfVisibleW = Math.tan(THREE.MathUtils.degToRad(23)) * 5.6 * aspect;
+  const sideOffset = THREE.MathUtils.clamp(halfVisibleW * 0.48, 0.72, 2.25);
+
+  const homeTeam = getTeamById(homeTeamId);
+  const awayTeam = getTeamById(awayTeamId);
+  const homeKit = homeTeam.kits[homeKitIndex] ?? homeTeam.kits[0];
+  const awayKit = awayTeam.kits[awayKitIndex] ?? awayTeam.kits[0];
+
+  const homeStar = homeTeam.players.find((p) => p.number === 10) ?? homeTeam.players[homeTeam.players.length - 1];
+  const awayStar = awayTeam.players.find((p) => p.number === 10) ?? awayTeam.players[awayTeam.players.length - 1];
+
+  const homeRef = useRef<THREE.Group>(null);
+  const awayRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    const t = state.clock.getElapsedTime();
+    if (homeRef.current) homeRef.current.rotation.y = Math.PI / 2 + Math.sin(t * 0.7) * 0.35;
+    if (awayRef.current) awayRef.current.rotation.y = Math.PI / 2 + Math.sin(t * 0.7 + 0.6) * 0.35;
+  });
+
+  return (
+    <group>
+      <group ref={homeRef} position={[0, 0, sideOffset]}>
+        <PlayerModel
+          role="player"
+          kit={{
+            shirt: homeKit.shirt,
+            shirtSecondary: homeKit.shirtSecondary,
+            shorts: homeKit.shorts,
+            socks: homeKit.socks,
+            skinTone: homeStar?.skinTone,
+            hairColor: homeStar?.hairColor,
+            crest: homeTeam.crest,
+            teamShortName: homeTeam.shortName,
+          }}
+          pattern={homeKit.pattern}
+          isControlled={false}
+          ringColor="#e8b84b"
+        />
+      </group>
+      <group ref={awayRef} position={[0, 0, -sideOffset]}>
+        <PlayerModel
+          role="player"
+          kit={{
+            shirt: awayKit.shirt,
+            shirtSecondary: awayKit.shirtSecondary,
+            shorts: awayKit.shorts,
+            socks: awayKit.socks,
+            skinTone: awayStar?.skinTone,
+            hairColor: awayStar?.hairColor,
+            crest: awayTeam.crest,
+            teamShortName: awayTeam.shortName,
+          }}
+          pattern={awayKit.pattern}
+          isControlled={false}
+          ringColor="#258a55"
+        />
+      </group>
+    </group>
+  );
 };
 
 export const PersistentCanvas: React.FC = () => {
@@ -159,7 +241,16 @@ export const PersistentCanvas: React.FC = () => {
           {isMatchActive ? (
             <MatchEngine />
           ) : (
-            <MenuCameraRig mode={isLoading ? 'loading' : 'orbit'} />
+            <>
+              <MenuCameraRig
+                mode={screen === 'KIT_SELECT' ? 'kit_select' : isLoading ? 'loading' : 'orbit'}
+              />
+              {screen === 'KIT_SELECT' && (
+                <Suspense fallback={null}>
+                  <KitSelectShowcase3D />
+                </Suspense>
+              )}
+            </>
           )}
 
           {!isMobile && graphicsQuality === 'high' && isMatchActive && (

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Play, Users, LayoutGrid, Shirt, Sliders, ArrowLeft } from 'lucide-react';
 import { FORMATION_LIST, FORMATIONS } from '../data/formations';
 import { SKY_OPTIONS } from '../data/skys';
+import { BALL_OPTIONS } from '../data/balls';
 import { STADIUM_THEMES } from '../data/stadiums';
 import { PlayerPosition, getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
@@ -543,6 +544,22 @@ export const TeamManagementScreen: React.FC = () => {
                     onClick={() => updateOptions({ skyId: sky.id })}
                   >
                     {sky.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 10, color: '#aeb9ad', marginBottom: 6 }}>BOLA DA PARTIDA</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {BALL_OPTIONS.map((ball) => (
+                  <button
+                    key={ball.id}
+                    className={`ui-pill ${(options.selectedBallId ?? 'default') === ball.id ? 'ui-pill-primary' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 11 }}
+                    onClick={() => updateOptions({ selectedBallId: ball.id })}
+                  >
+                    {ball.name}
                   </button>
                 ))}
               </div>

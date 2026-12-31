@@ -307,6 +307,8 @@ export const MatchEngine: React.FC = () => {
   const dribblerIdxRef = useRef<number | null>(null);
   const kickGraceTimerRef = useRef<number>(0);
   const stealCooldownRef = useRef<number>(0);
+  const fakeShotWindowRef = useRef<number>(0);
+  const cutSideToggleRef = useRef<number>(1);
   const ballSpinRef = useRef<number>(0);
   const aimInputRef = useRef<{ x: number; z: number; aimSide: number }>({
     x: 0,
@@ -1385,6 +1387,61 @@ export const MatchEngine: React.FC = () => {
     player.pos.z = THREE.MathUtils.clamp(player.pos.z + Math.cos(sideAngle) * 1.1, -HALF_L + 0.8, HALF_L - 0.8);
   };
 
+  /**
+   * Drible "Corte" (Finta de chute: Quadrado -> X):
+   * Cancela o chute, finge a batida com uma perna e corta a bola para a outra perna.
+   */
+  const performCutDribble = (player: SimPlayer): boolean => {
+    const pIdx = playersRef.current.indexOf(player);
+    if (pIdx < 0) return false;
+    const hasBall = dribblerIdxRef.current === pIdx;
+    const distToBall = player.pos.distanceTo(ballPos.current);
+    if (!hasBall && distToBall > 2.6) return false;
+
+    chargeRef.current.active = false;
+    useMatchStore.getState().setKickPower(0);
+    pendingKickRef.current = null;
+    fakeShotWindowRef.current = 0;
+    kickGraceTimerRef.current = 0;
+    dribblerIdxRef.current = pIdx;
+    ballVel.current.set(0, 0, 0);
+    ballSpinRef.current = 0;
+
+    player.dribbleSkillTimer = 0.42;
+    stealCooldownRef.current = 0.5;
+
+    // Escolhe o lado do corte (oposto ao marcador mais próximo ou alternado)
+    let cutDir = cutSideToggleRef.current;
+    cutSideToggleRef.current *= -1;
+    const rightX = Math.cos(player.rotY);
+    const rightZ = -Math.sin(player.rotY);
+    let nearestOppDist = 5.5;
+    for (const opp of playersRef.current) {
+      if (opp.team === player.team || opp.sentOff) continue;
+      const dx = opp.pos.x - player.pos.x;
+      const dz = opp.pos.z - player.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < nearestOppDist) {
+        nearestOppDist = d;
+        const sideDot = dx * rightX + dz * rightZ;
+        cutDir = sideDot >= 0 ? -1 : 1;
+      }
+    }
+
+    const cutAngle = player.rotY + cutDir * (Math.PI * 0.36);
+    player.pos.x = THREE.MathUtils.clamp(player.pos.x + Math.sin(cutAngle) * 1.4, -HALF_W + 0.8, HALF_W - 0.8);
+    player.pos.z = THREE.MathUtils.clamp(player.pos.z + Math.cos(cutAngle) * 1.4, -HALF_L + 0.8, HALF_L - 0.8);
+    player.rotY += cutDir * 0.42;
+
+    ballPos.current.set(
+      player.pos.x + Math.sin(player.rotY) * 0.72,
+      BALL_RADIUS,
+      player.pos.z + Math.cos(player.rotY) * 0.72,
+    );
+    triggerHaptic(35, 0.25, 0.15);
+    return true;
+  };
+
   // Start penalty shootout (uses proper defending GK, rotating kickers, midfield clearance)
   const startPenaltyShootout = (virtualSeconds: number) => {
     matchPhaseRef.current = 'penalties';
@@ -1480,6 +1537,19 @@ export const MatchEngine: React.FC = () => {
       const targetCharge = isP2PGuest ? guestChargeRef : chargeRef;
       const isHomeSetPiece = setPieceRef.current.active && setPieceRef.current.team === 'home';
 
+      if ((e.code === 'Space' || e.code === 'KeyX') && !isP2PGuest) {
+        const ctrl = playersRef.current[controlledIdxRef.current];
+        if (
+          ctrl &&
+          !isHomeSetPiece &&
+          ((targetCharge.current.active && targetCharge.current.type === 'shoot') ||
+            fakeShotWindowRef.current > 0) &&
+          performCutDribble(ctrl)
+        ) {
+          return;
+        }
+      }
+
       if ((e.code === 'Space' || e.code === 'KeyX') && !targetCharge.current.active) {
         if (isP2PGuest || isHomeSetPiece) {
           targetCharge.current = { active: true, type: 'pass', power: 0.08 };
@@ -1519,6 +1589,9 @@ export const MatchEngine: React.FC = () => {
               (!curDribbler || curDribbler.team === 'home'));
           if (canShoot) {
             targetCharge.current = { active: true, type: 'shoot', power: 0.08 };
+            if (!isP2PGuest && !isHomeSetPiece) {
+              fakeShotWindowRef.current = 0.3;
+            }
           } else if (ctrl && ctrl.slideTimer <= 0) {
             ctrl.slideTimer = SLIDE_DURATION;
           }
@@ -2896,6 +2969,7 @@ export const MatchEngine: React.FC = () => {
     if (aiKickCooldownRef.current > 0) aiKickCooldownRef.current -= dt;
     if (kickGraceTimerRef.current > 0) kickGraceTimerRef.current -= dt;
     if (stealCooldownRef.current > 0) stealCooldownRef.current -= dt;
+    if (fakeShotWindowRef.current > 0) fakeShotWindowRef.current -= dt;
     const activeCpuCarrier =
       matchMode === '1P_CPU' &&
       dribblerIdxRef.current !== null &&
@@ -2958,6 +3032,21 @@ export const MatchEngine: React.FC = () => {
       if (ctrl) executeKick(ctrl, 'one_two', 0.55);
     }
 
+    if (virtualInput.passHeld) {
+      const ctrl = playersRef.current[controlledIdxRef.current];
+      if (
+        ctrl &&
+        ((chargeRef.current.active && chargeRef.current.type === 'shoot') ||
+          fakeShotWindowRef.current > 0) &&
+        performCutDribble(ctrl)
+      ) {
+        virtualInput.shootHeld = false;
+        virtualInput.shootJustReleased = false;
+        virtualInput.passHeld = false;
+        virtualInput.passJustReleased = false;
+      }
+    }
+
     if (
       (virtualInput.passHeld || virtualInput.lobPassHeld || virtualInput.shootHeld || virtualInput.crossHeld) &&
       !chargeRef.current.active
@@ -2985,6 +3074,9 @@ export const MatchEngine: React.FC = () => {
         ctrl.slideTimer = SLIDE_DURATION;
       } else {
         chargeRef.current = { active: true, type, power: 0.08 };
+        if (type === 'shoot') {
+          fakeShotWindowRef.current = 0.3;
+        }
       }
     }
 
@@ -3101,14 +3193,27 @@ export const MatchEngine: React.FC = () => {
         [shootIdx, 'shoot'],
         [lobIdx, 'lob_pass'],
       ];
-      for (const [bIdx, kType] of btnMap) {
-        if (justPressed(bIdx) && !chargeRef.current.active) {
-          chargeRef.current = { active: true, type: kType, power: 0.1 };
-        }
-        if (justReleased(bIdx) && chargeRef.current.active && chargeRef.current.type === kType) {
-          if (p) executeKick(p, kType, chargeRef.current.power);
-          chargeRef.current.active = false;
-          store.setKickPower(0);
+      if (
+        p &&
+        justPressed(passIdx) &&
+        ((chargeRef.current.active && chargeRef.current.type === 'shoot') ||
+          fakeShotWindowRef.current > 0) &&
+        performCutDribble(p)
+      ) {
+        // Corte executado via Gamepad (Quadrado -> X)
+      } else {
+        for (const [bIdx, kType] of btnMap) {
+          if (justPressed(bIdx) && !chargeRef.current.active) {
+            chargeRef.current = { active: true, type: kType, power: 0.1 };
+            if (kType === 'shoot') {
+              fakeShotWindowRef.current = 0.3;
+            }
+          }
+          if (justReleased(bIdx) && chargeRef.current.active && chargeRef.current.type === kType) {
+            if (p) executeKick(p, kType, chargeRef.current.power);
+            chargeRef.current.active = false;
+            store.setKickPower(0);
+          }
         }
       }
       gpPrevRef.current.buttons = gp.buttons.map((b) => Boolean(b?.pressed));
@@ -3977,17 +4082,28 @@ export const MatchEngine: React.FC = () => {
       !trainingAttemptStartedRef.current &&
       (activeDrill === 'free_kick' || activeDrill === 'corner' || activeDrill === 'penalty');
 
+    let dribbleRollDx = 0;
+    let dribbleRollDz = 0;
+
     if (holdSetPieceBall) {
       ballVel.current.set(0, 0, 0);
       ballSpinRef.current = 0;
     } else if (activeDribbler) {
-      const footX = activeDribbler.pos.x + Math.sin(activeDribbler.rotY) * 0.68;
-      const footZ = activeDribbler.pos.z + Math.cos(activeDribbler.rotY) * 0.68;
+      const prevBallX = ballPos.current.x;
+      const prevBallZ = ballPos.current.z;
+      const dribbleSpeed = Math.hypot(activeDribbler.vel.x, activeDribbler.vel.z);
+      const leadDist = dribbleSpeed > 0.35 ? 0.72 + Math.min(0.28, dribbleSpeed * 0.032) : 0.68;
+      const footX = activeDribbler.pos.x + Math.sin(activeDribbler.rotY) * leadDist;
+      const footZ = activeDribbler.pos.z + Math.cos(activeDribbler.rotY) * leadDist;
       ballPos.current.x = THREE.MathUtils.lerp(ballPos.current.x, footX, 0.55);
       ballPos.current.z = THREE.MathUtils.lerp(ballPos.current.z, footZ, 0.55);
       ballPos.current.y = BALL_RADIUS;
       ballVel.current.set(0, 0, 0);
       ballSpinRef.current = 0;
+      if (dribbleSpeed > 0.25) {
+        dribbleRollDx = ballPos.current.x - prevBallX;
+        dribbleRollDz = ballPos.current.z - prevBallZ;
+      }
     } else {
       _ballVec3.x = ballPos.current.x;
       _ballVec3.y = ballPos.current.y;
@@ -4207,8 +4323,13 @@ export const MatchEngine: React.FC = () => {
 
     if (ballRef.current) {
       ballRef.current.position.copy(ballPos.current);
-      ballRef.current.rotation.x += ballVel.current.z * dt * 1.5;
-      ballRef.current.rotation.z -= ballVel.current.x * dt * 1.5;
+      if (activeDribbler) {
+        ballRef.current.rotation.x += dribbleRollDz / BALL_RADIUS;
+        ballRef.current.rotation.z -= dribbleRollDx / BALL_RADIUS;
+      } else {
+        ballRef.current.rotation.x += ballVel.current.z * dt * 1.5;
+        ballRef.current.rotation.z -= ballVel.current.x * dt * 1.5;
+      }
     }
 
     // Radar at ~15Hz
@@ -4321,6 +4442,8 @@ export const MatchEngine: React.FC = () => {
                 socks: kitObj.socks,
                 skinTone: p.data.skinTone,
                 hairColor: p.data.hairColor,
+                crest: isHome ? homeTeam.crest : awayTeam.crest,
+                teamShortName: isHome ? homeTeam.shortName : awayTeam.shortName,
               }}
               pattern={p.isGK ? 'solid' : kitObj.pattern}
               animStateRef={p.animState}

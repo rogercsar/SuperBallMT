@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, ArrowLeft, Play } from 'lucide-react';
 import { getTeamById } from '../data/teams';
-import { KitPreview3D } from '../components/KitPreview3D';
 import { TeamCrest } from '../components/TeamCrest';
 import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
@@ -104,9 +103,7 @@ export const KitSelectScreen: React.FC = () => {
           </span>
         </div>
 
-        <div style={{ width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-          <KitPreview3D kit={kit} />
-        </div>
+        <div style={{ width: '100%', flex: 1, minHeight: 0 }} />
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(6px, 1.5vw, 12px)', flexShrink: 0 }}>
           <button
@@ -150,9 +147,15 @@ export const KitSelectScreen: React.FC = () => {
 
   return (
     <div
-      className="ui-backdrop"
       style={{
+        position: 'fixed',
+        inset: 0,
         zIndex: 25,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        background:
+          'linear-gradient(to bottom, rgba(7,24,15,0.78) 0%, rgba(7,24,15,0.08) 22%, rgba(7,24,15,0.08) 72%, rgba(7,24,15,0.85) 100%)',
         padding: 'clamp(8px, 2dvh, 18px) clamp(12px, 3vw, 28px)',
         gap: 'clamp(4px, 1dvh, 8px)',
       }}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import type { CrestData } from '../data/teams';
 
 export type CharacterAssetRole = 'player' | 'goalkeeper' | 'referee';
 
@@ -118,6 +119,94 @@ export interface KitColors {
   socks: string;
   skinTone?: string;
   hairColor?: string;
+  crest?: CrestData;
+  teamShortName?: string;
+}
+
+const crestTextureCache = new Map<string, THREE.CanvasTexture>();
+
+function getCrestTexture(crest: CrestData, shortName?: string): THREE.CanvasTexture {
+  const key = `${crest.shape}-${crest.primary}-${crest.secondary}-${crest.accent}-${crest.pattern}-${shortName || ''}`;
+  const cached = crestTextureCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.save();
+  ctx.beginPath();
+  if (crest.shape === 'circle') {
+    ctx.arc(64, 64, 54, 0, Math.PI * 2);
+  } else if (crest.shape === 'diamond') {
+    ctx.moveTo(64, 8);
+    ctx.lineTo(118, 64);
+    ctx.lineTo(64, 120);
+    ctx.lineTo(10, 64);
+    ctx.closePath();
+  } else if (crest.shape === 'banner') {
+    ctx.moveTo(16, 12);
+    ctx.lineTo(112, 12);
+    ctx.lineTo(112, 92);
+    ctx.lineTo(64, 118);
+    ctx.lineTo(16, 92);
+    ctx.closePath();
+  } else {
+    // shield
+    ctx.moveTo(16, 12);
+    ctx.lineTo(112, 12);
+    ctx.lineTo(112, 68);
+    ctx.quadraticCurveTo(112, 104, 64, 120);
+    ctx.quadraticCurveTo(16, 104, 16, 68);
+    ctx.closePath();
+  }
+  ctx.clip();
+
+  ctx.fillStyle = crest.primary;
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.fillStyle = crest.secondary;
+  if (crest.pattern === 'stripes') {
+    for (let x = 16; x < 128; x += 28) {
+      ctx.fillRect(x, 0, 14, 128);
+    }
+  } else if (crest.pattern === 'halves') {
+    ctx.fillRect(64, 0, 64, 128);
+  } else if (crest.pattern === 'sash') {
+    ctx.beginPath();
+    ctx.moveTo(0, 100);
+    ctx.lineTo(100, 0);
+    ctx.lineTo(128, 28);
+    ctx.lineTo(28, 128);
+    ctx.closePath();
+    ctx.fill();
+  } else if (crest.pattern === 'cross') {
+    ctx.fillRect(52, 0, 24, 128);
+    ctx.fillRect(0, 48, 128, 24);
+  }
+  ctx.restore();
+
+  // Borda externa do brasão
+  ctx.strokeStyle = crest.accent;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  if (shortName) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(22, 48, 84, 30);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px "Russo One", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(shortName.slice(0, 3).toUpperCase(), 64, 64);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  crestTextureCache.set(key, tex);
+  return tex;
 }
 
 /**
@@ -255,6 +344,23 @@ export function attachUniformGLBToMannequin(
     jerseyClone.position.set(0, -0.05, 0);
     jerseyClone.scale.set(0.76, 0.70, 1.12);
     spine.add(jerseyClone);
+  }
+
+  // 1a. Brasão do time no peito esquerdo
+  if (spine && kit.crest) {
+    const crestTex = getCrestTexture(kit.crest, kit.teamShortName);
+    const crestGeom = new THREE.PlaneGeometry(0.085, 0.085);
+    const crestMat = new THREE.MeshStandardMaterial({
+      map: crestTex,
+      transparent: true,
+      alphaTest: 0.15,
+      roughness: 0.4,
+    });
+    disposableGeoms.push(crestGeom);
+    disposableMats.push(crestMat);
+    const crestMesh = new THREE.Mesh(crestGeom, crestMat);
+    crestMesh.position.set(0.08, 0.25, 0.135);
+    spine.add(crestMesh);
   }
 
   // 1b. Mangas curtas alinhadas ao eixo X dos ossos LeftArm (+X) e RightArm (-X)

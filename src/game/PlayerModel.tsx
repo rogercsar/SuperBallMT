@@ -121,7 +121,7 @@ const NameTagSprite: React.FC<{
   );
 
   return (
-    <sprite position={[0, 2.15, 0]} scale={[1.65, 0.29, 1]}>
+    <sprite position={[0, 2.38, 0]} scale={[1.65, 0.29, 1]}>
       <spriteMaterial map={texture} transparent depthTest={false} />
     </sprite>
   );
@@ -597,7 +597,7 @@ export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
     playerName,
     playerNumber,
     ringColor = '#e8b84b',
-    scale = 1,
+    scale = 1.14,
   } = props;
 
   const hasGLTF = useModelAvailability(role);
@@ -648,7 +648,7 @@ export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
             />
           </mesh>
           {isControlled && (
-            <mesh position={[0, 2.82, 0]} rotation={[Math.PI, 0, 0]}>
+            <mesh position={[0, 3.05, 0]} rotation={[Math.PI, 0, 0]}>
               <coneGeometry args={[0.14, 0.26, 4]} />
               <meshBasicMaterial color={ringColor} />
             </mesh>

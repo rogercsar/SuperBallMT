@@ -54,6 +54,7 @@ export interface GameOptions {
   maxSubstitutions: 3 | 5 | 99;
   turfType: TurfType;
   selectedStadium: string;
+  selectedBallId: string;
   matchFormat: MatchFormat;
   difficulty: DifficultyLevel;
   p1Scheme: 'wasd' | 'arrows';
@@ -139,6 +140,7 @@ const DEFAULT_OPTIONS: GameOptions = {
   maxSubstitutions: 5,
   turfType: 'classic',
   selectedStadium: 'Arena Pantanal Raiz',
+  selectedBallId: 'default',
   matchFormat: 'single',
   difficulty: 'profissional',
   p1Scheme: 'wasd',
