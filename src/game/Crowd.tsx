@@ -140,7 +140,11 @@ const CrowdModelBatch: React.FC<{
         (isCelebratingGoal ? 1.0 : 0.45 + wave * 0.75);
 
       dummy.position.set(s.x, s.y + jump, s.z);
-      dummy.rotation.set(0, s.rotY, 0);
+      dummy.rotation.set(
+        isCelebratingGoal ? Math.sin(t * 6 + s.phase) * 0.12 : 0,
+        s.rotY + Math.sin(t * 1.5 + s.phase) * 0.08,
+        isPossessing || isCelebratingGoal ? Math.sin(t * 3.5 + s.phase) * 0.06 : 0
+      );
       dummy.scale.setScalar(s.scale);
       dummy.updateMatrix();
 
@@ -189,8 +193,8 @@ const CrowdContent: React.FC = () => {
   const awayColor = awayTeam.kits[awayKitIndex]?.shirt ?? awayTeam.kits[0].shirt;
 
   const activeModels = useMemo(() => {
-    if (graphicsQuality === 'low') return [];
-    if (graphicsQuality === 'medium') return PEOPLE_MODELS.slice(0, 4);
+    if (graphicsQuality === 'low') return PEOPLE_MODELS.slice(0, 2);
+    if (graphicsQuality === 'medium') return PEOPLE_MODELS.slice(0, 6);
     return PEOPLE_MODELS;
   }, [graphicsQuality]);
 
@@ -204,7 +208,7 @@ const CrowdContent: React.FC = () => {
     let counter = 0;
 
     const maxRows = graphicsQuality === 'low' ? 2 : graphicsQuality === 'medium' ? 3 : 4;
-    const step = graphicsQuality === 'low' ? 3.8 : graphicsQuality === 'medium' ? 2.4 : 1.65;
+    const step = graphicsQuality === 'low' ? 4.2 : graphicsQuality === 'medium' ? 2.0 : 1.55;
 
     const pushSpectator = (
       x: number,

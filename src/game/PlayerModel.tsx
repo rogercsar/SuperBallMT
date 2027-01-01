@@ -20,6 +20,7 @@ export interface PlayerAnimState {
   speedRatio: number;
   isKicking: boolean;
   kickFoot?: 'left' | 'right';
+  isShortPass?: boolean;
   aerialType?: 'volley' | 'bicycle' | null;
   isThrowIn?: boolean;
   kickProgress?: number;
@@ -304,14 +305,19 @@ const GLTFCharacter: React.FC<{
     else if (isHeading && !prevTr.head) triggerOneShot = 'HeaderJump';
     else if (isKicking && !prevTr.kick) {
       const aType = animStateRef?.current.aerialType;
+      const isPassAnim = Boolean(animStateRef?.current.isShortPass);
       triggerOneShot =
         aType === 'bicycle'
           ? 'BicycleKick'
           : aType === 'volley'
             ? 'VolleyKick'
-            : animStateRef?.current.kickFoot === 'left'
-              ? 'KickShot_Left'
-              : 'KickShot_Right';
+            : isPassAnim
+              ? animStateRef?.current.kickFoot === 'left'
+                ? 'QuickPass_Left'
+                : 'QuickPass_Right'
+              : animStateRef?.current.kickFoot === 'left'
+                ? 'KickShot_Left'
+                : 'KickShot_Right';
     } else if (isDribbling && !prevTr.dribble) triggerOneShot = 'DribbleFeint';
 
     prevTr.kick = isKicking;

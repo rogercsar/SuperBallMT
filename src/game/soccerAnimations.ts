@@ -681,8 +681,77 @@ export function createBicycleKickClip(
   );
 }
 
+export function createQuickPassClip(
+  restPose: BonePoseMap,
+  foot: LimbSide = 'right',
+  unitScale = 1
+): THREE.AnimationClip {
+  const dir = foot === 'right' ? 1 : -1;
+  const clipName = `QuickPass_${foot === 'right' ? 'Right' : 'Left'}`;
+
+  return buildClipFromKeyframes(
+    clipName,
+    [
+      {
+        time: 0.0,
+        hipsPosOffset: [0, 0, 0],
+        rotations: {
+          LeftArm: [8, 0, -66],
+          RightArm: [8, 0, 66],
+          LeftForeArm: [0, -18, 0],
+          RightForeArm: [0, 18, 0],
+        },
+      },
+      {
+        time: 0.14,
+        hipsPosOffset: [0, -0.02, 0],
+        rotations: {
+          Hips: [-3, -dir * 8, 0],
+          Spine1: [4, dir * 6, 0],
+          LeftUpLeg: foot === 'right' ? [-10, 0, -4] : [18, 0, -6],
+          LeftLeg: foot === 'right' ? [16, 0, 0] : [35, 0, 0],
+          RightUpLeg: foot === 'left' ? [-10, 0, 4] : [18, 0, 6],
+          RightLeg: foot === 'left' ? [16, 0, 0] : [35, 0, 0],
+          LeftArm: [-8, 0, -64],
+          RightArm: [12, 0, 64],
+          LeftForeArm: [0, -20, 0],
+          RightForeArm: [0, 20, 0],
+        },
+      },
+      {
+        time: 0.28,
+        hipsPosOffset: [0, -0.01, 0.04],
+        rotations: {
+          Hips: [4, dir * 10, 0],
+          Spine1: [-3, -dir * 8, 0],
+          LeftUpLeg: foot === 'left' ? [-32, 12, -4] : [-8, 0, -4],
+          LeftLeg: foot === 'left' ? [18, 0, 0] : [12, 0, 0],
+          RightUpLeg: foot === 'right' ? [-32, -12, 4] : [-8, 0, 4],
+          RightLeg: foot === 'right' ? [18, 0, 0] : [12, 0, 0],
+          LeftArm: [14, 0, -64],
+          RightArm: [-8, 0, 64],
+          LeftForeArm: [0, -20, 0],
+          RightForeArm: [0, 20, 0],
+        },
+      },
+      {
+        time: 0.42,
+        hipsPosOffset: [0, 0, 0],
+        rotations: {
+          LeftArm: [8, 0, -66],
+          RightArm: [8, 0, 66],
+          LeftForeArm: [0, -18, 0],
+          RightForeArm: [0, 18, 0],
+        },
+      },
+    ],
+    restPose,
+    unitScale
+  );
+}
+
 /**
- * Generates all 19 soccer & goalkeeper AnimationClips compatible with Mixamo skeletons.
+ * Generates all 21 soccer & goalkeeper AnimationClips compatible with Mixamo skeletons.
  */
 export function createSoccerAnimationClips(modelScene: THREE.Object3D): THREE.AnimationClip[] {
   const restPose = captureRestPose(modelScene);
@@ -694,6 +763,8 @@ export function createSoccerAnimationClips(modelScene: THREE.Object3D): THREE.An
     createFallDownClip(restPose, unitScale),
     createKickShotClip(restPose, 'right', unitScale),
     createKickShotClip(restPose, 'left', unitScale),
+    createQuickPassClip(restPose, 'right', unitScale),
+    createQuickPassClip(restPose, 'left', unitScale),
     createVolleyKickClip(restPose, unitScale),
     createBicycleKickClip(restPose, unitScale),
     createGoalkeeperDiveClip(restPose, 'right', 'high', unitScale),

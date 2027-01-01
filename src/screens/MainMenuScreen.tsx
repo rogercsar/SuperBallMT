@@ -124,8 +124,8 @@ export const MainMenuScreen: React.FC = () => {
           src="/images/logo.png"
           alt="Superball MT"
           style={{
-            width: 'min(44vw, 240px)',
-            height: 'clamp(48px, 14dvh, 100px)',
+            width: 'min(68vw, 460px)',
+            height: 'clamp(110px, 28dvh, 210px)',
             objectFit: 'contain',
           }}
         />

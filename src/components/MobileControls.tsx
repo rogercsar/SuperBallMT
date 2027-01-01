@@ -125,8 +125,8 @@ export const MobileControls: React.FC = () => {
         }}
         style={{
           position: 'absolute',
-          bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
-          left: 'calc(18px + env(safe-area-inset-left, 0px))',
+          bottom: 'calc(34px + env(safe-area-inset-bottom, 0px))',
+          left: 'calc(48px + env(safe-area-inset-left, 0px))',
           width: STICK_RADIUS * 2 + 12,
           height: STICK_RADIUS * 2 + 12,
           borderRadius: '50%',
@@ -170,8 +170,8 @@ export const MobileControls: React.FC = () => {
       <div
         style={{
           position: 'absolute',
-          bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
-          right: 'calc(18px + env(safe-area-inset-right, 0px))',
+          bottom: 'calc(34px + env(safe-area-inset-bottom, 0px))',
+          right: 'calc(48px + env(safe-area-inset-right, 0px))',
           width: 158,
           height: 158,
           pointerEvents: 'auto',

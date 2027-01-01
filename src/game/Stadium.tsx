@@ -166,6 +166,11 @@ export const Stadium: React.FC = () => {
       {/* East & West Grandstands */}
       {[-1, 1].map((side) => (
         <group key={`stand-ew-${side}`}>
+          {/* Mureta frontal de separação */}
+          <mesh position={[side * (HALF_W + 9.0), 0.7, 0]} receiveShadow>
+            <boxGeometry args={[0.35, 1.4, PITCH_LENGTH + 14]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
+          </mesh>
           {[0, 1, 2, 3].map((tier) => (
             <mesh
               key={tier}
@@ -179,12 +184,48 @@ export const Stadium: React.FC = () => {
               />
             </mesh>
           ))}
+          {/* Escadarias de acesso na arquibancada */}
+          {[-34, 0, 34].map((sz) => (
+            <mesh
+              key={`stair-${side}-${sz}`}
+              position={[side * (HALF_W + 13.6), 4.8, sz]}
+              rotation={[0, 0, side * 0.56]}
+            >
+              <boxGeometry args={[9.4, 0.2, 1.6]} />
+              <meshStandardMaterial color="#e8b84b" roughness={0.8} />
+            </mesh>
+          ))}
+          {/* Cobertura metálica + pilares apenas na arquibancada Leste (oposta à câmera TV) */}
+          {side === 1 && (
+            <>
+              <mesh
+                position={[side * (HALF_W + 14.5), 15.2, 0]}
+                rotation={[0, 0, side * -0.14]}
+              >
+                <boxGeometry args={[10.5, 0.35, PITCH_LENGTH + 14]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.55} roughness={0.45} />
+              </mesh>
+              {[-42, -14, 14, 42].map((pz) => (
+                <mesh
+                  key={`pillar-${side}-${pz}`}
+                  position={[side * (HALF_W + 18.8), 7.6, pz]}
+                >
+                  <cylinderGeometry args={[0.25, 0.3, 15.2, 8]} />
+                  <meshStandardMaterial color={theme.towerColor} metalness={0.5} roughness={0.45} />
+                </mesh>
+              ))}
+            </>
+          )}
         </group>
       ))}
 
       {/* North & South Grandstands */}
       {[-1, 1].map((end) => (
         <group key={`stand-ns-${end}`}>
+          <mesh position={[0, 0.7, end * (HALF_L + 9.0)]} receiveShadow>
+            <boxGeometry args={[PITCH_WIDTH + 14, 1.4, 0.35]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
+          </mesh>
           {[0, 1, 2, 3].map((tier) => (
             <mesh
               key={tier}

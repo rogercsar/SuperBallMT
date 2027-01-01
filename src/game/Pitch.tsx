@@ -254,20 +254,24 @@ const GLTFGoal: React.FC<{
     if (goalNetRipple.timer > 0) {
       goalNetRipple.timer = Math.max(0, goalNetRipple.timer - Math.min(delta, 0.05));
       const elapsed = 0.75 - goalNetRipple.timer;
-      const wave = Math.sin(elapsed * 26) * Math.exp(-elapsed * 4.5) * 0.14;
+      const wave = Math.sin(elapsed * 26) * Math.exp(-elapsed * 4.5) * 0.16;
       for (const m of netMeshes) {
-        m.scale.z = 1 + Math.abs(wave) * 1.1;
+        m.scale.z = 1 + Math.abs(wave) * 1.2;
         m.position.z = wave;
       }
-      if (groupRef.current && netMeshes.length === 0) {
-        groupRef.current.rotation.x = wave * 0.18;
+      if (groupRef.current) {
+        groupRef.current.position.z = zPos + wave * 0.35;
+        groupRef.current.rotation.x = wave * 0.14;
       }
     } else {
       for (const m of netMeshes) {
         m.scale.z = 1;
         m.position.z = 0;
       }
-      if (groupRef.current) groupRef.current.rotation.x = 0;
+      if (groupRef.current) {
+        groupRef.current.position.z = zPos;
+        groupRef.current.rotation.x = 0;
+      }
     }
   });
 

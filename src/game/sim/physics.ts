@@ -201,13 +201,14 @@ export function resolveGoalFrameCollision(
           hitNet = true;
           impactSpeed = Math.max(impactSpeed, Math.abs(vel.z));
         }
-        vel.z = -vel.z * 0.2;
-        vel.x *= 0.6;
+        vel.z = -vel.z * 0.14;
+        vel.x *= 0.52;
+        vel.y *= 0.45;
       }
       if (Math.abs(pos.x) > GOAL_HALF_W - BALL_RADIUS) {
         pos.x = Math.sign(pos.x) * (GOAL_HALF_W - BALL_RADIUS);
         if (Math.abs(vel.x) > 0.5) hitNet = true;
-        vel.x = -vel.x * 0.25;
+        vel.x = -vel.x * 0.18;
       }
       if (pos.y > GOAL_HEIGHT - BALL_RADIUS) {
         pos.y = GOAL_HEIGHT - BALL_RADIUS;
