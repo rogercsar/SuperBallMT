@@ -57,7 +57,7 @@ export function extractHeadAndSkinFromPersonGLB(
 
   const skinColor = new THREE.Color('#d99b72');
   const headGroup = new THREE.Group();
-  const minY = headWorldPos.y - 0.04;
+  const minY = headWorldPos.y - 0.075;
   const vA = new THREE.Vector3();
   const vB = new THREE.Vector3();
   const vC = new THREE.Vector3();
@@ -727,7 +727,21 @@ export function attachUniformGLBToMannequin(
   const head = mannequinScene.getObjectByName('Head');
   if (head) {
     if (headAsset && headAsset.headGroup.children.length > 0) {
+      const neckGeom = new THREE.CylinderGeometry(0.048, 0.058, 0.14, 12);
+      const neckMat = new THREE.MeshStandardMaterial({
+        color: headAsset.skinColor,
+        roughness: 0.62,
+      });
+      disposableGeoms.push(neckGeom);
+      disposableMats.push(neckMat);
+      const neckMesh = new THREE.Mesh(neckGeom, neckMat);
+      neckMesh.position.set(0, -0.008, -0.005);
+      neckMesh.castShadow = true;
+      neckMesh.receiveShadow = true;
+      head.add(neckMesh);
+
       const headClone = headAsset.headGroup.clone(true);
+      headClone.position.y = 0.068;
       head.add(headClone);
     } else {
       const eyeGeom = new THREE.SphereGeometry(0.016, 8, 8);
@@ -799,14 +813,65 @@ export function attachUniformGLBToMannequin(
     }
   }
 
-  // 2. Short GLB no osso Hips
-  const hips = mannequinScene.getObjectByName('Hips');
+  // 2. Short GLB com skinning nos ossos Hips, LeftUpLeg e RightUpLeg para acompanhar as pernas
+  const hips = mannequinScene.getObjectByName('Hips') as THREE.Bone | undefined;
+  const leftUpLeg = mannequinScene.getObjectByName('LeftUpLeg') as THREE.Bone | undefined;
+  const rightUpLeg = mannequinScene.getObjectByName('RightUpLeg') as THREE.Bone | undefined;
   if (hips && shortsScene) {
     const shortsClone = shortsScene.clone(true);
     recolorUniformScene(shortsClone, kit, disposableMats);
     shortsClone.position.set(0, -0.31, 0.008);
     shortsClone.scale.set(1.04, 0.98, 1.1);
-    hips.add(shortsClone);
+    shortsClone.updateMatrixWorld(true);
+    mannequinScene.updateMatrixWorld(true);
+
+    if (leftUpLeg && rightUpLeg) {
+      const leftSign = leftUpLeg.position.x < 0 ? -1 : 1;
+      const shortsSkeleton = new THREE.Skeleton([hips, leftUpLeg, rightUpLeg]);
+      const bindMat = hips.matrixWorld.clone();
+
+      shortsClone.traverse((obj) => {
+        if (!(obj as THREE.Mesh).isMesh) return;
+        const m = obj as THREE.Mesh;
+        const g = m.geometry.clone();
+        g.applyMatrix4(m.matrixWorld);
+        g.computeBoundingBox();
+        const box = g.boundingBox;
+        const posAttr = g.getAttribute('position');
+        if (box && posAttr) {
+          const crotchY = box.min.y + (box.max.y - box.min.y) * 0.56;
+          const vCount = posAttr.count;
+          const skinIndices = new Uint16Array(vCount * 4);
+          const skinWeights = new Float32Array(vCount * 4);
+          for (let i = 0; i < vCount; i++) {
+            const vx = posAttr.getX(i);
+            const vy = posAttr.getY(i);
+            if (vy >= crotchY + 0.03) {
+              skinIndices[i * 4] = 0;
+              skinWeights[i * 4] = 1;
+            } else {
+              const legBlend = Math.min(1, (crotchY + 0.03 - vy) / 0.06);
+              const legIdx = vx * leftSign >= 0 ? 1 : 2;
+              skinIndices[i * 4] = 0;
+              skinIndices[i * 4 + 1] = legIdx;
+              skinWeights[i * 4] = 1 - legBlend;
+              skinWeights[i * 4 + 1] = legBlend;
+            }
+          }
+          g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+          g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+        }
+        disposableGeoms.push(g);
+        const skinnedShorts = new THREE.SkinnedMesh(g, m.material);
+        skinnedShorts.castShadow = true;
+        skinnedShorts.receiveShadow = true;
+        skinnedShorts.frustumCulled = false;
+        hips.add(skinnedShorts);
+        skinnedShorts.bind(shortsSkeleton, bindMat);
+      });
+    } else {
+      hips.add(shortsClone);
+    }
   }
 
   // 3. Meiões (LeftLeg / RightLeg)

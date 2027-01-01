@@ -20,6 +20,7 @@ export interface PlayerAnimState {
   speedRatio: number;
   isKicking: boolean;
   kickFoot?: 'left' | 'right';
+  kickPower?: number;
   isShortPass?: boolean;
   aerialType?: 'volley' | 'bicycle' | null;
   isThrowIn?: boolean;
@@ -35,6 +36,7 @@ export interface PlayerAnimState {
   gkDiveHeight?: 'high' | 'low';
   gkIsGettingUp?: boolean;
   gkDistributeStyle?: 'overarm' | 'underarm' | 'punt' | null;
+  celebrateMode?: 'jump' | 'dance' | null;
 }
 
 export function getSlideBlend(progress: number): number {
@@ -201,6 +203,7 @@ const GLTFCharacter: React.FC<{
 
   const { actions, names } = useAnimations(allClips, animGroupRef);
   const oneShotRef = useRef<string | null>(null);
+  const oneShotTimeRef = useRef<number>(0);
   const prevTriggersRef = useRef({
     kick: false,
     head: false,
@@ -337,20 +340,37 @@ const GLTFCharacter: React.FC<{
       nextAct.clampWhenFinished =
         triggerOneShot === 'FallDown' || triggerOneShot.startsWith('GoalkeeperDive_');
       nextAct.enabled = true;
+      const kp = animStateRef?.current.kickPower ?? 0.6;
+      nextAct.timeScale =
+        triggerOneShot.startsWith('KickShot_')
+          ? kp < 0.4
+            ? 0.92
+            : kp >= 0.7
+              ? 1.18
+              : 1.04
+          : 1;
       nextAct.setEffectiveWeight(1);
-      nextAct.fadeIn(0.08).play();
+      nextAct.fadeIn(0.05).play();
       oneShotRef.current = triggerOneShot;
+      oneShotTimeRef.current = 0;
     }
 
     if (oneShotRef.current) {
+      oneShotTimeRef.current += delta;
       const activeOneShot = actions[oneShotRef.current];
       const isDive = oneShotRef.current.startsWith('GoalkeeperDive_');
+      const isKickOrPass =
+        oneShotRef.current.startsWith('KickShot_') ||
+        oneShotRef.current.startsWith('QuickPass_') ||
+        oneShotRef.current === 'VolleyKick' ||
+        oneShotRef.current === 'BicycleKick';
       const finishedFall = oneShotRef.current === 'FallDown' && !isFalling;
       const finishedDive = isDive && !gkIsDiving;
+      const finishedKickTimeout = isKickOrPass && oneShotTimeRef.current >= 0.55;
       const finishedOther =
         oneShotRef.current !== 'FallDown' &&
         !isDive &&
-        (!activeOneShot || !activeOneShot.isRunning());
+        (!activeOneShot || !activeOneShot.isRunning() || finishedKickTimeout);
       if (finishedFall && actions['GetUpFromDive_Right']) {
         const getUp = actions['GetUpFromDive_Right']!;
         activeOneShot?.fadeOut(0.1);
@@ -361,9 +381,11 @@ const GLTFCharacter: React.FC<{
         getUp.setEffectiveWeight(1);
         getUp.fadeIn(0.12).play();
         oneShotRef.current = 'GetUpFromDive_Right';
+        oneShotTimeRef.current = 0;
       } else if (finishedFall || finishedDive || finishedOther) {
-        activeOneShot?.fadeOut(0.14);
+        activeOneShot?.fadeOut(0.12);
         oneShotRef.current = null;
+        oneShotTimeRef.current = 0;
         currentActionRef.current = '';
       }
     }
@@ -409,13 +431,30 @@ const GLTFCharacter: React.FC<{
     const slidePose = getSlideBlend(slideProgress);
     if (rightLegBone && slidePose > 0) rightLegBone.rotation.x -= slidePose * 0.8;
     if (leftLegBone && slidePose > 0) leftLegBone.rotation.x += slidePose * 0.5;
-    if (spineBone && slidePose > 0) spineBone.rotation.x += slidePose * 0.4;
+    if (spineBone && slidePose > 0) spineBone.rotation.x -= slidePose * 0.45;
 
     if (isThrowIn && armBones.length > 0) {
       for (let i = 0; i < armBones.length; i++) {
         const { bone, side } = armBones[i];
         bone.rotation.x = -2.35;
         bone.rotation.z = side === 'left' ? -0.22 : 0.22;
+      }
+    } else if (animStateRef?.current.celebrateMode === 'jump' && armBones.length > 0) {
+      const t = performance.now() * 0.008;
+      for (let i = 0; i < armBones.length; i++) {
+        const { bone, side } = armBones[i];
+        bone.rotation.x = -2.1 + Math.sin(t) * 0.35;
+        bone.rotation.z = side === 'left' ? -0.35 : 0.35;
+      }
+    } else if (animStateRef?.current.celebrateMode === 'dance' && armBones.length > 0) {
+      const t = performance.now() * 0.01;
+      for (let i = 0; i < armBones.length; i++) {
+        const { bone, side } = armBones[i];
+        bone.rotation.x = -1.1 + (side === 'left' ? Math.sin(t) : -Math.sin(t)) * 0.65;
+        bone.rotation.z = (side === 'left' ? -0.45 : 0.45) + Math.cos(t) * 0.25;
+      }
+      if (spineBone) {
+        spineBone.rotation.z = Math.sin(t) * 0.16;
       }
     } else if (slidePose > 0) {
       for (let i = 0; i < armBones.length; i++) {
@@ -467,7 +506,41 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
     const kicking = animStateRef ? animStateRef.current.isKicking : isKicking;
     const throwing = animStateRef ? Boolean(animStateRef.current.isThrowIn) : false;
     const kickProgress = Math.max(0, Math.min(1, animStateRef?.current.kickProgress ?? 0.5));
-    const kickPose = kicking ? Math.sin(kickProgress * Math.PI) : 0;
+    const kickPower = animStateRef?.current.kickPower ?? 0.6;
+    const powerScale = 0.72 + kickPower * 0.48;
+    // 4-phase biomechanical kick curve: WIND_UP (0..0.3), STRIKE (0.3..0.5), FOLLOW_THROUGH (0.5..0.8), RECOVERY (0.8..1.0)
+    let kickLegAngle = 0;
+    let kickTorsoPitch = 0;
+    let kickArmSwing = 0;
+    let kickSupportLift = 0;
+    if (kicking) {
+      if (kickProgress < 0.3) {
+        const u = kickProgress / 0.3;
+        const ease = u * u * (3 - 2 * u);
+        kickLegAngle = 0.62 * powerScale * ease;
+        kickTorsoPitch = -0.14 * ease;
+        kickArmSwing = 0.38 * ease;
+      } else if (kickProgress < 0.5) {
+        const u = (kickProgress - 0.3) / 0.2;
+        const easeIn = u * u;
+        kickLegAngle = THREE.MathUtils.lerp(0.62 * powerScale, -0.78 * powerScale, easeIn);
+        kickTorsoPitch = THREE.MathUtils.lerp(-0.14, 0.18 * powerScale, easeIn);
+        kickArmSwing = THREE.MathUtils.lerp(0.38, -0.35, easeIn);
+      } else if (kickProgress < 0.8) {
+        const u = (kickProgress - 0.5) / 0.3;
+        const easeOut = 1 - (1 - u) * (1 - u);
+        kickLegAngle = THREE.MathUtils.lerp(-0.78 * powerScale, -0.98 * powerScale, easeOut);
+        kickTorsoPitch = 0.18 * powerScale;
+        kickArmSwing = -0.35;
+        if (kickPower >= 0.7) kickSupportLift = Math.sin(u * Math.PI) * 0.05;
+      } else {
+        const u = (kickProgress - 0.8) / 0.2;
+        const ease = u * u * (3 - 2 * u);
+        kickLegAngle = THREE.MathUtils.lerp(-0.98 * powerScale, 0, ease);
+        kickTorsoPitch = THREE.MathUtils.lerp(0.18 * powerScale, 0, ease);
+        kickArmSwing = THREE.MathUtils.lerp(-0.35, 0, ease);
+      }
+    }
     const headProgress = Math.max(0, Math.min(1, animStateRef?.current.headProgress ?? 0));
     const headPose = animStateRef?.current.isHeading ? Math.sin(headProgress * Math.PI) : 0;
     const slideProgress = Math.max(0, Math.min(1, animStateRef?.current.slideProgress ?? 0));
@@ -483,17 +556,17 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
     const idleBob = moving ? Math.abs(Math.cos(phaseRef.current)) * 0.04 : Math.sin(phaseRef.current) * 0.012;
 
     if (torsoRef.current) {
-      torsoRef.current.position.y = 1.02 + idleBob;
+      torsoRef.current.position.y = 1.02 + idleBob + kickSupportLift;
       torsoRef.current.rotation.x = throwing
         ? -0.15
         : headPose > 0
           ? -0.22 * headPose
-          : 0.55 * slidePose + (moving ? 0.12 : 0);
+          : 0.55 * slidePose + (moving ? 0.12 : 0) + kickTorsoPitch;
     }
-    if (leftArmRef.current) leftArmRef.current.rotation.x = throwing ? -2.75 : -swing * 0.85 - slidePose * 0.35;
-    if (rightArmRef.current) rightArmRef.current.rotation.x = throwing ? -2.75 : swing * 0.85 - slidePose * 0.35;
-    if (leftLegRef.current) leftLegRef.current.rotation.x = swing + slidePose * 0.55;
-    if (rightLegRef.current) rightLegRef.current.rotation.x = -kickPose * 0.95 - slidePose * 1.0 - swing;
+    if (leftArmRef.current) leftArmRef.current.rotation.x = throwing ? -2.75 : -swing * 0.85 - slidePose * 0.35 - kickArmSwing;
+    if (rightArmRef.current) rightArmRef.current.rotation.x = throwing ? -2.75 : swing * 0.85 - slidePose * 0.35 + kickArmSwing;
+    if (leftLegRef.current) leftLegRef.current.rotation.x = swing + slidePose * 0.55 + (kicking ? -0.22 : 0);
+    if (rightLegRef.current) rightLegRef.current.rotation.x = kickLegAngle - slidePose * 1.0 - swing;
   });
 
   return (

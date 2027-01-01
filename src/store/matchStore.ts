@@ -23,6 +23,7 @@ export interface MatchStats {
 }
 
 export type MatchHalf = 1 | 2 | 3 | 4 | 'PEN';
+export type CrowdReactionState = 'IDLE' | 'EXCITED' | 'GOAL_CELEBRATION' | 'NEAR_MISS' | 'WAVE';
 
 export interface PenaltyState {
   home: ('goal' | 'miss')[];
@@ -87,11 +88,23 @@ interface MatchState {
     maxAttempts: number | null;
     status: 'playing' | 'success' | 'failed';
   } | null;
+  crowdReaction: {
+    state: CrowdReactionState;
+    team: 'home' | 'away' | null;
+    dangerLevel: number;
+    until: number;
+  };
 
   resetMatch: () => void;
   addGoal: (team: 'home' | 'away', scorerName: string, teamName: string) => void;
   clearGoalBanner: () => void;
   setEventBanner: (banner: { label: string; teamShort: string; color: string } | null) => void;
+  setCrowdReaction: (
+    state: CrowdReactionState,
+    team?: 'home' | 'away' | null,
+    durationSec?: number,
+    dangerLevel?: number
+  ) => void;
   addShot: (team: 'home' | 'away') => void;
   addFoul: (team: 'home' | 'away') => void;
   addCard: (team: 'home' | 'away', card: 'yellow' | 'red', playerKey?: string) => void;
@@ -155,6 +168,7 @@ export const useMatchStore = create<MatchState>((set) => ({
   stats: initialStats(),
   radarDots: [],
   trainingProgress: null,
+  crowdReaction: { state: 'IDLE', team: null, dangerLevel: 0, until: 0 },
 
   resetMatch: () =>
     set({
@@ -177,6 +191,7 @@ export const useMatchStore = create<MatchState>((set) => ({
       offsideFlagSide: null,
       stats: initialStats(),
       radarDots: [],
+      crowdReaction: { state: 'IDLE', team: null, dangerLevel: 0, until: 0 },
     }),
 
   addGoal: (team, scorerName, teamName) =>
@@ -193,6 +208,15 @@ export const useMatchStore = create<MatchState>((set) => ({
 
   clearGoalBanner: () => set({ goalBanner: null }),
   setEventBanner: (eventBanner) => set({ eventBanner }),
+  setCrowdReaction: (state, team = null, durationSec = 0, dangerLevel = 0) =>
+    set({
+      crowdReaction: {
+        state,
+        team,
+        dangerLevel,
+        until: durationSec > 0 ? performance.now() + durationSec * 1000 : 0,
+      },
+    }),
 
   addShot: (team) =>
     set((state) => ({

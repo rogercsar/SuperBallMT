@@ -4,9 +4,11 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { getTeamById } from '../data/teams';
 import { HALF_L, HALF_W } from './Pitch';
-import { useMatchStore } from '../store/matchStore';
+import { useMatchStore, type CrowdReactionState } from '../store/matchStore';
 import { useGameStore } from '../store/gameStore';
 import { createSeededRng } from './sim/math';
+
+type CrowdSectorTeam = 'home' | 'away' | 'neutral';
 
 interface SpectatorData {
   x: number;
@@ -16,7 +18,9 @@ interface SpectatorData {
   phase: number;
   speed: number;
   scale: number;
-  team: 'home' | 'away';
+  enthusiasm: number;
+  angle: number;
+  team: CrowdSectorTeam;
 }
 
 const PEOPLE_MODELS = [
@@ -38,18 +42,19 @@ const PEOPLE_MODELS = [
 function tintSpectatorMaterial(
   mat: THREE.Material,
   meshName: string,
-  teamColor: THREE.Color
+  teamColor: THREE.Color,
+  isNeutral: boolean
 ): THREE.Material {
   const cloned = mat.clone();
   const std = cloned as THREE.MeshStandardMaterial;
   const label = `${meshName} ${std.name || ''}`.toLowerCase();
 
-  // Preserve skin, hair, eyes, and shoes; tint shirts/jackets/dresses in team colors
+  // Preserve skin, hair, eyes, and shoes; tint shirts/jackets/dresses in team or neutral colors
   const isBodyOrShoe = /skin|face|head|hair|eye|shoe|boot|sneaker|hand|arm|leg|pant|short|jean/i.test(
     label
   );
   if (!isBodyOrShoe && std.color) {
-    std.color.lerp(teamColor, 0.72);
+    std.color.lerp(teamColor, isNeutral ? 0.25 : 0.74);
   }
   return cloned;
 }
@@ -58,8 +63,9 @@ const CrowdModelBatch: React.FC<{
   url: string;
   spectators: SpectatorData[];
   teamColorHex: string;
-  team: 'home' | 'away';
-}> = ({ url, spectators, teamColorHex, team }) => {
+  team: CrowdSectorTeam;
+  isMobile: boolean;
+}> = ({ url, spectators, teamColorHex, team, isMobile }) => {
   const gltf = useGLTF(url);
 
   const { parts, disposableMats } = useMemo(() => {
@@ -70,18 +76,19 @@ const CrowdModelBatch: React.FC<{
     }[] = [];
     const mats: THREE.Material[] = [];
     const teamColor = new THREE.Color(teamColorHex);
+    const isNeutral = team === 'neutral';
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         const tintedMat = Array.isArray(mesh.material)
           ? mesh.material.map((m) => {
-              const c = tintSpectatorMaterial(m, mesh.name, teamColor);
+              const c = tintSpectatorMaterial(m, mesh.name, teamColor, isNeutral);
               mats.push(c);
               return c;
             })
           : (() => {
-              const c = tintSpectatorMaterial(mesh.material, mesh.name, teamColor);
+              const c = tintSpectatorMaterial(mesh.material, mesh.name, teamColor, isNeutral);
               mats.push(c);
               return c;
             })();
@@ -94,7 +101,7 @@ const CrowdModelBatch: React.FC<{
       }
     });
     return { parts: list, disposableMats: mats };
-  }, [gltf.scene, teamColorHex]);
+  }, [gltf.scene, teamColorHex, team]);
 
   useEffect(() => {
     return () => {
@@ -111,40 +118,102 @@ const CrowdModelBatch: React.FC<{
   useFrame(({ clock }, delta) => {
     const screen = useGameStore.getState().screen;
     const isLive = screen === 'MATCH' || screen === 'TRAINING';
-    // Populate once immediately, then throttle updates and freeze while paused/in menus
+    const updateInterval = isMobile ? 0.075 : 0.04;
     if (initializedRef.current) {
       if (!isLive) return;
       accumRef.current += delta;
-      if (accumRef.current < 0.04) return;
+      if (accumRef.current < updateInterval) return;
       accumRef.current = 0;
     }
     initializedRef.current = true;
 
     const t = clock.getElapsedTime();
-    const { goalBanner, ballOwner } = useMatchStore.getState();
+    const { goalBanner, ballOwner, crowdReaction } = useMatchStore.getState();
 
-    const isCelebratingGoal = goalBanner?.active && goalBanner.team === team;
-    const isRivalGoal = goalBanner?.active && goalBanner.team !== team;
+    // Determine effective reaction state without React re-renders
+    const nowMs = performance.now();
+    let reaction: CrowdReactionState = 'IDLE';
+    let reactionTeam: 'home' | 'away' | null = null;
+    let danger = crowdReaction.dangerLevel;
+
+    if (goalBanner?.active) {
+      reaction = 'GOAL_CELEBRATION';
+      reactionTeam = goalBanner.team;
+    } else if (crowdReaction.until === 0 || nowMs < crowdReaction.until) {
+      reaction = crowdReaction.state;
+      reactionTeam = crowdReaction.team;
+    }
+
+    const isCelebrating =
+      reaction === 'GOAL_CELEBRATION' &&
+      (team === reactionTeam || (team === 'neutral' && reactionTeam === 'home'));
+    const isDisappointed =
+      reaction === 'GOAL_CELEBRATION' && reactionTeam !== null && team !== reactionTeam && team !== 'neutral';
+    const isExcited = reaction === 'EXCITED';
+    const isNearMiss = reaction === 'NEAR_MISS';
+    const isWave = reaction === 'WAVE';
     const isPossessing = ballOwner?.team === team;
 
-    const speedMult = isCelebratingGoal ? 3.4 : isRivalGoal ? 0.35 : isPossessing ? 1.35 : 0.85;
-    const jumpAmp = isCelebratingGoal ? 0.52 : isRivalGoal ? 0.015 : isPossessing ? 0.16 : 0.06;
+    const nearMissPulse =
+      isNearMiss && crowdReaction.until > nowMs
+        ? Math.sin(Math.min(1, (crowdReaction.until - nowMs) / 1100) * Math.PI)
+        : 0;
 
     for (let i = 0; i < spectators.length; i++) {
       const s = spectators[i];
-      // Sector wave + individual phase so fans don't jump identically
-      const wave = 0.5 + 0.5 * Math.sin(t * 1.4 + s.x * 0.09 + s.z * 0.09);
-      const jump =
-        Math.max(0, Math.sin(t * s.speed * speedMult + s.phase)) *
-        jumpAmp *
-        (isCelebratingGoal ? 1.0 : 0.45 + wave * 0.75);
+      let liftY = 0;
+      let swayX = 0;
+      let swayZ = 0;
+      let yawOffset = Math.sin(t * 1.3 + s.phase) * 0.07;
 
-      dummy.position.set(s.x, s.y + jump, s.z);
-      dummy.rotation.set(
-        isCelebratingGoal ? Math.sin(t * 6 + s.phase) * 0.12 : 0,
-        s.rotY + Math.sin(t * 1.5 + s.phase) * 0.08,
-        isPossessing || isCelebratingGoal ? Math.sin(t * 3.5 + s.phase) * 0.06 : 0
-      );
+      if (isCelebrating) {
+        // Explosion of high desynchronized jumps and arm/body cheering
+        const jumpFreq = s.speed * 2.6;
+        liftY = Math.max(0, Math.sin(t * jumpFreq + s.phase)) * (0.42 + s.enthusiasm * 0.24);
+        swayX = Math.sin(t * 6.5 + s.phase) * 0.14;
+        swayZ = Math.cos(t * 5.2 + s.phase) * 0.1;
+        yawOffset = Math.sin(t * 3.8 + s.phase) * 0.18;
+      } else if (isDisappointed) {
+        // Rival fans slump slightly and stay mostly still
+        liftY = -0.08;
+        swayX = 0.08;
+        yawOffset = Math.sin(t * 0.7 + s.phase) * 0.03;
+      } else if (isNearMiss) {
+        // Collective startled jump & drop ("Uuuuh!")
+        liftY = nearMissPulse * (0.28 + s.enthusiasm * 0.18) - 0.04;
+        swayX = nearMissPulse * 0.12;
+      } else if (isWave) {
+        // Stadium ola traveling smoothly around perimeter by angle
+        const waveVal = Math.max(0, Math.sin(s.angle * 2 - t * 3.6));
+        liftY = waveVal * waveVal * 0.45;
+        swayX = -waveVal * 0.12;
+      } else if (isExcited) {
+        // Rising tension & frequent cheering as ball approaches goal
+        const baseStand = 0.08 + danger * 0.14;
+        const jump =
+          s.enthusiasm > 0.22
+            ? Math.max(0, Math.sin(t * s.speed * (1.4 + danger * 0.9) + s.phase)) *
+              (0.16 + danger * 0.22)
+            : 0;
+        liftY = baseStand + jump;
+        swayZ = Math.sin(t * (2.8 + danger * 2.2) + s.phase) * (0.08 + danger * 0.08);
+        swayX = Math.cos(t * 2.2 + s.phase) * 0.06;
+        yawOffset = Math.sin(t * 2.0 + s.phase) * 0.14;
+      } else {
+        // IDLE: lively desynchronized stadium sway & rhythmic bounce
+        const sway = Math.sin(t * (1.5 + s.speed * 0.22) + s.phase);
+        swayZ = sway * 0.065;
+        swayX = Math.cos(t * 1.3 + s.phase) * 0.045;
+        yawOffset = Math.sin(t * 1.1 + s.phase) * 0.12;
+        const occasional =
+          s.enthusiasm > 0.48 || isPossessing
+            ? Math.max(0, Math.sin(t * s.speed * 1.05 + s.phase)) * (isPossessing ? 0.14 : 0.085)
+            : Math.max(0, Math.sin(t * 1.8 + s.phase)) * 0.03;
+        liftY = occasional;
+      }
+
+      dummy.position.set(s.x, s.y + liftY, s.z);
+      dummy.rotation.set(swayX, s.rotY + yawOffset, swayZ);
       dummy.scale.setScalar(s.scale);
       dummy.updateMatrix();
 
@@ -182,6 +251,7 @@ const CrowdModelBatch: React.FC<{
 
 const CrowdContent: React.FC = () => {
   const graphicsQuality = useGameStore((s) => s.options.graphicsQuality);
+  const isMobile = useGameStore((s) => s.deviceProfile.isMobile);
   const homeTeamId = useGameStore((s) => s.homeTeamId);
   const awayTeamId = useGameStore((s) => s.awayTeamId);
   const homeKitIndex = useGameStore((s) => s.homeKitIndex);
@@ -191,56 +261,68 @@ const CrowdContent: React.FC = () => {
   const awayTeam = getTeamById(awayTeamId);
   const homeColor = homeTeam.kits[homeKitIndex]?.shirt ?? homeTeam.kits[0].shirt;
   const awayColor = awayTeam.kits[awayKitIndex]?.shirt ?? awayTeam.kits[0].shirt;
+  const neutralColor = '#cbd5e1';
 
   const activeModels = useMemo(() => {
     if (graphicsQuality === 'low') return PEOPLE_MODELS.slice(0, 2);
-    if (graphicsQuality === 'medium') return PEOPLE_MODELS.slice(0, 6);
-    return PEOPLE_MODELS;
-  }, [graphicsQuality]);
+    if (graphicsQuality === 'medium') return PEOPLE_MODELS.slice(0, isMobile ? 4 : 6);
+    return isMobile ? PEOPLE_MODELS.slice(0, 6) : PEOPLE_MODELS;
+  }, [graphicsQuality, isMobile]);
 
-  const { homeBuckets, awayBuckets } = useMemo(() => {
+  const { homeBuckets, awayBuckets, neutralBuckets } = useMemo(() => {
     if (activeModels.length === 0) {
-      return { homeBuckets: [] as SpectatorData[][], awayBuckets: [] as SpectatorData[][] };
+      return {
+        homeBuckets: [] as SpectatorData[][],
+        awayBuckets: [] as SpectatorData[][],
+        neutralBuckets: [] as SpectatorData[][],
+      };
     }
     const rng = createSeededRng(202607);
     const hMap: SpectatorData[][] = activeModels.map(() => []);
     const aMap: SpectatorData[][] = activeModels.map(() => []);
+    const nMap: SpectatorData[][] = activeModels.map(() => []);
     let counter = 0;
 
-    const maxRows = graphicsQuality === 'low' ? 2 : graphicsQuality === 'medium' ? 3 : 4;
-    const step = graphicsQuality === 'low' ? 4.2 : graphicsQuality === 'medium' ? 2.0 : 1.55;
+    const baseRows = graphicsQuality === 'low' ? 2 : graphicsQuality === 'medium' ? 3 : 4;
+    const maxRows = isMobile ? Math.max(1, Math.ceil(baseRows * 0.7)) : baseRows;
+    const baseStep = graphicsQuality === 'low' ? 4.2 : graphicsQuality === 'medium' ? 2.0 : 1.55;
+    const step = isMobile ? baseStep * 1.45 : baseStep;
 
     const pushSpectator = (
       x: number,
       y: number,
       z: number,
       rotY: number,
-      team: 'home' | 'away'
+      sectorTeam: 'home' | 'away'
     ) => {
       const bucketIdx = counter % activeModels.length;
       counter++;
+      const actualTeam: CrowdSectorTeam = rng() < 0.18 ? 'neutral' : sectorTeam;
       const item: SpectatorData = {
         x,
         y,
         z,
         rotY,
         phase: rng() * Math.PI * 2,
-        speed: 2.6 + rng() * 2.2,
-        scale: 0.95 + rng() * 0.12,
-        team,
+        speed: 2.4 + rng() * 2.4,
+        scale: 0.94 + rng() * 0.13,
+        enthusiasm: rng(),
+        angle: Math.atan2(z, x),
+        team: actualTeam,
       };
-      if (team === 'home') hMap[bucketIdx].push(item);
-      else aMap[bucketIdx].push(item);
+      if (actualTeam === 'home') hMap[bucketIdx].push(item);
+      else if (actualTeam === 'away') aMap[bucketIdx].push(item);
+      else nMap[bucketIdx].push(item);
     };
 
-    // East & West stands: North half (z <= 0) cheers Home, South half (z > 0) cheers Away
+    // East & West stands: mostly Home (~75%), visitor corner on South-East/West (z > 22)
     for (const side of [-1, 1]) {
       for (let row = 0; row < maxRows; row++) {
         const x = side * (HALF_W + 10.5 + row * 2.1);
         const y = 1.42 + row * 2.6;
         for (let z = -HALF_L + 3; z <= HALF_L - 3; z += step) {
           if (rng() < 0.04) continue;
-          const team: 'home' | 'away' = z <= 0 ? 'home' : 'away';
+          const team: 'home' | 'away' = z > HALF_L * 0.48 ? 'away' : 'home';
           pushSpectator(
             x + (rng() - 0.5) * 0.35,
             y,
@@ -252,7 +334,7 @@ const CrowdContent: React.FC = () => {
       }
     }
 
-    // North stand (-HALF_L) = Home end, South stand (+HALF_L) = Away end
+    // North stand (-HALF_L) = Home end, South stand (+HALF_L) = Away visitor end
     for (const end of [-1, 1]) {
       const team: 'home' | 'away' = end === -1 ? 'home' : 'away';
       for (let row = 0; row < maxRows; row++) {
@@ -271,8 +353,8 @@ const CrowdContent: React.FC = () => {
       }
     }
 
-    return { homeBuckets: hMap, awayBuckets: aMap };
-  }, [graphicsQuality, activeModels]);
+    return { homeBuckets: hMap, awayBuckets: aMap, neutralBuckets: nMap };
+  }, [graphicsQuality, activeModels, isMobile]);
 
   if (activeModels.length === 0) return null;
 
@@ -285,12 +367,21 @@ const CrowdContent: React.FC = () => {
             spectators={homeBuckets[idx]}
             teamColorHex={homeColor}
             team="home"
+            isMobile={isMobile}
           />
           <CrowdModelBatch
             url={url}
             spectators={awayBuckets[idx]}
             teamColorHex={awayColor}
             team="away"
+            isMobile={isMobile}
+          />
+          <CrowdModelBatch
+            url={url}
+            spectators={neutralBuckets[idx]}
+            teamColorHex={neutralColor}
+            team="neutral"
+            isMobile={isMobile}
           />
         </React.Fragment>
       ))}

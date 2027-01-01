@@ -163,6 +163,43 @@ export const HUD: React.FC = () => {
           </div>
         )}
 
+        {/* Training / Career Objective Pill (centered in top bar) */}
+        {screen === 'TRAINING' && trainingProgress?.active && (
+          <div
+            style={{
+              marginLeft: 'auto',
+              background: 'rgba(7, 24, 15, 0.78)',
+              border: '1px solid rgba(232, 184, 75, 0.5)',
+              borderRadius: 9999,
+              padding: '4px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 11,
+              fontWeight: 700,
+              color: '#fff',
+              whiteSpace: 'nowrap',
+              maxWidth: '46vw',
+              overflow: 'hidden',
+            }}
+          >
+            <span style={{ color: '#e8b84b' }}>{trainingProgress.title}</span>
+            <span style={{ color: '#d6d3c4', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {trainingProgress.objective}
+            </span>
+            {trainingProgress.target > 0 && (
+              <span className="tabular" style={{ color: '#4bb878' }}>
+                {trainingProgress.current}/{trainingProgress.target}
+              </span>
+            )}
+            {trainingProgress.maxAttempts !== null && (
+              <span className="tabular" style={{ color: '#94a3b8' }}>
+                Tent. {trainingProgress.attempts}/{trainingProgress.maxAttempts}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Right Controls (includes compact player pill on touch screens so nothing overlaps) */}
         <div
           style={{
@@ -260,45 +297,6 @@ export const HUD: React.FC = () => {
           </button>
         </div>
       </div>
-
-      {/* Training / Career Objective Pill */}
-      {screen === 'TRAINING' && trainingProgress?.active && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(48px + env(safe-area-inset-top, 0px))',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(7, 24, 15, 0.78)',
-            border: '1px solid rgba(232, 184, 75, 0.5)',
-            borderRadius: 9999,
-            padding: '5px 16px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            fontSize: 11,
-            fontWeight: 700,
-            color: '#fff',
-            whiteSpace: 'nowrap',
-            maxWidth: '92vw',
-          }}
-        >
-          <span style={{ color: '#e8b84b' }}>{trainingProgress.title}</span>
-          <span style={{ color: '#d6d3c4', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {trainingProgress.objective}
-          </span>
-          {trainingProgress.target > 0 && (
-            <span className="tabular" style={{ color: '#4bb878' }}>
-              {trainingProgress.current}/{trainingProgress.target}
-            </span>
-          )}
-          {trainingProgress.maxAttempts !== null && (
-            <span className="tabular" style={{ color: '#94a3b8' }}>
-              Tent. {trainingProgress.attempts}/{trainingProgress.maxAttempts}
-            </span>
-          )}
-        </div>
-      )}
 
       {/* Career Stage Result Modal */}
       {screen === 'TRAINING' &&
@@ -524,53 +522,110 @@ export const HUD: React.FC = () => {
           className="ui-fade-up"
           style={{
             position: 'absolute',
-            top: '20%',
+            top: '18%',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(7, 24, 15, 0.78)',
-            border: '1px solid rgba(232, 184, 75, 0.65)',
-            borderRadius: 9999,
-            padding: '10px 28px',
+            background:
+              'linear-gradient(135deg, rgba(6, 22, 14, 0.94) 0%, rgba(20, 56, 36, 0.92) 55%, rgba(8, 28, 17, 0.94) 100%)',
+            border: '2px solid rgba(232, 184, 75, 0.9)',
+            boxShadow:
+              '0 12px 36px rgba(0, 0, 0, 0.68), 0 0 28px rgba(232, 184, 75, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+            borderRadius: 18,
+            padding: '12px 28px',
             display: 'flex',
             alignItems: 'center',
             gap: 16,
+            maxWidth: '92vw',
           }}
         >
           <TeamCrest team={goalBanner.team === 'home' ? homeTeam : awayTeam} size={48} />
           <div>
-            <div className="font-display ui-pulse" style={{ fontSize: 34, color: '#e8b84b', lineHeight: 0.9 }}>
+            <div
+              className="font-display ui-pulse"
+              style={{
+                fontSize: 'clamp(28px, 5vw, 40px)',
+                color: '#facc15',
+                lineHeight: 0.95,
+                letterSpacing: 1.5,
+                textShadow: '0 2px 12px rgba(250, 204, 21, 0.45), 0 2px 4px rgba(0, 0, 0, 0.8)',
+              }}
+            >
               GOOOOOOL!
             </div>
-            <div style={{ fontSize: 13, color: '#fff', fontWeight: 600 }}>
+            <div
+              style={{
+                fontSize: 'clamp(12px, 2.2vw, 14px)',
+                color: '#fff',
+                fontWeight: 700,
+                marginTop: 4,
+              }}
+            >
               {goalBanner.teamName} • <span style={{ color: '#e8b84b' }}>{goalBanner.scorerName}</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Set-Piece / Event Pill */}
+      {/* Set-Piece / Event Pill (or Training Goal Banner) */}
       {eventBanner && !goalBanner?.active && !replayActive && (
-        <div
-          className="ui-fade-up"
-          style={{
-            position: 'absolute',
-            top: 'calc(54px + env(safe-area-inset-top, 0px))',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(7, 24, 15, 0.76)',
-            border: `1px solid ${eventBanner.color}`,
-            borderRadius: 9999,
-            padding: '4px 16px',
-            fontSize: 12,
-            fontWeight: 700,
-            color: eventBanner.color,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {eventBanner.label.startsWith('GOOOL')
-            ? 'GOOOOL!!'
-            : `${eventBanner.label} • ${eventBanner.teamShort}`}
-        </div>
+        eventBanner.label.startsWith('GOOOL') ? (
+          <div
+            className="ui-fade-up"
+            style={{
+              position: 'absolute',
+              top: '18%',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              background:
+                'linear-gradient(135deg, rgba(6, 22, 14, 0.94) 0%, rgba(20, 56, 36, 0.92) 55%, rgba(8, 28, 17, 0.94) 100%)',
+              border: '2px solid rgba(232, 184, 75, 0.9)',
+              boxShadow:
+                '0 12px 36px rgba(0, 0, 0, 0.68), 0 0 28px rgba(232, 184, 75, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+              borderRadius: 18,
+              padding: '12px 30px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              maxWidth: '90vw',
+            }}
+          >
+            <div
+              className="font-display ui-pulse"
+              style={{
+                fontSize: 'clamp(28px, 5vw, 38px)',
+                color: '#facc15',
+                lineHeight: 0.95,
+                letterSpacing: 1.5,
+                textShadow: '0 2px 12px rgba(250, 204, 21, 0.45), 0 2px 4px rgba(0, 0, 0, 0.8)',
+              }}
+            >
+              GOOOOL!!
+            </div>
+            <div style={{ fontSize: 12, color: '#e8b84b', fontWeight: 700, marginTop: 4 }}>
+              {eventBanner.teamShort} • TREINO
+            </div>
+          </div>
+        ) : (
+          <div
+            className="ui-fade-up"
+            style={{
+              position: 'absolute',
+              top: 'calc(54px + env(safe-area-inset-top, 0px))',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              background: 'rgba(7, 24, 15, 0.76)',
+              border: `1px solid ${eventBanner.color}`,
+              borderRadius: 9999,
+              padding: '4px 16px',
+              fontSize: 12,
+              fontWeight: 700,
+              color: eventBanner.color,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {`${eventBanner.label} • ${eventBanner.teamShort}`}
+          </div>
+        )
       )}
 
       {/* Bottom-Left Desktop Player Pill + Thin Power Bar */}

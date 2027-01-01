@@ -12,6 +12,7 @@ import { getTeamById, PlayerData } from '../data/teams';
 import { useGameStore } from '../store/gameStore';
 import { RadarDot, useMatchStore } from '../store/matchStore';
 import { audioManager } from '../components/AudioManager';
+import { crowdAudio } from './audio/CrowdAudio';
 import { p2pManager, P2PKickAction, useP2PStore } from '../services/p2pManager';
 import { BALL_RADIUS, BallEffects, BallMesh } from './Ball';
 import { emitTurfBurst, MatchEffects } from './MatchEffects';
@@ -81,6 +82,7 @@ interface SimPlayer {
   speedRatio: number;
   kickTimer: number;
   kickFoot: 'left' | 'right';
+  kickPower?: number;
   isShortPass?: boolean;
   aerialType?: 'volley' | 'bicycle' | null;
   gkDiveTimer: number;
@@ -255,7 +257,7 @@ export const MatchEngine: React.FC = () => {
   const penaltyKickNumRef = useRef<number>(0);
 
   const penaltySimRef = useRef<{
-    stage: 'intro' | 'ready' | 'flight' | 'result';
+    stage: 'intro' | 'ready' | 'approach' | 'flight' | 'result';
     timer: number;
     home: ('goal' | 'miss')[];
     away: ('goal' | 'miss')[];
@@ -268,6 +270,8 @@ export const MatchEngine: React.FC = () => {
     winner: 'home' | 'away' | null;
     kickerIdx: number;
     defendingEnd: 1 | -1;
+    pendingSpeed?: number;
+    pendingTargetY?: number;
   }>({
     stage: 'ready',
     timer: 1.6,
@@ -437,6 +441,7 @@ export const MatchEngine: React.FC = () => {
     ballSpinRef.current = 0;
     controlledIdxRef.current = 10;
     setControlledIdxState(10);
+    useMatchStore.getState().setEventBanner(null);
 
     const attempt = trainingStatsRef.current.attempts;
     list.forEach((p) => {
@@ -477,7 +482,7 @@ export const MatchEngine: React.FC = () => {
       const spotZ = HALF_L - 21;
       ballPos.current.set(spotX, BALL_RADIUS, spotZ);
       if (striker) {
-        striker.pos.set(spotX, 0, spotZ - 0.9);
+        striker.pos.set(spotX, 0, spotZ - 1.55);
         striker.rotY = Math.atan2(-spotX, HALF_L - spotZ);
         dribblerIdxRef.current = 10;
       }
@@ -528,7 +533,7 @@ export const MatchEngine: React.FC = () => {
     } else if (drill === 'penalty') {
       ballPos.current.set(0, BALL_RADIUS, HALF_L - 11);
       if (striker) {
-        striker.pos.set(0, 0, HALF_L - 12.2);
+        striker.pos.set(0, 0, HALF_L - 12.6);
         striker.rotY = 0;
         dribblerIdxRef.current = 10;
       }
@@ -946,7 +951,10 @@ export const MatchEngine: React.FC = () => {
       dribblerIdxRef.current !== null && playersRef.current[dribblerIdxRef.current] === player;
     const isControlledCaller =
       player.team === 'home' && player.index === controlledIdxRef.current;
-    if (!isDribbler && horizDist > (isControlledCaller ? 3.85 : 3.25)) return false;
+    const isHeaderHeight = ballPos.current.y >= 0.72;
+    if (!isDribbler && horizDist > (isHeaderHeight ? 1.55 : isControlledCaller ? 1.85 : 1.65)) {
+      return false;
+    }
 
     const isHeaderOrChest = ballPos.current.y >= 0.72 && ballPos.current.y <= 2.95;
     if (isHeaderOrChest) {
@@ -974,8 +982,13 @@ export const MatchEngine: React.FC = () => {
 
     dribblerIdxRef.current = null;
     kickGraceTimerRef.current = 0.28;
-    player.kickTimer = 0.25;
+    player.kickTimer = type === 'pass' || type === 'one_two' ? 0.28 : 0.48;
+    player.kickPower = power;
     player.isShortPass = type === 'pass' || type === 'one_two';
+    if (type === 'shoot' && power >= 0.7) {
+      cameraShakeRef.current = Math.max(cameraShakeRef.current, 0.22);
+      emitTurfBurst(ballPos.current.x, ballPos.current.z, 5, 2.2);
+    }
     audioManager.playKick(power);
     emitHostEvent('kick', { power });
     lastTouchTeam.current = player.team;
@@ -1186,18 +1199,19 @@ export const MatchEngine: React.FC = () => {
           ? Math.max(4, Math.abs(targetZ - ballPos.current.z) / Math.max(0.25, Math.abs(dirZ)))
           : 22;
         const fkTargetY = isFreeKick
-          ? Math.min(GOAL_HEIGHT - 0.18, 1.45 + power * 0.95)
-          : targetY;
-        const fkSpeed = isFreeKick ? (22 + power * 22) * shotStatMult : speed;
-        const yVel =
-          solveShotVerticalVelocity(ballPos.current.y, fkTargetY, horizDist, fkSpeed) +
-          (isFreeKick ? 1.6 + power * 1.4 : 0);
+          ? Math.min(GOAL_HEIGHT - 0.24, 1.35 + power * 0.85)
+          : Math.min(GOAL_HEIGHT - 0.22, targetY);
+        const fkSpeed = isFreeKick ? (22 + power * 20) * shotStatMult : speed;
+        const yVel = solveShotVerticalVelocity(ballPos.current.y, fkTargetY, horizDist, fkSpeed);
         ballSpinRef.current = THREE.MathUtils.clamp(
           -dirX * (isFreeKick ? 3.4 + power * 3.2 : 1.5 + power * 2.0),
           -5.5,
           5.5
         );
         ballVel.current.set(dirX * fkSpeed, yVel, dirZ * fkSpeed);
+        player.kickTimer = 0.42;
+        player.pos.x += dirX * 0.65;
+        player.pos.z += dirZ * 0.65;
         if (isFreeKick) {
           const defGk = playersRef.current.find(
             (pl) => pl.isGK && pl.team !== player.team
@@ -1624,7 +1638,7 @@ export const MatchEngine: React.FC = () => {
           const canPass =
             dribblerIdxRef.current === controlledIdxRef.current ||
             (ctrl &&
-              ctrl.pos.distanceTo(ballPos.current) < 5.0 &&
+              ctrl.pos.distanceTo(ballPos.current) < 2.6 &&
               (!curDribbler || curDribbler.team === 'home'));
           if (canPass) {
             targetCharge.current = { active: true, type: 'pass', power: 0.08 };
@@ -1649,14 +1663,19 @@ export const MatchEngine: React.FC = () => {
           const canShoot =
             dribblerIdxRef.current === controlledIdxRef.current ||
             (ctrl &&
-              ctrl.pos.distanceTo(ballPos.current) < 6.5 &&
+              ctrl.pos.distanceTo(ballPos.current) < 2.6 &&
               (!curDribbler || curDribbler.team === 'home'));
           if (canShoot) {
             targetCharge.current = { active: true, type: 'shoot', power: 0.08 };
             if (!isP2PGuest && !isHomeSetPiece) {
               fakeShotWindowRef.current = 0.3;
             }
-          } else if (ctrl && ctrl.slideTimer <= 0) {
+          } else if (
+            ctrl &&
+            ctrl.slideTimer <= 0 &&
+            !gkHoldRef.current &&
+            ctrl.pos.distanceTo(ballPos.current) < 4.5
+          ) {
             ctrl.slideTimer = SLIDE_DURATION;
           }
         }
@@ -2177,12 +2196,9 @@ export const MatchEngine: React.FC = () => {
         const scorer = playersRef.current[lastTouchIdxRef.current];
         const celElapsed = 8.3 - goalResetTimerRef.current;
         const celStyle = celebrationStyleRef.current;
-        const cornerX = scorer ? (scorer.pos.x >= 0 ? 1 : -1) * (HALF_W - 4) : HALF_W - 4;
+        const cornerX = scorer ? (scorer.pos.x >= 0 ? 1 : -1) * (HALF_W - 2.6) : HALF_W - 2.6;
         const scoringDir = lastScorerTeamRef.current === 'home' ? homeAttackDirRef.current : -homeAttackDirRef.current;
-        const cornerZ =
-          celStyle === 1 && scorer
-            ? THREE.MathUtils.clamp(scorer.pos.z, -HALF_L + 10, HALF_L - 10)
-            : scoringDir * (HALF_L - 4);
+        const cornerZ = scoringDir * (HALF_L - 2.6);
 
         playersRef.current.forEach((p, idx) => {
           if (p.sentOff) return;
@@ -2195,51 +2211,64 @@ export const MatchEngine: React.FC = () => {
             if (p.gkDiveTimer === 0) p.gkRecoverTimer = GK_RECOVERY_DURATION;
           }
           p.slideTimer = 0;
+          p.animState.current.celebrateMode = null;
 
           let sadBow = 0;
           let extraY = 0;
           let extraRotY = 0;
           if (idx === lastTouchIdxRef.current) {
-            if (celStyle === 1 && celElapsed > 1.0) {
-              // Comemoração deslizando de joelhos na lateral
-              const slideRatio = Math.max(0, 1 - (celElapsed - 1.0) / 1.4);
+            const dx = cornerX - p.pos.x;
+            const dz = cornerZ - p.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (celStyle === 1 && celElapsed > 1.05) {
+              // Comemoração deslizando de joelhos perto do escanteio
+              const slideRatio = Math.max(0, 1 - (celElapsed - 1.05) / 1.35);
               p.pos.x = THREE.MathUtils.clamp(p.pos.x + Math.sin(p.rotY) * 6.5 * slideRatio * dt, -HALF_W + 1, HALF_W - 1);
               p.pos.z = THREE.MathUtils.clamp(p.pos.z + Math.cos(p.rotY) * 6.5 * slideRatio * dt, -HALF_L + 1, HALF_L - 1);
               p.isMoving = false;
               p.animState.current.isMoving = false;
               sadBow = 0.45;
               extraY = -0.2;
-            } else if (celStyle === 2 && celElapsed > 0.9 && celElapsed < 1.8) {
-              // Salto com giro estilo Siuuu
-              const jumpPhase = (celElapsed - 0.9) / 0.9;
-              extraY = Math.sin(jumpPhase * Math.PI) * 0.85;
-              extraRotY = Math.min(1, jumpPhase * 1.4) * Math.PI;
+            } else if (d > 1.4 && celElapsed < 1.25) {
+              // Corre para a bandeirinha de escanteio antes de comemorar
+              p.pos.x += (dx / d) * 8.6 * dt;
+              p.pos.z += (dz / d) * 8.6 * dt;
+              p.rotY = Math.atan2(dx, dz);
+              p.isMoving = true;
+              p.animState.current.isMoving = true;
+              p.animState.current.speedRatio = 1.35;
+              p.animState.current.celebrateMode = 'jump';
+            } else if (celStyle === 2) {
+              // Dança animada no escanteio
               p.isMoving = false;
               p.animState.current.isMoving = false;
+              p.animState.current.celebrateMode = 'dance';
+              extraY = Math.abs(Math.sin(celElapsed * 8.5)) * 0.22;
+              extraRotY = Math.sin(celElapsed * 6.5) * 0.42;
             } else {
-              const dx = cornerX - p.pos.x;
-              const dz = cornerZ - p.pos.z;
-              const d = Math.hypot(dx, dz);
-              if (d > 0.6) {
-                p.pos.x += (dx / d) * 8.2 * dt;
-                p.pos.z += (dz / d) * 8.2 * dt;
-                p.rotY = Math.atan2(dx, dz);
-                p.isMoving = true;
-                p.animState.current.isMoving = true;
-                p.animState.current.speedRatio = 1.35;
-              }
+              // Pulos comemorando no escanteio
+              p.isMoving = false;
+              p.animState.current.isMoving = false;
+              p.animState.current.celebrateMode = 'jump';
+              extraY = Math.abs(Math.sin(celElapsed * 7.5)) * 0.56;
+              extraRotY = Math.sin(celElapsed * 3.5) * 0.25;
             }
           } else if (p.team === lastScorerTeamRef.current && !p.isGK && scorer) {
             const dx = scorer.pos.x - p.pos.x;
             const dz = scorer.pos.z - p.pos.z;
             const d = Math.hypot(dx, dz);
             if (d > 3.0) {
-              p.pos.x += (dx / d) * 5.8 * dt;
-              p.pos.z += (dz / d) * 5.8 * dt;
+              p.pos.x += (dx / d) * 6.0 * dt;
+              p.pos.z += (dz / d) * 6.0 * dt;
               p.rotY = Math.atan2(dx, dz);
               p.isMoving = true;
               p.animState.current.isMoving = true;
               p.animState.current.speedRatio = 1.05;
+            } else {
+              p.isMoving = false;
+              p.animState.current.isMoving = false;
+              p.animState.current.celebrateMode = celStyle === 2 ? 'dance' : 'jump';
+              extraY = Math.abs(Math.sin((celElapsed + idx * 0.4) * 7.0)) * 0.3;
             }
           } else if (p.team !== lastScorerTeamRef.current) {
             sadBow = p.gkDiveTimer > 0 ? 0 : 0.18;
@@ -2307,6 +2336,10 @@ export const MatchEngine: React.FC = () => {
           ballRef.current.rotation.z -= (ballVel.current.x * dt) / BALL_RADIUS;
         }
       } else if (goalResetTimerRef.current > 0) {
+        if (store.goalBanner?.active) {
+          store.clearGoalBanner();
+          emitHostEvent('clear_goal');
+        }
         if (replayBufferRef.current.length === 0) {
           goalResetTimerRef.current = 0;
         } else {
@@ -2524,7 +2557,8 @@ export const MatchEngine: React.FC = () => {
             const dirZ = Math.cos(taker.rotY);
             const wasThrowIn = sp.type === 'lateral';
             taker.animState.current.isThrowIn = false;
-            taker.kickTimer = wasThrowIn ? 0 : 0.28;
+            taker.kickTimer = wasThrowIn ? 0 : 0.48;
+            taker.isShortPass = relType === 'pass';
             audioManager.playKick(wasThrowIn ? 0.35 : pwr);
             emitHostEvent('kick', { power: wasThrowIn ? 0.35 : pwr });
             lastTouchTeam.current = sp.team;
@@ -2589,7 +2623,8 @@ export const MatchEngine: React.FC = () => {
             : homeAttackDirRef.current === 1
               ? -1
               : 1;
-          taker.kickTimer = 0.28;
+          taker.kickTimer = 0.48;
+          taker.isShortPass = false;
           lastTouchTeam.current = sp.team;
           lastTouchName.current = taker.data.name;
           lastTouchIdxRef.current = sp.takerGlobalIdx;
@@ -2707,7 +2742,7 @@ export const MatchEngine: React.FC = () => {
             gk.gkDiveTimer = 0;
           }
           if (kicker) {
-            kicker.pos.set(0, 0, spotZ - kickDirZ * 1.4);
+            kicker.pos.set(0, 0, spotZ - kickDirZ * 2.8);
             kicker.rotY = kickDirZ === 1 ? 0 : Math.PI;
           }
 
@@ -2730,24 +2765,10 @@ export const MatchEngine: React.FC = () => {
               virtualInput.passJustReleased = false;
               pen.aimX = THREE.MathUtils.clamp(aimInput, -1, 1) * (GOAL_HALF_W - 0.55);
               pen.gkDir = nextDeterministicRandom(aiRandomRef.current) < 0.35 ? 0 : nextDeterministicRandom(aiRandomRef.current) < 0.5 ? -1 : 1;
-              const speed = 25 + nextDeterministicRandom(aiRandomRef.current) * 6;
-              const dz = goalZ - spotZ;
-              const len = Math.hypot(pen.aimX, dz);
-              ballVel.current.set(
-                (pen.aimX / len) * speed,
-                solveShotVerticalVelocity(BALL_RADIUS, 1.35 + nextDeterministicRandom(aiRandomRef.current) * 0.85, len, speed),
-                (dz / len) * speed
-              );
-              audioManager.playKick(0.88);
-              emitHostEvent('kick', { power: 0.88 });
-              if (gk && pen.gkDir !== 0) {
-                gk.gkDiveTimer = 0.72;
-                gk.gkRecoverTimer = 0;
-                gk.gkDiveDir = pen.gkDir;
-              }
-              if (kicker) kicker.kickTimer = 0.35;
-              pen.stage = 'flight';
-              pen.timer = 1.05;
+              pen.pendingSpeed = 25 + nextDeterministicRandom(aiRandomRef.current) * 6;
+              pen.pendingTargetY = 1.25 + nextDeterministicRandom(aiRandomRef.current) * 0.8;
+              pen.stage = 'approach';
+              pen.timer = 0.36;
               pen.scoredThisKick = false;
             }
           } else if (pen.timer <= 0) {
@@ -2755,32 +2776,72 @@ export const MatchEngine: React.FC = () => {
             pen.aimX = aimChoices[Math.floor(nextDeterministicRandom(aiRandomRef.current) * aimChoices.length)];
             // Home player chooses GK dive direction using Left/Right/Stick
             pen.gkDir = aimInput !== 0 ? Math.sign(aimInput) : 0;
-            const speed = 25 + nextDeterministicRandom(aiRandomRef.current) * 6;
+            pen.pendingSpeed = 25 + nextDeterministicRandom(aiRandomRef.current) * 6;
+            pen.pendingTargetY = 1.15 + nextDeterministicRandom(aiRandomRef.current) * 0.9;
+            pen.stage = 'approach';
+            pen.timer = 0.36;
+            pen.scoredThisKick = false;
+          }
+        } else if (pen.stage === 'approach') {
+          ballPos.current.set(0, BALL_RADIUS, spotZ);
+          ballVel.current.set(0, 0, 0);
+          if (kicker) {
+            const tRun = 1 - Math.max(0, pen.timer) / 0.36;
+            kicker.pos.z = THREE.MathUtils.lerp(spotZ - kickDirZ * 2.8, spotZ - kickDirZ * 0.65, tRun);
+            kicker.pos.x = THREE.MathUtils.lerp(0, -Math.sign(pen.aimX || 1) * 0.25, tRun);
+            kicker.rotY = Math.atan2(pen.aimX * 0.14, kickDirZ);
+            kicker.isMoving = true;
+            kicker.speedRatio = 0.95;
+            kicker.animState.current.isMoving = true;
+            kicker.animState.current.speedRatio = 0.95;
+          }
+          if (pen.timer <= 0) {
+            const speed = pen.pendingSpeed ?? 27;
+            const targetY = pen.pendingTargetY ?? 1.5;
             const dz = goalZ - spotZ;
             const len = Math.hypot(pen.aimX, dz);
             ballVel.current.set(
               (pen.aimX / len) * speed,
-              solveShotVerticalVelocity(BALL_RADIUS, 1.2 + nextDeterministicRandom(aiRandomRef.current) * 1.1, len, speed),
+              solveShotVerticalVelocity(BALL_RADIUS, targetY, len, speed),
               (dz / len) * speed
             );
-            audioManager.playKick(0.85);
-            emitHostEvent('kick', { power: 0.85 });
+            audioManager.playKick(pen.turn === 'home' ? 0.88 : 0.85);
+            emitHostEvent('kick', { power: pen.turn === 'home' ? 0.88 : 0.85 });
             if (gk && pen.gkDir !== 0) {
               gk.gkDiveTimer = 0.72;
               gk.gkRecoverTimer = 0;
               gk.gkDiveDir = pen.gkDir;
             }
-            if (kicker) kicker.kickTimer = 0.35;
+            if (kicker) {
+              kicker.isMoving = false;
+              kicker.animState.current.isMoving = false;
+              kicker.kickTimer = 0.42;
+              kicker.kickFoot = 'right';
+              kicker.isShortPass = false;
+              kicker.animState.current.isKicking = true;
+              kicker.animState.current.kickFoot = 'right';
+              kicker.animState.current.isShortPass = false;
+              kicker.animState.current.kickProgress = 0;
+            }
             pen.stage = 'flight';
             pen.timer = 1.05;
-            pen.scoredThisKick = false;
           }
         } else if (pen.stage === 'flight') {
-          ballVel.current.y -= GRAVITY * dt;
-          ballPos.current.addScaledVector(ballVel.current, dt);
-          if (ballPos.current.y < BALL_RADIUS) {
-            ballPos.current.y = BALL_RADIUS;
-            ballVel.current.y = Math.abs(ballVel.current.y) * 0.4;
+          _ballVec3.x = ballPos.current.x;
+          _ballVec3.y = ballPos.current.y;
+          _ballVec3.z = ballPos.current.z;
+          _ballVel3.x = ballVel.current.x;
+          _ballVel3.y = ballVel.current.y;
+          _ballVel3.z = ballVel.current.z;
+          const penPhys = stepBallPhysics(_ballVec3, _ballVel3, 0, dt, options.turfType);
+          ballPos.current.set(_ballVec3.x, _ballVec3.y, _ballVec3.z);
+          ballVel.current.set(_ballVel3.x, _ballVel3.y, _ballVel3.z);
+          if (penPhys.hitPost || penPhys.hitCrossbar) {
+            const intensity = Math.min(1, penPhys.impactSpeed / 18);
+            audioManager.playPostHit(intensity);
+            emitHostEvent('post', { intensity });
+          } else if (penPhys.hitGround && penPhys.impactSpeed > 1.8) {
+            audioManager.playBounce(Math.min(1, penPhys.impactSpeed / 12));
           }
           if (gk && gk.gkRecoverTimer > 0) {
             gk.gkRecoverTimer = Math.max(0, gk.gkRecoverTimer - dt);
@@ -2821,6 +2882,7 @@ export const MatchEngine: React.FC = () => {
                 pen.awayScore++;
               }
               audioManager.playGoalRoar(pen.turn === 'home');
+              triggerGoalNetRipple(goalZ >= 0 ? 1 : -1);
               emitHostEvent('goal', {
                 team: pen.turn,
                 scorerName: kicker?.data.name ?? 'Cobrador',
@@ -2835,6 +2897,9 @@ export const MatchEngine: React.FC = () => {
               if (pen.turn === 'home') pen.home.push('miss');
               else pen.away.push('miss');
               if (gkSaved) {
+                ballVel.current.z = -kickDirZ * Math.max(4.5, Math.abs(ballVel.current.z) * 0.38);
+                ballVel.current.x = (gk ? gk.gkDiveDir * 5.2 : 0) + (Math.random() - 0.5) * 2.5;
+                ballVel.current.y = Math.max(2.2, Math.abs(ballVel.current.y) * 0.45);
                 audioManager.playSave();
                 emitHostEvent('save');
               } else {
@@ -2876,6 +2941,24 @@ export const MatchEngine: React.FC = () => {
             pen.timer = 1.1;
           }
         } else if (pen.stage === 'result') {
+          _ballVec3.x = ballPos.current.x;
+          _ballVec3.y = ballPos.current.y;
+          _ballVec3.z = ballPos.current.z;
+          _ballVel3.x = ballVel.current.x;
+          _ballVel3.y = ballVel.current.y;
+          _ballVel3.z = ballVel.current.z;
+          stepBallPhysics(_ballVec3, _ballVel3, 0, dt, options.turfType);
+          const inGoalNet =
+            Math.abs(_ballVec3.z) > HALF_L - 0.15 &&
+            Math.abs(_ballVec3.x) < GOAL_HALF_W &&
+            _ballVec3.y < GOAL_HEIGHT;
+          if (inGoalNet) {
+            const netSlow = Math.pow(0.32, dt);
+            _ballVel3.x *= netSlow;
+            _ballVel3.z *= netSlow;
+          }
+          ballPos.current.set(_ballVec3.x, _ballVec3.y, _ballVec3.z);
+          ballVel.current.set(_ballVel3.x, _ballVel3.y, _ballVel3.z);
           if (pen.timer <= 0) {
             if (pen.winner) {
               audioManager.playWhistle('long');
@@ -2908,6 +2991,9 @@ export const MatchEngine: React.FC = () => {
           ballRef.current.rotation.z -= (ballVel.current.x * dt) / BALL_RADIUS;
         }
         playersRef.current.forEach((p, i) => {
+          if (p.kickTimer > 0) p.kickTimer = Math.max(0, p.kickTimer - dt);
+          p.animState.current.isKicking = p.kickTimer > 0;
+          p.animState.current.kickProgress = Math.max(0, Math.min(1, 1 - p.kickTimer / 0.42));
           const g = playerGroupRefs.current[i];
           if (g) {
             const recoverBlend = getGkRecoveryBlend(p.gkRecoverTimer);
@@ -3127,16 +3213,43 @@ export const MatchEngine: React.FC = () => {
       lastPassInfoRef.current.timer -= dt;
       if (lastPassInfoRef.current.timer <= 0) lastPassInfoRef.current.active = false;
     }
-    if (!isTraining) {
-      const boxExcitement =
-        goalResetTimerRef.current > 0
-          ? 1
-          : Math.abs(ballPos.current.z) > HALF_L - 20
-            ? 0.85
-            : Math.abs(ballPos.current.z) > HALF_L - 35
-              ? 0.45
-              : 0.15;
-      audioManager.setCrowdExcitement(boxExcitement);
+    if (!isTraining || trainingStatsRef.current.status === 'playing') {
+      const absZ = Math.abs(ballPos.current.z);
+      const dangerLevel =
+        absZ > HALF_L - 20
+          ? Math.min(1, (absZ - (HALF_L - 20)) / 18)
+          : absZ > HALF_L - 35
+            ? 0.25
+            : 0;
+      const curReaction = store.crowdReaction;
+      const nowMs = performance.now();
+      const timedActive =
+        (curReaction.state === 'GOAL_CELEBRATION' || curReaction.state === 'NEAR_MISS') &&
+        nowMs < curReaction.until;
+      if (!timedActive) {
+        const isDangerCornerOrFreekick =
+          (setPieceRef.current.active &&
+            (setPieceRef.current.type === 'escanteio' || setPieceRef.current.type === 'falta')) ||
+          (isTraining &&
+            (activeDrill === 'free_kick' || activeDrill === 'corner' || activeDrill === 'penalty'));
+        if (goalResetTimerRef.current > 0 || (isTraining && trainingResetTimerRef.current > 0 && store.eventBanner?.label.startsWith('GOOOL'))) {
+          crowdAudio.update('GOAL_CELEBRATION', 1);
+        } else if (dangerLevel > 0.1 || isDangerCornerOrFreekick) {
+          const d = isDangerCornerOrFreekick ? Math.max(0.65, dangerLevel) : dangerLevel;
+          if (curReaction.state !== 'EXCITED' || Math.abs(curReaction.dangerLevel - d) > 0.12) {
+            store.setCrowdReaction('EXCITED', null, 0, d);
+          }
+          crowdAudio.update('EXCITED', d);
+        } else {
+          const scoreDiff = Math.abs(store.homeScore - store.awayScore);
+          const wantWave = !isTraining && scoreDiff >= 2 && Math.floor(store.elapsedSeconds / 18) % 2 === 1;
+          const nextState = wantWave ? 'WAVE' : 'IDLE';
+          if (curReaction.state !== nextState) {
+            store.setCrowdReaction(nextState, null, 0, 0);
+          }
+          crowdAudio.update(nextState, 0);
+        }
+      }
     }
     if (advantageRef.current.active) {
       advantageRef.current.timer -= dt;
@@ -3227,16 +3340,23 @@ export const MatchEngine: React.FC = () => {
       const nearBall =
         dribblerIdxRef.current === controlledIdxRef.current ||
         (ctrl &&
-          Math.hypot(ctrl.pos.x - ballPos.current.x, ctrl.pos.z - ballPos.current.z) < 5.0 &&
+          Math.hypot(ctrl.pos.x - ballPos.current.x, ctrl.pos.z - ballPos.current.z) < 2.6 &&
           (!curDribbler || curDribbler.team === 'home'));
 
       if (type === 'pass' && !nearBall && ctrl && stealCooldownRef.current <= 0) {
         performTackleOrSlide(ctrl);
         virtualInput.passHeld = false;
         virtualInput.passJustReleased = false;
-      } else if (type === 'shoot' && !nearBall && ctrl && ctrl.slideTimer <= 0) {
+      } else if (
+        type === 'shoot' &&
+        !nearBall &&
+        ctrl &&
+        ctrl.slideTimer <= 0 &&
+        !gkHoldRef.current &&
+        Math.hypot(ctrl.pos.x - ballPos.current.x, ctrl.pos.z - ballPos.current.z) < 4.5
+      ) {
         ctrl.slideTimer = SLIDE_DURATION;
-      } else {
+      } else if (type !== 'shoot' || nearBall) {
         chargeRef.current = { active: true, type, power: 0.18 };
         if (type === 'shoot') {
           fakeShotWindowRef.current = 0.3;
@@ -3380,7 +3500,7 @@ export const MatchEngine: React.FC = () => {
         const gpCanPass =
           dribblerIdxRef.current === controlledIdxRef.current ||
           (p &&
-            p.pos.distanceTo(ballPos.current) < 5.0 &&
+            p.pos.distanceTo(ballPos.current) < 2.6 &&
             (!curGpDribbler || curGpDribbler.team === 'home'));
 
         for (const [bIdx, kType] of btnMap) {
@@ -4038,10 +4158,15 @@ export const MatchEngine: React.FC = () => {
         p.isMoving && !(p.isGK && p.gkDiveTimer > 0) && p.slideTimer <= 0;
       p.animState.current.speedRatio = p.speedRatio;
       p.animState.current.isKicking = p.kickTimer > 0 && !p.headerIsHead;
+      p.animState.current.celebrateMode = null;
       p.animState.current.kickFoot = p.kickFoot;
+      p.animState.current.kickPower = p.kickPower ?? 0.6;
       p.animState.current.isShortPass = p.kickTimer > 0 ? Boolean(p.isShortPass) : false;
       p.animState.current.aerialType = p.kickTimer > 0 ? p.aerialType ?? null : null;
-      p.animState.current.kickProgress = Math.max(0, Math.min(1, 1 - p.kickTimer / 0.25));
+      p.animState.current.kickProgress = Math.max(
+        0,
+        Math.min(1, 1 - p.kickTimer / (p.isShortPass ? 0.25 : 0.42))
+      );
       p.animState.current.isHeading = p.headerIsHead && p.headerTimer > 0;
       p.animState.current.headProgress = Math.max(0, Math.min(1, 1 - p.headerTimer / 0.42));
       p.animState.current.slideProgress = Math.max(0, Math.min(1, 1 - p.slideTimer / SLIDE_DURATION));
@@ -4428,6 +4553,18 @@ export const MatchEngine: React.FC = () => {
       _ballVel3.z = ballVel.current.z;
       const isWet = options.skyId === 'grey-overcast';
       const phys = stepBallPhysics(_ballVec3, _ballVel3, ballSpinRef.current, dt, options.turfType, isWet);
+      if (
+        isTraining &&
+        activeDrill !== 'free' &&
+        trainingResetTimerRef.current > 0 &&
+        Math.abs(_ballVec3.z) > HALF_L - 0.15 &&
+        Math.abs(_ballVec3.x) < GOAL_HALF_W &&
+        _ballVec3.y < GOAL_HEIGHT
+      ) {
+        const netSlow = Math.pow(0.32, dt);
+        _ballVel3.x *= netSlow;
+        _ballVel3.z *= netSlow;
+      }
       ballPos.current.set(_ballVec3.x, _ballVec3.y, _ballVec3.z);
       ballVel.current.set(_ballVel3.x, _ballVel3.y, _ballVel3.z);
       ballSpinRef.current = phys.spin;
@@ -4438,6 +4575,8 @@ export const MatchEngine: React.FC = () => {
         audioManager.playPostHit(intensity);
         emitHostEvent('post', { intensity });
         triggerHaptic(90, 0.4, 0.8);
+        store.setCrowdReaction('NEAR_MISS', null, 1.25, 0.85);
+        crowdAudio.triggerNearMiss();
       } else if (phys.hitGround) {
         const intensity = Math.min(1, phys.impactSpeed / 12);
         if (phys.impactSpeed > 6.5) emitTurfBurst(ballPos.current.x, ballPos.current.z, 5, 2.4);
@@ -4486,7 +4625,8 @@ export const MatchEngine: React.FC = () => {
         if (isTraining) {
           audioManager.playWhistle('long');
           if (boundary.scoringTeam === 'home') {
-            audioManager.playGoalRoar(true);
+            crowdAudio.triggerGoal(true);
+            store.setCrowdReaction('GOAL_CELEBRATION', 'home', 3.2, 1);
             store.setEventBanner({
               label: 'GOOOL! 🎯',
               teamShort: homeTeam.shortName,
@@ -4519,7 +4659,8 @@ export const MatchEngine: React.FC = () => {
           }
         } else {
           audioManager.playWhistle('long');
-          audioManager.playGoalRoar(boundary.scoringTeam === 'home');
+          crowdAudio.triggerGoal(boundary.scoringTeam === 'home');
+          store.setCrowdReaction('GOAL_CELEBRATION', boundary.scoringTeam, 4.2, 1);
           stoppageTrackerRef.current.goals += 1;
           triggerHaptic(120, 0.6, 1.0);
           const scorerTeamName = boundary.scoringTeam === 'home' ? homeTeam.name : awayTeam.name;
@@ -4546,6 +4687,10 @@ export const MatchEngine: React.FC = () => {
         const defendingTeam: 'home' | 'away' =
           boundary.end === homeAttackDirRef.current ? 'away' : 'home';
         const attackingTeam: 'home' | 'away' = defendingTeam === 'home' ? 'away' : 'home';
+        if (Math.abs(boundary.x) < GOAL_HALF_W + 4.5 && !lastTouchWasFootPassRef.current) {
+          store.setCrowdReaction('NEAR_MISS', null, 1.15, 0.75);
+          crowdAudio.triggerNearMiss();
+        }
         if (lastTouchTeam.current === defendingTeam) {
           const cornerX = boundary.x >= 0 ? HALF_W - 0.18 : -HALF_W + 0.18;
           const cornerZ = boundary.end * (HALF_L - 0.18);
@@ -4613,7 +4758,12 @@ export const MatchEngine: React.FC = () => {
           }
         } else {
           // free_kick, corner, penalty, dribbling
+          const inGoalNet =
+            Math.abs(ballPos.current.z) > HALF_L &&
+            Math.abs(ballPos.current.x) < GOAL_HALF_W &&
+            ballPos.current.y < GOAL_HEIGHT;
           const outOfBounds =
+            !inGoalNet &&
             (trainingAttemptStartedRef.current || activeDrill === 'dribbling') &&
             (boundary.kind === 'endline' || boundary.kind === 'throw_in');
           const awayPickedUp =

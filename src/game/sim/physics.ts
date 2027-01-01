@@ -284,8 +284,8 @@ export function classifyBallBoundary(
   pos: Vec3,
   homeAttackDir: 1 | -1 = 1
 ): BoundaryEvent {
-  const inGoalX = Math.abs(pos.x) < GOAL_HALF_W - 0.12;
-  const underCrossbar = pos.y < GOAL_HEIGHT - 0.04;
+  const inGoalX = Math.abs(pos.x) < GOAL_HALF_W - 0.02;
+  const underCrossbar = pos.y < GOAL_HEIGHT;
 
   if (pos.z > HALF_L) {
     if (inGoalX && underCrossbar) {
