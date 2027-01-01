@@ -138,17 +138,32 @@ export const PersistentCanvas: React.FC = () => {
   useEffect(() => {
     let t1: number | undefined;
     let t2: number | undefined;
+    let t3: number | undefined;
     const syncViewport = () => {
+      document.documentElement.style.height = `${window.innerHeight}px`;
       window.clearTimeout(t1);
       window.clearTimeout(t2);
-      t1 = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
-      t2 = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 260);
+      window.clearTimeout(t3);
+      t1 = window.setTimeout(() => {
+        document.documentElement.style.height = `${window.innerHeight}px`;
+        window.dispatchEvent(new Event('resize'));
+      }, 60);
+      t2 = window.setTimeout(() => {
+        document.documentElement.style.height = `${window.innerHeight}px`;
+        window.dispatchEvent(new Event('resize'));
+      }, 240);
+      t3 = window.setTimeout(() => {
+        document.documentElement.style.height = `${window.innerHeight}px`;
+        window.dispatchEvent(new Event('resize'));
+      }, 520);
     };
+    syncViewport();
     window.addEventListener('orientationchange', syncViewport);
     window.visualViewport?.addEventListener('resize', syncViewport);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
       window.removeEventListener('orientationchange', syncViewport);
       window.visualViewport?.removeEventListener('resize', syncViewport);
     };

@@ -588,8 +588,8 @@ export function attachUniformGLBToMannequin(
     const jerseyClone = jerseyScene.clone(true);
     trimStaticJerseySleeves(jerseyClone, 0.21);
     recolorUniformScene(jerseyClone, kit, disposableMats);
-    jerseyClone.position.set(0, -0.05, 0);
-    jerseyClone.scale.set(0.76, 0.70, 1.12);
+    jerseyClone.position.set(0, -0.06, 0.005);
+    jerseyClone.scale.set(0.84, 0.73, 1.24);
     spine.add(jerseyClone);
   }
 
@@ -606,7 +606,7 @@ export function attachUniformGLBToMannequin(
     disposableGeoms.push(crestGeom);
     disposableMats.push(crestMat);
     const crestMesh = new THREE.Mesh(crestGeom, crestMat);
-    crestMesh.position.set(0.085, 0.25, 0.165);
+    crestMesh.position.set(0.085, 0.25, 0.178);
     spine.add(crestMesh);
   }
 
@@ -625,7 +625,7 @@ export function attachUniformGLBToMannequin(
     disposableGeoms.push(numGeom);
     disposableMats.push(numMat);
     const numMesh = new THREE.Mesh(numGeom, numMat);
-    numMesh.position.set(0, 0.19, -0.175);
+    numMesh.position.set(0, 0.19, -0.188);
     numMesh.rotation.y = Math.PI;
     spine.add(numMesh);
   }
@@ -703,8 +703,8 @@ export function attachUniformGLBToMannequin(
   }
 
   // 1b. Mangas curtas alinhadas ao eixo X dos ossos LeftArm (+X) e RightArm (-X)
-  const sleeveGeom = new THREE.CylinderGeometry(0.068, 0.075, 0.16, 12);
-  const cuffGeom = new THREE.CylinderGeometry(0.07, 0.07, 0.022, 12);
+  const sleeveGeom = new THREE.CylinderGeometry(0.074, 0.082, 0.17, 12);
+  const cuffGeom = new THREE.CylinderGeometry(0.076, 0.076, 0.022, 12);
   disposableGeoms.push(sleeveGeom, cuffGeom);
   for (const [armName, dir] of [
     ['LeftArm', 1],
@@ -730,8 +730,8 @@ export function attachUniformGLBToMannequin(
   if (hips && shortsScene) {
     const shortsClone = shortsScene.clone(true);
     recolorUniformScene(shortsClone, kit, disposableMats);
-    shortsClone.position.set(0, -0.34, 0.01);
-    shortsClone.scale.set(1.04, 1.0, 1.12);
+    shortsClone.position.set(0, -0.34, 0.012);
+    shortsClone.scale.set(1.12, 1.05, 1.22);
     hips.add(shortsClone);
   }
 

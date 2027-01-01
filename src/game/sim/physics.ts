@@ -52,6 +52,37 @@ export function stepBallPhysics(
   turf: TurfSurface = 'classic',
   wetTurf = false
 ): BallPhysicsResult {
+  const speed = Math.hypot(vel.x, vel.y, vel.z);
+  const steps = Math.min(4, Math.max(1, Math.ceil((speed * dt) / (BALL_RADIUS * 0.85))));
+  const subDt = dt / steps;
+  const agg: BallPhysicsResult = {
+    hitGround: false,
+    hitPost: false,
+    hitCrossbar: false,
+    hitNet: false,
+    impactSpeed: 0,
+    spin,
+  };
+  for (let s = 0; s < steps; s++) {
+    const sub = stepBallPhysicsSub(pos, vel, agg.spin, subDt, turf, wetTurf);
+    agg.spin = sub.spin;
+    if (sub.hitGround) agg.hitGround = true;
+    if (sub.hitPost) agg.hitPost = true;
+    if (sub.hitCrossbar) agg.hitCrossbar = true;
+    if (sub.hitNet) agg.hitNet = true;
+    if (sub.impactSpeed > agg.impactSpeed) agg.impactSpeed = sub.impactSpeed;
+  }
+  return agg;
+}
+
+function stepBallPhysicsSub(
+  pos: Vec3,
+  vel: Vec3,
+  spin: number,
+  dt: number,
+  turf: TurfSurface = 'classic',
+  wetTurf = false
+): BallPhysicsResult {
   const result: BallPhysicsResult = {
     hitGround: false,
     hitPost: false,
@@ -166,8 +197,8 @@ export function resolveGoalFrameCollision(
   for (const side of [-1, 1] as const) {
     const gz = side * HALF_L;
 
-    // Quick Z reject
-    if (Math.abs(pos.z - gz) > GOAL_DEPTH + 1.2) continue;
+    // Quick Z reject (wide enough to catch fast shots before clamping to net)
+    if (Math.abs(pos.z - gz) > GOAL_DEPTH + 4.0) continue;
 
     // Vertical posts (clamped Y along [0, GOAL_HEIGHT])
     if (pos.y <= GOAL_HEIGHT + minDist) {

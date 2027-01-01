@@ -220,7 +220,7 @@ export const HUD: React.FC = () => {
               type="button"
               className="ui-pill"
               aria-label="Alternar câmera"
-              style={{ padding: '5px 10px', fontSize: 11 }}
+              style={{ padding: '7px 13px', fontSize: 12 }}
               onClick={() => {
                 const next =
                   cameraMode === 'broadcast'
@@ -231,7 +231,7 @@ export const HUD: React.FC = () => {
                 updateOptions({ cameraMode: next });
               }}
             >
-              <Camera size={13} color="#258a55" />
+              <Camera size={16} color="#258a55" />
               <span>{camLabel} [C]</span>
             </button>
           )}
@@ -253,10 +253,10 @@ export const HUD: React.FC = () => {
             type="button"
             className="ui-pill"
             aria-label="Pausar jogo"
-            style={{ padding: 6 }}
+            style={{ padding: '8px 10px' }}
             onClick={() => setScreen('PAUSE', screen === 'TRAINING' ? 'TRAINING' : 'MATCH')}
           >
-            <Pause size={13} />
+            <Pause size={17} />
           </button>
         </div>
       </div>
@@ -567,7 +567,9 @@ export const HUD: React.FC = () => {
             whiteSpace: 'nowrap',
           }}
         >
-          {eventBanner.label} • {eventBanner.teamShort}
+          {eventBanner.label.startsWith('GOOOL')
+            ? 'GOOOOL!!'
+            : `${eventBanner.label} • ${eventBanner.teamShort}`}
         </div>
       )}
 

@@ -612,7 +612,7 @@ export const TeamSelectScreen: React.FC = () => {
           <div className="team-select-landscape-layout">
             <section className="team-select-landscape-side" aria-label="Seleção do time da casa">
               <div className="team-select-landscape-side-label" style={{ color: '#e8b84b' }}>
-                CASA • {homeTeam.shortName}
+                CASA • {homeTeam.name}
               </div>
               {renderLandscapeTeamGrid('home')}
             </section>
@@ -621,14 +621,14 @@ export const TeamSelectScreen: React.FC = () => {
                 <div className="team-select-center-team">
                   <TeamCrest team={homeTeam} size={46} />
                   <span className="team-select-landscape-name" style={{ color: '#e8b84b' }}>
-                    {homeTeam.shortName}
+                    {homeTeam.name}
                   </span>
                 </div>
                 <span className="font-display team-select-landscape-vs">VS</span>
                 <div className="team-select-center-team">
                   <TeamCrest team={awayTeam} size={46} />
                   <span className="team-select-landscape-name" style={{ color: '#4bb878' }}>
-                    {awayTeam.shortName}
+                    {awayTeam.name}
                   </span>
                 </div>
               </div>
@@ -636,7 +636,7 @@ export const TeamSelectScreen: React.FC = () => {
             </div>
             <section className="team-select-landscape-side" aria-label="Seleção do time visitante">
               <div className="team-select-landscape-side-label" style={{ color: '#4bb878' }}>
-                FORA • {awayTeam.shortName}
+                FORA • {awayTeam.name}
               </div>
               {renderLandscapeTeamGrid('away')}
             </section>
