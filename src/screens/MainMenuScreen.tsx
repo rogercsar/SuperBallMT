@@ -124,9 +124,12 @@ export const MainMenuScreen: React.FC = () => {
           src="/images/logo.png"
           alt="Superball MT"
           style={{
-            width: 'min(68vw, 460px)',
-            height: 'clamp(110px, 28dvh, 210px)',
+            width: 'auto',
+            maxWidth: 'min(64vw, 540px)',
+            height: 'clamp(140px, 31dvh, 270px)',
             objectFit: 'contain',
+            objectPosition: 'left center',
+            marginLeft: 4,
           }}
         />
 
@@ -152,6 +155,8 @@ export const MainMenuScreen: React.FC = () => {
           flex: 1,
           minHeight: 0,
           overflowY: 'auto',
+          overflowX: 'hidden',
+          scrollbarWidth: 'none',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
@@ -194,7 +199,7 @@ export const MainMenuScreen: React.FC = () => {
 
       </div>
 
-      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', flexShrink: 0 }}>
+      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', flexShrink: 0, textAlign: 'right', alignSelf: 'flex-end' }}>
         EDIÇÃO MATO GROSSO
       </div>
     </div>
