@@ -186,6 +186,7 @@ class AudioManager {
   private crowdLoopIdx = 0;
   private shouldPlayCrowd = false;
   private crowdBurstTimer: number | null = null;
+  private crowdExcitement = 0.2;
   private lastNarrationAt = 0;
   private lastBounceAt = 0;
   private lastPostAt = 0;
@@ -793,14 +794,22 @@ class AudioManager {
     }
   }
 
+  setCrowdExcitement(level: number) {
+    const clamped = Math.max(0, Math.min(1, level));
+    if (Math.abs(clamped - this.crowdExcitement) < 0.04) return;
+    this.crowdExcitement = clamped;
+    this.syncCrowdVolume();
+  }
+
   syncCrowdVolume() {
     const { masterVolume, crowdVolume } = useGameStore.getState().options;
-    const perceptualCrowd = Math.pow(crowdVolume, 2.0) * 0.45;
+    const excitementBoost = 0.8 + this.crowdExcitement * 0.55;
+    const perceptualCrowd = Math.min(1, Math.pow(crowdVolume, 2.0) * 0.45 * excitementBoost);
     if (this.crowdGainNode) {
       this.crowdGainNode.gain.value = perceptualCrowd;
     }
     if (this.crowdLoopAudio) {
-      const fallbackVol = Math.pow(masterVolume * crowdVolume, 2.0) * 0.45;
+      const fallbackVol = Math.min(1, Math.pow(masterVolume * crowdVolume, 2.0) * 0.45 * excitementBoost);
       this.crowdLoopAudio.volume = this.crowdGainNode ? 1 : fallbackVol;
       this.crowdLoopAudio.muted = fallbackVol <= 0.0005;
     }

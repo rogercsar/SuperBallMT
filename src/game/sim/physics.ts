@@ -11,8 +11,8 @@ export const GOAL_POST_RADIUS = 0.085;
 
 export const GRAVITY = 22;
 export const AIR_DRAG_PER_SEC = 0.85;
-export const MAGNUS_FACTOR = 2.2;
-export const SPIN_DECAY_AIR = 0.72;
+export const MAGNUS_FACTOR = 3.6;
+export const SPIN_DECAY_AIR = 0.76;
 export const SPIN_DECAY_BOUNCE = 0.45;
 export const BOUNCE_RESTITUTION = 0.56;
 
@@ -49,7 +49,8 @@ export function stepBallPhysics(
   vel: Vec3,
   spin: number,
   dt: number,
-  turf: TurfSurface = 'classic'
+  turf: TurfSurface = 'classic',
+  wetTurf = false
 ): BallPhysicsResult {
   const result: BallPhysicsResult = {
     hitGround: false,
@@ -91,7 +92,8 @@ export function stepBallPhysics(
       vel.y = 0;
       result.spin *= Math.pow(0.15, dt);
     }
-    const gDrag = Math.pow(TURF_GROUND_FRICTION[turf], dt);
+    const friction = wetTurf ? Math.min(0.62, TURF_GROUND_FRICTION[turf] + 0.28) : TURF_GROUND_FRICTION[turf];
+    const gDrag = Math.pow(friction, dt);
     vel.x *= gDrag;
     vel.z *= gDrag;
   } else {

@@ -123,8 +123,15 @@ export function updateTacticalAnchors(
       }
 
       if (position === 'ATA' && Number.isFinite(secondDefender)) {
-        const desiredProgress = Math.max(target.z * attackDir, ballProgress + 3.5);
-        const onsideLimit = Math.max(ballProgress - 0.5, Math.min(ballProgress + 7, secondDefender - 1.4));
+        // Diagonal "facão" run in behind the defensive line for through-balls
+        if (!onWingInFinalThird && ballProgress > -8 && Math.abs(player.roleX) > 0.15) {
+          const runSign = ballX >= 0 ? -1 : 1;
+          if (Math.sign(player.roleX) === runSign) {
+            target.x = target.x + (runSign * 5.5 - target.x) * 0.45;
+          }
+        }
+        const desiredProgress = Math.max(target.z * attackDir, ballProgress + 4.5);
+        const onsideLimit = Math.max(ballProgress - 0.5, Math.min(ballProgress + 7.5, secondDefender - 1.3));
         target.z = attackDir * Math.min(desiredProgress, onsideLimit);
       }
 

@@ -67,7 +67,7 @@ export const SKY_OPTIONS: SkyOption[] = [
   },
   {
     id: 'grey-overcast',
-    label: 'Nublado',
+    label: 'Nublado / Chuva',
     file: './models/skys/grey-overcast.hdr',
     sunColor: '#e2e8f0',
     sunIntensity: 1.2,

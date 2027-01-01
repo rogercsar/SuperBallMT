@@ -1,4 +1,5 @@
-import React, { Suspense, useEffect, useMemo } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { TurfType, useGameStore } from '../store/gameStore';
@@ -25,6 +26,13 @@ export {
   GOAL_HEIGHT,
   GOAL_DEPTH,
 };
+
+const goalNetRipple: { end: -1 | 1 | 0; timer: number } = { end: 0, timer: 0 };
+
+export function triggerGoalNetRipple(goalEnd: -1 | 1): void {
+  goalNetRipple.end = goalEnd;
+  goalNetRipple.timer = 0.75;
+}
 
 const LINE_Y = 0.02;
 const LINE_THICK = 0.16;
@@ -80,6 +88,24 @@ function createPitchTexture(turfType: TurfType): THREE.CanvasTexture {
     }
   }
 
+  // Subtle realistic turf wear in goal mouths, penalty spots & center circle
+  if (turfType !== 'worn') {
+    const wearGrad = (cx: number, cy: number, rx: number, ry: number, alpha: number) => {
+      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
+      g.addColorStop(0, `rgba(120, 95, 40, ${alpha})`);
+      g.addColorStop(1, 'rgba(120, 95, 40, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    wearGrad(canvas.width / 2, 42, 62, 34, 0.22);
+    wearGrad(canvas.width / 2, canvas.height - 42, 62, 34, 0.22);
+    wearGrad(canvas.width / 2, 108, 16, 16, 0.16);
+    wearGrad(canvas.width / 2, canvas.height - 108, 16, 16, 0.16);
+    wearGrad(canvas.width / 2, canvas.height / 2, 42, 42, 0.12);
+  }
+
   // Subtle turf grain
   ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
   for (let i = 0; i < 4000; i++) {
@@ -95,6 +121,36 @@ function createPitchTexture(turfType: TurfType): THREE.CanvasTexture {
   tex.anisotropy = 8;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return tex;
+}
+
+function createPitchBumpTexture(turfType: TurfType): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (turfType !== 'worn') {
+    const stripes = turfType === 'striped' ? 20 : 14;
+    const stripeH = canvas.height / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#747474' : '#8c8c8c';
+      ctx.fillRect(0, i * stripeH, canvas.width, stripeH + 1);
+    }
+  }
+
+  for (let i = 0; i < 4500; i++) {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * canvas.height;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.16)';
+    ctx.fillRect(x, y, 1, 3);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
 }
 
@@ -166,11 +222,14 @@ const GLTFGoal: React.FC<{
   netColor?: string;
 }> = ({ zPos, flip = false, postColor = '#f4f0e2', netColor = '#e6e1d3' }) => {
   const gltf = useGLTF(FOOTBALL_PATHS.goal);
-  const { cloned, mats } = useMemo(() => {
+  const goalEnd: -1 | 1 = zPos >= 0 ? 1 : -1;
+  const groupRef = useRef<THREE.Group>(null);
+  const { cloned, mats, netMeshes } = useMemo(() => {
     const c = gltf.scene.clone(true);
     const pCol = new THREE.Color(postColor);
     const nCol = new THREE.Color(netColor);
     const created: THREE.Material[] = [];
+    const nets: THREE.Mesh[] = [];
     c.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         const mesh = o as THREE.Mesh;
@@ -178,6 +237,7 @@ const GLTFGoal: React.FC<{
         if (mesh.material) {
           const mat = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
           const isNet = /net|rede/i.test(mesh.name) || mat.transparent || mat.wireframe;
+          if (isNet) nets.push(mesh);
           if (mat.color) {
             mat.color.lerp(isNet ? nCol : pCol, 0.55);
           }
@@ -186,8 +246,30 @@ const GLTFGoal: React.FC<{
         }
       }
     });
-    return { cloned: c, mats: created };
+    return { cloned: c, mats: created, netMeshes: nets };
   }, [gltf.scene, postColor, netColor]);
+
+  useFrame((_, delta) => {
+    if (goalNetRipple.end !== goalEnd) return;
+    if (goalNetRipple.timer > 0) {
+      goalNetRipple.timer = Math.max(0, goalNetRipple.timer - Math.min(delta, 0.05));
+      const elapsed = 0.75 - goalNetRipple.timer;
+      const wave = Math.sin(elapsed * 26) * Math.exp(-elapsed * 4.5) * 0.14;
+      for (const m of netMeshes) {
+        m.scale.z = 1 + Math.abs(wave) * 1.1;
+        m.position.z = wave;
+      }
+      if (groupRef.current && netMeshes.length === 0) {
+        groupRef.current.rotation.x = wave * 0.18;
+      }
+    } else {
+      for (const m of netMeshes) {
+        m.scale.z = 1;
+        m.position.z = 0;
+      }
+      if (groupRef.current) groupRef.current.rotation.x = 0;
+    }
+  });
 
   useEffect(() => {
     return () => {
@@ -196,11 +278,9 @@ const GLTFGoal: React.FC<{
   }, [mats]);
 
   return (
-    <primitive
-      object={cloned}
-      position={[0, 0, zPos]}
-      rotation={[0, flip ? Math.PI : 0, 0]}
-    />
+    <group ref={groupRef} position={[0, 0, zPos]} rotation={[0, flip ? Math.PI : 0, 0]}>
+      <primitive object={cloned} />
+    </group>
   );
 };
 
@@ -262,6 +342,7 @@ export const Pitch: React.FC = () => {
   const selectedStadium = useGameStore((s) => s.options.selectedStadium);
   const stadiumTheme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
   const grassTexture = useMemo(() => createPitchTexture(turfType), [turfType]);
+  const grassBumpTexture = useMemo(() => createPitchBumpTexture(turfType), [turfType]);
 
   // Share a single MeshBasicMaterial instance across all pitch markings
   const lineMaterial = useMemo(
@@ -272,8 +353,9 @@ export const Pitch: React.FC = () => {
   useEffect(() => {
     return () => {
       grassTexture.dispose();
+      grassBumpTexture.dispose();
     };
-  }, [grassTexture]);
+  }, [grassTexture, grassBumpTexture]);
 
   useEffect(() => {
     return () => {
@@ -342,7 +424,14 @@ export const Pitch: React.FC = () => {
       {/* Main Regulation Pitch */}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[PITCH_WIDTH, PITCH_LENGTH]} />
-        <meshStandardMaterial map={grassTexture} roughness={0.94} metalness={0} envMapIntensity={0.28} />
+        <meshStandardMaterial
+          map={grassTexture}
+          bumpMap={grassBumpTexture}
+          bumpScale={0.035}
+          roughness={0.92}
+          metalness={0}
+          envMapIntensity={0.28}
+        />
       </mesh>
 
       {/* Touchlines */}

@@ -7,8 +7,10 @@ import {
   CharacterAssetRole,
   KitColors,
   MODEL_PATHS,
+  PERSON_HEAD_PATHS,
   UNIFORM_PATHS,
   attachUniformGLBToMannequin,
+  extractHeadAndSkinFromPersonGLB,
   useModelAvailability,
 } from './AssetLoader';
 import { createSoccerAnimationClips } from './soccerAnimations';
@@ -25,6 +27,7 @@ export interface PlayerAnimState {
   slideProgress?: number;
   isDribbling?: boolean;
   isFalling?: boolean;
+  turnLean?: number;
   gkIsDiving?: boolean;
   gkDiveSide?: 'left' | 'right';
   gkDiveHeight?: 'high' | 'low';
@@ -144,6 +147,13 @@ const GLTFCharacter: React.FC<{
   const jerseyGltf = useGLTF(jerseyUrl);
   const shortsGltf = useGLTF(UNIFORM_PATHS['athletic-shorts']);
   const cleatGltf = useGLTF(UNIFORM_PATHS['football-cleat']);
+  const headUrl = PERSON_HEAD_PATHS[(kit.number ?? 1) % PERSON_HEAD_PATHS.length];
+  const personGltf = useGLTF(headUrl);
+
+  const headAsset = useMemo(
+    () => extractHeadAndSkinFromPersonGLB(personGltf.scene, headUrl),
+    [personGltf.scene, headUrl]
+  );
 
   const animGroupRef = useRef<THREE.Group>(null);
   const currentActionRef = useRef<string>('');
@@ -156,7 +166,8 @@ const GLTFCharacter: React.FC<{
       jerseyGltf.scene,
       shortsGltf.scene,
       cleatGltf.scene,
-      kit
+      kit,
+      headAsset
     );
     return { clonedScene: clone, disposeUniform: dispose };
   }, [
@@ -164,10 +175,14 @@ const GLTFCharacter: React.FC<{
     jerseyGltf.scene,
     shortsGltf.scene,
     cleatGltf.scene,
+    headAsset,
     kit.shirt,
     kit.shirtSecondary,
     kit.shorts,
     kit.socks,
+    kit.number,
+    kit.isGK,
+    kit.hairColor,
     pattern,
   ]);
 
@@ -393,6 +408,14 @@ const GLTFCharacter: React.FC<{
         bone.rotation.x -= slidePose * 0.18;
         bone.rotation.z += (side === 'left' ? -0.24 : 0.24) * slidePose;
       }
+    } else if (!moving && !oneShotRef.current) {
+      const t = performance.now() * 0.001;
+      if (spineBone) {
+        spineBone.scale.y = 1 + Math.sin(t * 2.5) * 0.012;
+      }
+      if (headBone) {
+        headBone.rotation.y = Math.sin(t * 1.1) * 0.14;
+      }
     }
   });
 
@@ -614,6 +637,7 @@ export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
       {hasGLTF ? (
         <Suspense fallback={<ProceduralMannequin {...props} />}>
           <GLTFCharacter
+            key={`${url}-${kit.shirt}-${kit.shirtSecondary}-${kit.shorts}-${kit.socks}-${kit.number ?? 0}-${pattern}`}
             url={url}
             kit={kit}
             pattern={pattern}

@@ -22,13 +22,13 @@ const MenuCameraRig: React.FC<{ mode: 'orbit' | 'loading' | 'kit_select' }> = ({
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     if (mode === 'kit_select') {
-      _menuTarget.set(5.6, 1.75, 0);
+      _menuTarget.set(6.5, 1.85, 14);
       if (prevModeRef.current !== 'kit_select') {
         camera.position.copy(_menuTarget);
       } else {
         camera.position.lerp(_menuTarget, 0.25);
       }
-      camera.lookAt(0, 1.02, 0);
+      camera.lookAt(0, 1.02, 14);
     } else if (mode === 'loading') {
       angleRef.current += dt * 0.12;
       _menuTarget.set(Math.sin(angleRef.current) * 18, 4.2, Math.cos(angleRef.current) * 24);
@@ -54,8 +54,8 @@ const KitSelectShowcase3D: React.FC = () => {
   const size = useThree((s) => s.size);
 
   const aspect = size.width / Math.max(1, size.height);
-  const halfVisibleW = Math.tan(THREE.MathUtils.degToRad(23)) * 5.6 * aspect;
-  const sideOffset = THREE.MathUtils.clamp(halfVisibleW * 0.48, 0.72, 2.25);
+  const halfVisibleW = Math.tan(THREE.MathUtils.degToRad(23)) * 6.5 * aspect;
+  const sideOffset = THREE.MathUtils.clamp(halfVisibleW * 0.5, 0.92, 2.45);
 
   const homeTeam = getTeamById(homeTeamId);
   const awayTeam = getTeamById(awayTeamId);
@@ -76,7 +76,7 @@ const KitSelectShowcase3D: React.FC = () => {
 
   return (
     <group>
-      <group ref={homeRef} position={[0, 0, sideOffset]}>
+      <group ref={homeRef} position={[0, 0, 14 + sideOffset]}>
         <PlayerModel
           role="player"
           kit={{
@@ -88,13 +88,14 @@ const KitSelectShowcase3D: React.FC = () => {
             hairColor: homeStar?.hairColor,
             crest: homeTeam.crest,
             teamShortName: homeTeam.shortName,
+            number: homeStar?.number ?? 10,
           }}
           pattern={homeKit.pattern}
           isControlled={false}
           ringColor="#e8b84b"
         />
       </group>
-      <group ref={awayRef} position={[0, 0, -sideOffset]}>
+      <group ref={awayRef} position={[0, 0, 14 - sideOffset]}>
         <PlayerModel
           role="player"
           kit={{
@@ -106,6 +107,7 @@ const KitSelectShowcase3D: React.FC = () => {
             hairColor: awayStar?.hairColor,
             crest: awayTeam.crest,
             teamShortName: awayTeam.shortName,
+            number: awayStar?.number ?? 10,
           }}
           pattern={awayKit.pattern}
           isControlled={false}

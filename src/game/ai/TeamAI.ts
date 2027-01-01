@@ -93,6 +93,8 @@ export function updateTeamAssignments(
   let awaySupportDistanceC = Infinity;
   let homeRunnerProgress = -Infinity;
   let awayRunnerProgress = -Infinity;
+  let controlledHomeDistSq = Infinity;
+  let controlledAwayDistSq = Infinity;
 
   for (let i = 0; i < players.length; i++) {
     const player = players[i];
@@ -102,7 +104,9 @@ export function updateTeamAssignments(
     const distance = dx * dx + dz * dz;
 
     if (player.team === 'home') {
-      if (player.index !== controlledHomeIndex) {
+      if (player.index === controlledHomeIndex) {
+        controlledHomeDistSq = distance;
+      } else {
         if (distance < homePressDistance) {
           homeCoverDistance = homePressDistance;
           assignments.homeCover = assignments.homePress;
@@ -137,6 +141,9 @@ export function updateTeamAssignments(
         }
       }
     } else {
+      if (isTwoPlayer && player.index === controlledAwayIndex) {
+        controlledAwayDistSq = distance;
+      }
       if (!isTwoPlayer || player.index !== controlledAwayIndex) {
         if (distance < awayPressDistance) {
           awayCoverDistance = awayPressDistance;
@@ -172,6 +179,18 @@ export function updateTeamAssignments(
         }
       }
     }
+  }
+
+  // Se o jogador selecionado já está perto da bola (<= 9.5m), os demais
+  // companheiros mantêm suas posições táticas em vez de correrem em cima da bola.
+  const CONTROLLED_PRESS_RADIUS_SQ = 9.5 * 9.5;
+  if (controlledHomeDistSq <= CONTROLLED_PRESS_RADIUS_SQ) {
+    assignments.homePress = -1;
+    assignments.homeCover = -1;
+  }
+  if (isTwoPlayer && controlledAwayDistSq <= CONTROLLED_PRESS_RADIUS_SQ) {
+    assignments.awayPress = -1;
+    assignments.awayCover = -1;
   }
 }
 

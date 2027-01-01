@@ -1,4 +1,5 @@
-import React, { Suspense, useEffect, useMemo } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { getStadiumTheme } from '../data/stadiums';
@@ -132,3 +133,89 @@ export const BallMesh = React.forwardRef<THREE.Group>((_, ref) => {
 });
 
 BallMesh.displayName = 'BallMesh';
+
+function createSoftShadowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0.52)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+
+export const BallEffects: React.FC<{
+  ballPosRef: React.MutableRefObject<THREE.Vector3>;
+  ballVelRef: React.MutableRefObject<THREE.Vector3>;
+}> = ({ ballPosRef, ballVelRef }) => {
+  const selectedStadium = useGameStore((s) => s.options.selectedStadium);
+  const theme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
+  const shadowRef = useRef<THREE.Mesh>(null);
+  const shadowMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const trailRef = useRef<THREE.Group>(null);
+  const trailMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const shadowTex = useMemo(() => createSoftShadowTexture(), []);
+
+  useEffect(() => {
+    return () => {
+      shadowTex.dispose();
+    };
+  }, [shadowTex]);
+
+  useFrame(() => {
+    const pos = ballPosRef.current;
+    const vel = ballVelRef.current;
+    const heightAboveGround = Math.max(0, pos.y - BALL_RADIUS);
+
+    if (shadowRef.current && shadowMatRef.current) {
+      shadowRef.current.position.set(pos.x, 0.032, pos.z);
+      const scale = Math.max(0.45, 1 - heightAboveGround * 0.08);
+      shadowRef.current.scale.setScalar(scale);
+      shadowMatRef.current.opacity = Math.max(0.15, 0.9 - heightAboveGround * 0.12);
+    }
+
+    if (trailRef.current && trailMatRef.current) {
+      const speed = vel.length();
+      if (speed > 17.5) {
+        trailRef.current.visible = true;
+        const len = Math.min(2.4, (speed - 17) * 0.22);
+        trailRef.current.position.set(
+          pos.x - (vel.x / speed) * (len * 0.5),
+          pos.y - (vel.y / speed) * (len * 0.5),
+          pos.z - (vel.z / speed) * (len * 0.5)
+        );
+        trailRef.current.lookAt(pos.x + vel.x, pos.y + vel.y, pos.z + vel.z);
+        trailRef.current.scale.set(1, 1, len);
+        trailMatRef.current.opacity = Math.min(0.38, (speed - 17.5) * 0.035);
+      } else {
+        trailRef.current.visible = false;
+      }
+    }
+  });
+
+  return (
+    <>
+      <mesh ref={shadowRef} position={[0, 0.032, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.82, 0.82]} />
+        <meshBasicMaterial ref={shadowMatRef} map={shadowTex} transparent depthWrite={false} />
+      </mesh>
+      <group ref={trailRef} visible={false}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.04, BALL_RADIUS * 0.92, 1, 10, 1, true]} />
+          <meshBasicMaterial
+            ref={trailMatRef}
+            color={theme.ballTrailColor}
+            transparent
+            opacity={0.25}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      </group>
+    </>
+  );
+};

@@ -55,11 +55,26 @@ function makeBrandSponsorTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-const FloodlightTower: React.FC<{ x: number; z: number; towerColor: string }> = ({
-  x,
-  z,
-  towerColor,
-}) => (
+function createFloodlightHaloTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(254, 249, 195, 0.85)');
+  grad.addColorStop(0.4, 'rgba(254, 240, 138, 0.32)');
+  grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+const FloodlightTower: React.FC<{
+  x: number;
+  z: number;
+  towerColor: string;
+  glowTex?: THREE.CanvasTexture | null;
+}> = ({ x, z, towerColor, glowTex }) => (
   <group position={[x, 0, z]}>
     <mesh position={[0, 14, 0]} castShadow>
       <cylinderGeometry args={[0.4, 0.65, 28, 8]} />
@@ -73,12 +88,31 @@ const FloodlightTower: React.FC<{ x: number; z: number; towerColor: string }> = 
       <planeGeometry args={[5.0, 2.3]} />
       <meshBasicMaterial color="#fef9c3" />
     </mesh>
+    {glowTex && (
+      <sprite position={[0, 28, z < 0 ? 0.7 : -0.7]} scale={[15, 11, 1]}>
+        <spriteMaterial
+          map={glowTex}
+          transparent
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </sprite>
+    )}
   </group>
 );
 
 export const Stadium: React.FC = () => {
   const selectedStadium = useGameStore((s) => s.options.selectedStadium);
+  const skyId = useGameStore((s) => s.options.skyId);
+  const isNight = skyId === 'full-moon-night' || skyId === 'milky-way-night';
   const theme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
+  const glowTex = useMemo(() => (isNight ? createFloodlightHaloTexture() : null), [isNight]);
+
+  useEffect(() => {
+    return () => {
+      glowTex?.dispose();
+    };
+  }, [glowTex]);
 
   const sponsorTextures = useMemo(
     () => theme.sponsors.map((s) => makeSponsorTexture(s.text, s.bg, s.fg)),
@@ -163,10 +197,10 @@ export const Stadium: React.FC = () => {
       ))}
 
       {/* Floodlight Towers */}
-      <FloodlightTower x={-HALF_W - 14} z={-HALF_L - 14} towerColor={theme.towerColor} />
-      <FloodlightTower x={HALF_W + 14} z={-HALF_L - 14} towerColor={theme.towerColor} />
-      <FloodlightTower x={-HALF_W - 14} z={HALF_L + 14} towerColor={theme.towerColor} />
-      <FloodlightTower x={HALF_W + 14} z={HALF_L + 14} towerColor={theme.towerColor} />
+      <FloodlightTower x={-HALF_W - 14} z={-HALF_L - 14} towerColor={theme.towerColor} glowTex={glowTex} />
+      <FloodlightTower x={HALF_W + 14} z={-HALF_L - 14} towerColor={theme.towerColor} glowTex={glowTex} />
+      <FloodlightTower x={-HALF_W - 14} z={HALF_L + 14} towerColor={theme.towerColor} glowTex={glowTex} />
+      <FloodlightTower x={HALF_W + 14} z={HALF_L + 14} towerColor={theme.towerColor} glowTex={glowTex} />
 
       {/* Animated Instanced 3D People Crowd */}
       <Crowd />

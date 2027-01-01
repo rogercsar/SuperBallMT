@@ -20,6 +20,146 @@ export const UNIFORM_PATHS: Record<UniformAssetKey, string> = {
   'football-cleat': './models/uniformes/football-cleat.glb',
 };
 
+export const PERSON_HEAD_PATHS = [
+  './models/pessoas/man-in-flannel-shirt.glb',
+  './models/pessoas/man-in-hoodie.glb',
+  './models/pessoas/man-in-polo-shirt.glb',
+  './models/pessoas/man-with-backpack.glb',
+] as const;
+
+PERSON_HEAD_PATHS.forEach((p) => useGLTF.preload(p));
+Object.values(UNIFORM_PATHS).forEach((p) => useGLTF.preload(p));
+
+export interface ExtractedHeadAsset {
+  headGroup: THREE.Group;
+  skinColor: THREE.Color;
+}
+
+const headAssetCache = new Map<string, ExtractedHeadAsset>();
+
+/**
+ * Extracts only the head/face/hair geometry above the Head bone from a person GLB
+ * and captures its Skin_* material color so the mannequin body matches seamlessly.
+ */
+export function extractHeadAndSkinFromPersonGLB(
+  personScene: THREE.Object3D,
+  cacheKey: string
+): ExtractedHeadAsset {
+  const cached = headAssetCache.get(cacheKey);
+  if (cached) return cached;
+
+  personScene.updateMatrixWorld(true);
+  const headBone = personScene.getObjectByName('Head');
+  const headWorldPos = new THREE.Vector3(0, 1.56, 0);
+  if (headBone) {
+    headBone.getWorldPosition(headWorldPos);
+  }
+
+  const skinColor = new THREE.Color('#d99b72');
+  const headGroup = new THREE.Group();
+  const minY = headWorldPos.y - 0.04;
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const nA = new THREE.Vector3();
+  const nB = new THREE.Vector3();
+  const nC = new THREE.Vector3();
+
+  personScene.traverse((obj) => {
+    if (!(obj as THREE.Mesh).isMesh) return;
+    const mesh = obj as THREE.Mesh;
+    const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const matName = (mat?.name || '').toLowerCase();
+
+    if (matName.startsWith('skin') && (mat as THREE.MeshStandardMaterial).color) {
+      skinColor.copy((mat as THREE.MeshStandardMaterial).color);
+    }
+
+    const isHeadMaterial =
+      matName.startsWith('skin') || matName.startsWith('face') || matName.startsWith('hair');
+    if (!isHeadMaterial) return;
+
+    const geom = mesh.geometry;
+    const posAttr = geom.getAttribute('position');
+    if (!posAttr) return;
+    const normAttr = geom.getAttribute('normal');
+    const uvAttr = geom.getAttribute('uv');
+    const index = geom.getIndex();
+
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+
+    const triCount = index ? index.count / 3 : posAttr.count / 3;
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+
+    for (let t = 0; t < triCount; t++) {
+      const i0 = index ? index.getX(t * 3) : t * 3;
+      const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+
+      vA.fromBufferAttribute(posAttr, i0).applyMatrix4(mesh.matrixWorld);
+      vB.fromBufferAttribute(posAttr, i1).applyMatrix4(mesh.matrixWorld);
+      vC.fromBufferAttribute(posAttr, i2).applyMatrix4(mesh.matrixWorld);
+
+      if (vA.y < minY && vB.y < minY && vC.y < minY) continue;
+
+      positions.push(
+        vA.x - headWorldPos.x,
+        vA.y - headWorldPos.y,
+        vA.z - headWorldPos.z,
+        vB.x - headWorldPos.x,
+        vB.y - headWorldPos.y,
+        vB.z - headWorldPos.z,
+        vC.x - headWorldPos.x,
+        vC.y - headWorldPos.y,
+        vC.z - headWorldPos.z
+      );
+
+      if (normAttr) {
+        nA.fromBufferAttribute(normAttr, i0).applyMatrix3(normalMatrix).normalize();
+        nB.fromBufferAttribute(normAttr, i1).applyMatrix3(normalMatrix).normalize();
+        nC.fromBufferAttribute(normAttr, i2).applyMatrix3(normalMatrix).normalize();
+        normals.push(nA.x, nA.y, nA.z, nB.x, nB.y, nB.z, nC.x, nC.y, nC.z);
+      }
+
+      if (uvAttr) {
+        uvs.push(
+          uvAttr.getX(i0),
+          uvAttr.getY(i0),
+          uvAttr.getX(i1),
+          uvAttr.getY(i1),
+          uvAttr.getX(i2),
+          uvAttr.getY(i2)
+        );
+      }
+    }
+
+    if (positions.length === 0) return;
+
+    const headGeom = new THREE.BufferGeometry();
+    headGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    if (normals.length > 0) {
+      headGeom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    } else {
+      headGeom.computeVertexNormals();
+    }
+    if (uvs.length > 0) {
+      headGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    }
+
+    const headMesh = new THREE.Mesh(headGeom, mat);
+    headMesh.castShadow = true;
+    headMesh.receiveShadow = true;
+    headGroup.add(headMesh);
+  });
+
+  headGroup.scale.setScalar(1.04);
+  const result = { headGroup, skinColor };
+  headAssetCache.set(cacheKey, result);
+  return result;
+}
+
 export const FOOTBALL_PATHS = {
   ball: './models/football/soccer-ball.glb',
   goal: './models/football/soccer-goal.glb',
@@ -121,7 +261,39 @@ export interface KitColors {
   hairColor?: string;
   crest?: CrestData;
   teamShortName?: string;
+  number?: number;
+  isGK?: boolean;
 }
+
+const numberTextureCache = new Map<string, THREE.CanvasTexture>();
+
+function getJerseyNumberTexture(num: number, color: string): THREE.CanvasTexture {
+  const key = `${num}-${color}`;
+  const cached = numberTextureCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.font = 'bold 88px "Russo One", Impact, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+  ctx.lineWidth = 8;
+  ctx.strokeText(String(num), 64, 66);
+  ctx.fillStyle = color;
+  ctx.fillText(String(num), 64, 66);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  numberTextureCache.set(key, tex);
+  return tex;
+}
+
+const CLEAT_PALETTE = ['#0f172a', '#e11d48', '#facc15', '#38bdf8', '#22c55e', '#f8fafc'];
 
 const crestTextureCache = new Map<string, THREE.CanvasTexture>();
 
@@ -301,7 +473,8 @@ export function attachUniformGLBToMannequin(
   jerseyScene: THREE.Object3D | null,
   shortsScene: THREE.Object3D | null,
   cleatScene: THREE.Object3D | null,
-  kit: KitColors
+  kit: KitColors,
+  headAsset?: ExtractedHeadAsset | null
 ): () => void {
   const disposableMats: THREE.Material[] = [];
   const disposableGeoms: THREE.BufferGeometry[] = [];
@@ -311,6 +484,50 @@ export function attachUniformGLBToMannequin(
       const mesh = obj as THREE.Mesh;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+
+      if (headAsset) {
+        if (mesh.material) {
+          const clonedMat = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
+          if (clonedMat.color) {
+            clonedMat.color.copy(headAsset.skinColor);
+          }
+          clonedMat.roughness = 0.65;
+          clonedMat.metalness = 0.02;
+          mesh.material = clonedMat;
+          disposableMats.push(clonedMat);
+        }
+
+        // Esconde a cabeça original do manequim colapsando os vértices ligados ao osso Head
+        const skinned = mesh as THREE.SkinnedMesh;
+        if (skinned.isSkinnedMesh && skinned.skeleton) {
+          const headBoneIdx = skinned.skeleton.bones.findIndex((b) => b.name === 'Head');
+          const topBoneIdx = skinned.skeleton.bones.findIndex((b) => b.name === 'HeadTop_End');
+          const skinIndexAttr = skinned.geometry.getAttribute('skinIndex');
+          const skinWeightAttr = skinned.geometry.getAttribute('skinWeight');
+          const posAttr = skinned.geometry.getAttribute('position');
+          if (headBoneIdx >= 0 && skinIndexAttr && skinWeightAttr && posAttr) {
+            const gClone = skinned.geometry.clone();
+            const gPos = gClone.getAttribute('position');
+            for (let i = 0; i < gPos.count; i++) {
+              let headWeight = 0;
+              for (let k = 0; k < 4; k++) {
+                const bi = skinIndexAttr.getComponent(i, k);
+                if (bi === headBoneIdx || bi === topBoneIdx) {
+                  headWeight += skinWeightAttr.getComponent(i, k);
+                }
+              }
+              if (headWeight > 0.35) {
+                gPos.setY(i, gPos.getY(i) - 0.32);
+                gPos.setX(i, gPos.getX(i) * 0.2);
+                gPos.setZ(i, gPos.getZ(i) * 0.2);
+              }
+            }
+            gPos.needsUpdate = true;
+            skinned.geometry = gClone;
+            disposableGeoms.push(gClone);
+          }
+        }
+      }
     }
   });
 
@@ -359,8 +576,100 @@ export function attachUniformGLBToMannequin(
     disposableGeoms.push(crestGeom);
     disposableMats.push(crestMat);
     const crestMesh = new THREE.Mesh(crestGeom, crestMat);
-    crestMesh.position.set(0.08, 0.25, 0.135);
+    crestMesh.position.set(0.085, 0.25, 0.165);
     spine.add(crestMesh);
+  }
+
+  // 1b. Número do jogador nas costas da camisa
+  if (spine && kit.number !== undefined) {
+    const numTex = getJerseyNumberTexture(kit.number, kit.shirtSecondary);
+    const numGeom = new THREE.PlaneGeometry(0.21, 0.21);
+    const numMat = new THREE.MeshStandardMaterial({
+      map: numTex,
+      transparent: true,
+      alphaTest: 0.15,
+      roughness: 0.45,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    disposableGeoms.push(numGeom);
+    disposableMats.push(numMat);
+    const numMesh = new THREE.Mesh(numGeom, numMat);
+    numMesh.position.set(0, 0.19, -0.175);
+    numMesh.rotation.y = Math.PI;
+    spine.add(numMesh);
+  }
+
+  // 1c. Luvas de goleiro nas mãos
+  if (kit.isGK) {
+    const gloveGeom = new THREE.BoxGeometry(0.085, 0.11, 0.045);
+    const wristGeom = new THREE.CylinderGeometry(0.036, 0.04, 0.045, 8);
+    const gloveMat = new THREE.MeshStandardMaterial({
+      color: kit.shirtSecondary,
+      roughness: 0.45,
+    });
+    disposableGeoms.push(gloveGeom, wristGeom);
+    disposableMats.push(gloveMat);
+    for (const handName of ['LeftHand', 'RightHand']) {
+      const hand = mannequinScene.getObjectByName(handName);
+      if (hand) {
+        const glove = new THREE.Mesh(gloveGeom, gloveMat);
+        glove.position.set(0, 0.05, 0);
+        glove.castShadow = true;
+        hand.add(glove);
+
+        const wrist = new THREE.Mesh(wristGeom, bootMat);
+        wrist.position.set(0, -0.015, 0);
+        hand.add(wrist);
+      }
+    }
+  }
+
+  // 1d. Cabeça 3D real extraída dos modelos de pessoas (ou fallback de olhos/cabelo)
+  const head = mannequinScene.getObjectByName('Head');
+  if (head) {
+    if (headAsset && headAsset.headGroup.children.length > 0) {
+      const headClone = headAsset.headGroup.clone(true);
+      head.add(headClone);
+    } else {
+      const eyeGeom = new THREE.SphereGeometry(0.016, 8, 8);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
+      const hairMat = new THREE.MeshStandardMaterial({
+        color: kit.hairColor || '#1c1917',
+        roughness: 0.82,
+      });
+      disposableGeoms.push(eyeGeom);
+      disposableMats.push(eyeMat, hairMat);
+
+      const leftEye = new THREE.Mesh(eyeGeom, eyeMat);
+      leftEye.position.set(0.038, 0.145, 0.122);
+      head.add(leftEye);
+
+      const rightEye = new THREE.Mesh(eyeGeom, eyeMat);
+      rightEye.position.set(-0.038, 0.145, 0.122);
+      head.add(rightEye);
+
+      const hairStyle = (kit.number ?? 1) % 3;
+      if (hairStyle === 1) {
+        const crestHair = new THREE.BoxGeometry(0.05, 0.065, 0.16);
+        disposableGeoms.push(crestHair);
+        const hairMesh = new THREE.Mesh(crestHair, hairMat);
+        hairMesh.position.set(0, 0.275, 0.015);
+        head.add(hairMesh);
+      } else if (hairStyle === 2) {
+        const afroGeom = new THREE.SphereGeometry(0.132, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65);
+        disposableGeoms.push(afroGeom);
+        const hairMesh = new THREE.Mesh(afroGeom, hairMat);
+        hairMesh.position.set(0, 0.175, 0.005);
+        head.add(hairMesh);
+      } else {
+        const capGeom = new THREE.SphereGeometry(0.124, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
+        disposableGeoms.push(capGeom);
+        const hairMesh = new THREE.Mesh(capGeom, hairMat);
+        hairMesh.position.set(0, 0.172, 0.005);
+        head.add(hairMesh);
+      }
+    }
   }
 
   // 1b. Mangas curtas alinhadas ao eixo X dos ossos LeftArm (+X) e RightArm (-X)
@@ -415,6 +724,7 @@ export function attachUniformGLBToMannequin(
   }
 
   // 4. Chuteiras (football-cleat.glb no LeftFoot / RightFoot)
+  const cleatTint = new THREE.Color(CLEAT_PALETTE[(kit.number ?? 1) % CLEAT_PALETTE.length]);
   const bootGeom = cleatScene ? null : new THREE.BoxGeometry(0.105, 0.08, 0.23);
   if (bootGeom) disposableGeoms.push(bootGeom);
   for (const footName of ['LeftFoot', 'RightFoot']) {
@@ -424,7 +734,14 @@ export function attachUniformGLBToMannequin(
         const cleat = cleatScene.clone(true);
         cleat.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
-            (obj as THREE.Mesh).castShadow = true;
+            const mesh = obj as THREE.Mesh;
+            mesh.castShadow = true;
+            if (mesh.material) {
+              const mat = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
+              if (mat.color) mat.color.lerp(cleatTint, 0.55);
+              mesh.material = mat;
+              disposableMats.push(mat);
+            }
           }
         });
         cleat.position.set(0, -0.095, 0.045);
