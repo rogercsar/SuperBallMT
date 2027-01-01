@@ -14,6 +14,12 @@ import { MatchEngine } from './MatchEngine';
 
 const _menuTarget = new THREE.Vector3();
 
+export const kitShowcaseDragRef = {
+  homeRotOffset: 0,
+  awayRotOffset: 0,
+  isDragging: false,
+};
+
 const MenuCameraRig: React.FC<{ mode: 'orbit' | 'loading' | 'kit_select' }> = ({ mode }) => {
   const { camera } = useThree();
   const angleRef = useRef(0);
@@ -25,6 +31,8 @@ const MenuCameraRig: React.FC<{ mode: 'orbit' | 'loading' | 'kit_select' }> = ({
       _menuTarget.set(6.5, 1.85, 14);
       if (prevModeRef.current !== 'kit_select') {
         camera.position.copy(_menuTarget);
+        kitShowcaseDragRef.homeRotOffset = 0;
+        kitShowcaseDragRef.awayRotOffset = 0;
       } else {
         camera.position.lerp(_menuTarget, 0.25);
       }
@@ -70,8 +78,14 @@ const KitSelectShowcase3D: React.FC = () => {
 
   useFrame((state) => {
     const t = state.clock.getElapsedTime();
-    if (homeRef.current) homeRef.current.rotation.y = Math.PI / 2 + Math.sin(t * 0.7) * 0.35;
-    if (awayRef.current) awayRef.current.rotation.y = Math.PI / 2 + Math.sin(t * 0.7 + 0.6) * 0.35;
+    const idleWobble = kitShowcaseDragRef.isDragging ? 0 : Math.sin(t * 0.7) * 0.22;
+    if (homeRef.current) {
+      homeRef.current.rotation.y = Math.PI / 2 + kitShowcaseDragRef.homeRotOffset + idleWobble;
+    }
+    if (awayRef.current) {
+      awayRef.current.rotation.y =
+        Math.PI / 2 + kitShowcaseDragRef.awayRotOffset + (kitShowcaseDragRef.isDragging ? 0 : Math.sin(t * 0.7 + 0.6) * 0.22);
+    }
   });
 
   return (

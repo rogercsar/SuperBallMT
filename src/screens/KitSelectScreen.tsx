@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ArrowLeft, Play } from 'lucide-react';
 import { getTeamById } from '../data/teams';
 import { TeamCrest } from '../components/TeamCrest';
+import { kitShowcaseDragRef } from '../game/PersistentCanvas';
 import { p2pManager, useP2PStore } from '../services/p2pManager';
 import { audioManager } from '../components/AudioManager';
 import { useGameStore } from '../store/gameStore';
@@ -16,6 +17,7 @@ export const KitSelectScreen: React.FC = () => {
   const setAwayKit = useGameStore((s) => s.setAwayKit);
 
   const [focusedSide, setFocusedSide] = useState<'home' | 'away'>('home');
+  const dragStateRef = useRef<{ side: 'home' | 'away'; lastX: number; pointerId: number } | null>(null);
   const p2pStatus = useP2PStore((s) => s.connectionStatus);
   const p2pRole = useP2PStore((s) => s.role);
   const isP2P = p2pStatus === 'connected';
@@ -103,7 +105,65 @@ export const KitSelectScreen: React.FC = () => {
           </span>
         </div>
 
-        <div style={{ width: '100%', flex: 1, minHeight: 0 }} />
+        <div
+          style={{
+            width: '100%',
+            flex: 1,
+            minHeight: 0,
+            touchAction: 'none',
+            cursor: 'grab',
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            paddingBottom: 4,
+          }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            setFocusedSide(side);
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            dragStateRef.current = { side, lastX: e.clientX, pointerId: e.pointerId };
+            kitShowcaseDragRef.isDragging = true;
+          }}
+          onPointerMove={(e) => {
+            const d = dragStateRef.current;
+            if (!d || d.pointerId !== e.pointerId) return;
+            const dx = e.clientX - d.lastX;
+            d.lastX = e.clientX;
+            if (d.side === 'home') {
+              kitShowcaseDragRef.homeRotOffset += dx * 0.014;
+            } else {
+              kitShowcaseDragRef.awayRotOffset += dx * 0.014;
+            }
+          }}
+          onPointerUp={(e) => {
+            if (dragStateRef.current?.pointerId === e.pointerId) {
+              dragStateRef.current = null;
+              kitShowcaseDragRef.isDragging = false;
+            }
+          }}
+          onPointerCancel={(e) => {
+            if (dragStateRef.current?.pointerId === e.pointerId) {
+              dragStateRef.current = null;
+              kitShowcaseDragRef.isDragging = false;
+            }
+          }}
+        >
+          <span
+            style={{
+              fontSize: 10,
+              color: 'rgba(255,255,255,0.48)',
+              letterSpacing: 0.5,
+              pointerEvents: 'none',
+              userSelect: 'none',
+            }}
+          >
+            Arraste para girar ↔
+          </span>
+        </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(6px, 1.5vw, 12px)', flexShrink: 0 }}>
           <button

@@ -201,6 +201,7 @@ export const MatchEngine: React.FC = () => {
     timer: number;
   }>({ active: false, team: 'home', passerIdx: -1, ballZ: 0, offsideSnapshots: [], timer: 0 });
   const lastScorerTeamRef = useRef<'home' | 'away'>('home');
+  const celebrationStyleRef = useRef<0 | 1 | 2>(0);
   const homeAttackDirRef = useRef<1 | -1>(1); // Swaps to -1 at halftime & 2nd half of extra time
 
   const replayBufferRef = useRef<
@@ -2174,9 +2175,14 @@ export const MatchEngine: React.FC = () => {
 
       if (goalResetTimerRef.current > 5.8) {
         const scorer = playersRef.current[lastTouchIdxRef.current];
+        const celElapsed = 8.3 - goalResetTimerRef.current;
+        const celStyle = celebrationStyleRef.current;
         const cornerX = scorer ? (scorer.pos.x >= 0 ? 1 : -1) * (HALF_W - 4) : HALF_W - 4;
         const scoringDir = lastScorerTeamRef.current === 'home' ? homeAttackDirRef.current : -homeAttackDirRef.current;
-        const cornerZ = scoringDir * (HALF_L - 4);
+        const cornerZ =
+          celStyle === 1 && scorer
+            ? THREE.MathUtils.clamp(scorer.pos.z, -HALF_L + 10, HALF_L - 10)
+            : scoringDir * (HALF_L - 4);
 
         playersRef.current.forEach((p, idx) => {
           if (p.sentOff) return;
@@ -2191,17 +2197,37 @@ export const MatchEngine: React.FC = () => {
           p.slideTimer = 0;
 
           let sadBow = 0;
+          let extraY = 0;
+          let extraRotY = 0;
           if (idx === lastTouchIdxRef.current) {
-            const dx = cornerX - p.pos.x;
-            const dz = cornerZ - p.pos.z;
-            const d = Math.hypot(dx, dz);
-            if (d > 0.6) {
-              p.pos.x += (dx / d) * 8.2 * dt;
-              p.pos.z += (dz / d) * 8.2 * dt;
-              p.rotY = Math.atan2(dx, dz);
-              p.isMoving = true;
-              p.animState.current.isMoving = true;
-              p.animState.current.speedRatio = 1.35;
+            if (celStyle === 1 && celElapsed > 1.0) {
+              // Comemoração deslizando de joelhos na lateral
+              const slideRatio = Math.max(0, 1 - (celElapsed - 1.0) / 1.4);
+              p.pos.x = THREE.MathUtils.clamp(p.pos.x + Math.sin(p.rotY) * 6.5 * slideRatio * dt, -HALF_W + 1, HALF_W - 1);
+              p.pos.z = THREE.MathUtils.clamp(p.pos.z + Math.cos(p.rotY) * 6.5 * slideRatio * dt, -HALF_L + 1, HALF_L - 1);
+              p.isMoving = false;
+              p.animState.current.isMoving = false;
+              sadBow = 0.45;
+              extraY = -0.2;
+            } else if (celStyle === 2 && celElapsed > 0.9 && celElapsed < 1.8) {
+              // Salto com giro estilo Siuuu
+              const jumpPhase = (celElapsed - 0.9) / 0.9;
+              extraY = Math.sin(jumpPhase * Math.PI) * 0.85;
+              extraRotY = Math.min(1, jumpPhase * 1.4) * Math.PI;
+              p.isMoving = false;
+              p.animState.current.isMoving = false;
+            } else {
+              const dx = cornerX - p.pos.x;
+              const dz = cornerZ - p.pos.z;
+              const d = Math.hypot(dx, dz);
+              if (d > 0.6) {
+                p.pos.x += (dx / d) * 8.2 * dt;
+                p.pos.z += (dz / d) * 8.2 * dt;
+                p.rotY = Math.atan2(dx, dz);
+                p.isMoving = true;
+                p.animState.current.isMoving = true;
+                p.animState.current.speedRatio = 1.35;
+              }
             }
           } else if (p.team === lastScorerTeamRef.current && !p.isGK && scorer) {
             const dx = scorer.pos.x - p.pos.x;
@@ -2247,10 +2273,10 @@ export const MatchEngine: React.FC = () => {
                 ? Math.sin((p.gkDiveTimer / 0.55) * Math.PI) * 0.28
                 : 0;
             const recoveryDrop = p.isGK && p.gkRecoverTimer > 0 ? -(1 - recoverBlend) * 0.16 : 0;
-            g.position.set(p.pos.x, diveArc + recoveryDrop, p.pos.z);
+            g.position.set(p.pos.x, diveArc + recoveryDrop + extraY, p.pos.z);
             g.rotation.set(
               sadBow,
-              p.rotY,
+              p.rotY + extraRotY,
               p.isGK ? -p.gkDiveDir * 0.65 * fallBlend : 0
             );
           }
@@ -4504,6 +4530,9 @@ export const MatchEngine: React.FC = () => {
             teamName: scorerTeamName,
           });
           goalResetTimerRef.current = 8.3;
+          celebrationStyleRef.current = Math.floor(
+            nextDeterministicRandom(aiRandomRef.current) * 3
+          ) as 0 | 1 | 2;
           matchFlowPhaseRef.current = 'GOAL_CELEBRATION';
         }
       }

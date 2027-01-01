@@ -155,6 +155,48 @@ export function extractHeadAndSkinFromPersonGLB(
   });
 
   headGroup.scale.setScalar(1.04);
+
+  // Realça olhos, sobrancelhas, nariz e boca para ficarem nítidos na câmera do jogo e nos uniformes
+  if (headGroup.children.length > 0) {
+    const scleraGeom = new THREE.SphereGeometry(0.014, 8, 8);
+    const pupilGeom = new THREE.SphereGeometry(0.0085, 8, 8);
+    const browGeom = new THREE.BoxGeometry(0.032, 0.007, 0.012);
+    const noseGeom = new THREE.BoxGeometry(0.016, 0.034, 0.022);
+    const mouthGeom = new THREE.BoxGeometry(0.036, 0.008, 0.012);
+
+    const scleraMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
+    const browMat = new THREE.MeshStandardMaterial({ color: '#1c1917', roughness: 0.85 });
+    const noseMat = new THREE.MeshStandardMaterial({
+      color: skinColor.clone().multiplyScalar(0.88),
+      roughness: 0.65,
+    });
+    const mouthMat = new THREE.MeshStandardMaterial({ color: '#8c4a42', roughness: 0.6 });
+
+    for (const side of [-1, 1]) {
+      const sclera = new THREE.Mesh(scleraGeom, scleraMat);
+      sclera.position.set(side * 0.033, 0.088, 0.112);
+      headGroup.add(sclera);
+
+      const pupil = new THREE.Mesh(pupilGeom, pupilMat);
+      pupil.position.set(side * 0.033, 0.088, 0.121);
+      headGroup.add(pupil);
+
+      const brow = new THREE.Mesh(browGeom, browMat);
+      brow.position.set(side * 0.033, 0.112, 0.116);
+      brow.rotation.z = side * -0.06;
+      headGroup.add(brow);
+    }
+
+    const nose = new THREE.Mesh(noseGeom, noseMat);
+    nose.position.set(0, 0.056, 0.124);
+    headGroup.add(nose);
+
+    const mouth = new THREE.Mesh(mouthGeom, mouthMat);
+    mouth.position.set(0, 0.018, 0.116);
+    headGroup.add(mouth);
+  }
+
   const result = { headGroup, skinColor };
   headAssetCache.set(cacheKey, result);
   return result;
@@ -293,7 +335,17 @@ function getJerseyNumberTexture(num: number, color: string): THREE.CanvasTexture
   return tex;
 }
 
-const CLEAT_PALETTE = ['#0f172a', '#e11d48', '#facc15', '#38bdf8', '#22c55e', '#f8fafc'];
+const CLEAT_PALETTE = [
+  '#f97316',
+  '#38bdf8',
+  '#facc15',
+  '#ec4899',
+  '#22c55e',
+  '#ef4444',
+  '#f8fafc',
+  '#a855f7',
+  '#14b8a6',
+];
 
 const crestTextureCache = new Map<string, THREE.CanvasTexture>();
 
@@ -527,11 +579,18 @@ export function attachUniformGLBToMannequin(
           disposableMats.push(clonedMat);
         }
 
-        // Esconde a cabeça original do manequim colapsando os vértices ligados ao osso Head
+        // Esconde a cabeça original do manequim e afina levemente tronco/ombros dentro da camisa
         const skinned = mesh as THREE.SkinnedMesh;
         if (skinned.isSkinnedMesh && skinned.skeleton) {
-          const headBoneIdx = skinned.skeleton.bones.findIndex((b) => b.name === 'Head');
-          const topBoneIdx = skinned.skeleton.bones.findIndex((b) => b.name === 'HeadTop_End');
+          const bones = skinned.skeleton.bones;
+          const headBoneIdx = bones.findIndex((b) => b.name === 'Head');
+          const topBoneIdx = bones.findIndex((b) => b.name === 'HeadTop_End');
+          const torsoSet = new Set<number>();
+          const pelvisSet = new Set<number>();
+          bones.forEach((b, bi) => {
+            if (/Spine|Shoulder/i.test(b.name)) torsoSet.add(bi);
+            if (/Hips|UpLeg/i.test(b.name)) pelvisSet.add(bi);
+          });
           const skinIndexAttr = skinned.geometry.getAttribute('skinIndex');
           const skinWeightAttr = skinned.geometry.getAttribute('skinWeight');
           const posAttr = skinned.geometry.getAttribute('position');
@@ -540,16 +599,25 @@ export function attachUniformGLBToMannequin(
             const gPos = gClone.getAttribute('position');
             for (let i = 0; i < gPos.count; i++) {
               let headWeight = 0;
+              let torsoWeight = 0;
+              let pelvisWeight = 0;
               for (let k = 0; k < 4; k++) {
                 const bi = skinIndexAttr.getComponent(i, k);
-                if (bi === headBoneIdx || bi === topBoneIdx) {
-                  headWeight += skinWeightAttr.getComponent(i, k);
-                }
+                const w = skinWeightAttr.getComponent(i, k);
+                if (bi === headBoneIdx || bi === topBoneIdx) headWeight += w;
+                if (torsoSet.has(bi)) torsoWeight += w;
+                if (pelvisSet.has(bi)) pelvisWeight += w;
               }
               if (headWeight > 0.35) {
                 gPos.setY(i, gPos.getY(i) - 0.32);
                 gPos.setX(i, gPos.getX(i) * 0.2);
                 gPos.setZ(i, gPos.getZ(i) * 0.2);
+              } else if (torsoWeight > 0.45) {
+                gPos.setX(i, gPos.getX(i) * 0.88);
+                gPos.setZ(i, gPos.getZ(i) * 0.88);
+              } else if (pelvisWeight > 0.45) {
+                gPos.setX(i, gPos.getX(i) * 0.84);
+                gPos.setZ(i, gPos.getZ(i) * 0.84);
               }
             }
             gPos.needsUpdate = true;
@@ -588,8 +656,8 @@ export function attachUniformGLBToMannequin(
     const jerseyClone = jerseyScene.clone(true);
     trimStaticJerseySleeves(jerseyClone, 0.21);
     recolorUniformScene(jerseyClone, kit, disposableMats);
-    jerseyClone.position.set(0, -0.06, 0.005);
-    jerseyClone.scale.set(0.84, 0.73, 1.24);
+    jerseyClone.position.set(0, 0.015, 0.005);
+    jerseyClone.scale.set(0.76, 0.65, 1.14);
     spine.add(jerseyClone);
   }
 
@@ -606,7 +674,7 @@ export function attachUniformGLBToMannequin(
     disposableGeoms.push(crestGeom);
     disposableMats.push(crestMat);
     const crestMesh = new THREE.Mesh(crestGeom, crestMat);
-    crestMesh.position.set(0.085, 0.25, 0.178);
+    crestMesh.position.set(0.08, 0.25, 0.165);
     spine.add(crestMesh);
   }
 
@@ -625,7 +693,7 @@ export function attachUniformGLBToMannequin(
     disposableGeoms.push(numGeom);
     disposableMats.push(numMat);
     const numMesh = new THREE.Mesh(numGeom, numMat);
-    numMesh.position.set(0, 0.19, -0.188);
+    numMesh.position.set(0, 0.19, -0.175);
     numMesh.rotation.y = Math.PI;
     spine.add(numMesh);
   }
@@ -702,25 +770,31 @@ export function attachUniformGLBToMannequin(
     }
   }
 
-  // 1b. Mangas curtas alinhadas ao eixo X dos ossos LeftArm (+X) e RightArm (-X)
-  const sleeveGeom = new THREE.CylinderGeometry(0.074, 0.082, 0.17, 12);
-  const cuffGeom = new THREE.CylinderGeometry(0.076, 0.076, 0.022, 12);
-  disposableGeoms.push(sleeveGeom, cuffGeom);
+  // 1b. Ombros e mangas curtas alinhadas ao eixo X dos ossos LeftArm (+X) e RightArm (-X)
+  const shoulderCapGeom = new THREE.SphereGeometry(0.088, 10, 10);
+  const sleeveGeom = new THREE.CylinderGeometry(0.082, 0.086, 0.18, 12);
+  const cuffGeom = new THREE.CylinderGeometry(0.084, 0.084, 0.022, 12);
+  disposableGeoms.push(shoulderCapGeom, sleeveGeom, cuffGeom);
   for (const [armName, dir] of [
     ['LeftArm', 1],
     ['RightArm', -1],
   ] as const) {
     const arm = mannequinScene.getObjectByName(armName);
     if (arm) {
+      const shoulderCap = new THREE.Mesh(shoulderCapGeom, shirtMat);
+      shoulderCap.position.set(0, 0, 0);
+      shoulderCap.castShadow = true;
+      arm.add(shoulderCap);
+
       const sleeve = new THREE.Mesh(sleeveGeom, shirtMat);
       sleeve.rotation.z = Math.PI / 2;
-      sleeve.position.set(dir * 0.075, 0, 0);
+      sleeve.position.set(dir * 0.085, 0, 0);
       sleeve.castShadow = true;
       arm.add(sleeve);
 
       const cuff = new THREE.Mesh(cuffGeom, secondaryMat);
       cuff.rotation.z = Math.PI / 2;
-      cuff.position.set(dir * 0.15, 0, 0);
+      cuff.position.set(dir * 0.175, 0, 0);
       arm.add(cuff);
     }
   }
@@ -730,31 +804,32 @@ export function attachUniformGLBToMannequin(
   if (hips && shortsScene) {
     const shortsClone = shortsScene.clone(true);
     recolorUniformScene(shortsClone, kit, disposableMats);
-    shortsClone.position.set(0, -0.34, 0.012);
-    shortsClone.scale.set(1.12, 1.05, 1.22);
+    shortsClone.position.set(0, -0.31, 0.008);
+    shortsClone.scale.set(1.04, 0.98, 1.1);
     hips.add(shortsClone);
   }
 
   // 3. Meiões (LeftLeg / RightLeg)
-  const sockGeom = new THREE.CylinderGeometry(0.072, 0.062, 0.27, 14);
-  const sockBandGeom = new THREE.CylinderGeometry(0.074, 0.073, 0.035, 14);
+  const sockGeom = new THREE.CylinderGeometry(0.058, 0.048, 0.24, 14);
+  const sockBandGeom = new THREE.CylinderGeometry(0.06, 0.059, 0.03, 14);
   disposableGeoms.push(sockGeom, sockBandGeom);
   for (const shinName of ['LeftLeg', 'RightLeg']) {
     const shin = mannequinScene.getObjectByName(shinName);
     if (shin) {
       const sock = new THREE.Mesh(sockGeom, socksMat);
-      sock.position.set(0, -0.22, 0);
+      sock.position.set(0, -0.23, 0);
       sock.castShadow = true;
       shin.add(sock);
 
       const sockBand = new THREE.Mesh(sockBandGeom, secondaryMat);
-      sockBand.position.set(0, -0.095, 0);
+      sockBand.position.set(0, -0.115, 0);
       shin.add(sockBand);
     }
   }
 
   // 4. Chuteiras (football-cleat.glb no LeftFoot / RightFoot)
-  const cleatTint = new THREE.Color(CLEAT_PALETTE[(kit.number ?? 1) % CLEAT_PALETTE.length]);
+  const cleatSeed = (kit.number ?? 1) * 3 + (kit.teamShortName?.charCodeAt(0) ?? 0);
+  const cleatTint = new THREE.Color(CLEAT_PALETTE[cleatSeed % CLEAT_PALETTE.length]);
   const bootGeom = cleatScene ? null : new THREE.BoxGeometry(0.105, 0.08, 0.23);
   if (bootGeom) disposableGeoms.push(bootGeom);
   for (const footName of ['LeftFoot', 'RightFoot']) {
@@ -768,7 +843,14 @@ export function attachUniformGLBToMannequin(
             mesh.castShadow = true;
             if (mesh.material) {
               const mat = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
-              if (mat.color) mat.color.lerp(cleatTint, 0.55);
+              const isSole = /sole|stud|trava|sola/i.test(`${mesh.name} ${mat.name}`);
+              if (!isSole && mat.color) {
+                mat.color.lerp(cleatTint, 0.88);
+                if (mat.emissive) {
+                  mat.emissive.copy(cleatTint);
+                  mat.emissiveIntensity = 0.08;
+                }
+              }
               mesh.material = mat;
               disposableMats.push(mat);
             }

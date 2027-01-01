@@ -502,8 +502,8 @@ export const HUD: React.FC = () => {
             style={{
               position: 'absolute',
               bottom: showTouchPad
-                ? 'calc(154px + env(safe-area-inset-bottom, 0px))'
-                : 'calc(68px + env(safe-area-inset-bottom, 0px))',
+                ? 'calc(188px + env(safe-area-inset-bottom, 0px))'
+                : 'calc(98px + env(safe-area-inset-bottom, 0px))',
               left: 'calc(18px + env(safe-area-inset-left, 0px))',
               padding: '9px 18px',
               fontSize: 13,

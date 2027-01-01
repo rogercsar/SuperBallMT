@@ -214,7 +214,7 @@ export const PostMatchScreen: React.FC = () => {
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 10, flexShrink: 0, marginBottom: 'clamp(14px, 4dvh, 32px)' }}>
         <button
           type="button"
           className={`ui-pill ${focusedBtn === 0 ? 'ui-pill-green' : ''}`}

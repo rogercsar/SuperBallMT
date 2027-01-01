@@ -28,21 +28,43 @@ export const TitleScreen: React.FC = () => {
       style={{
         zIndex: 25,
         alignItems: 'center',
-        padding: '56px 24px 28px',
+        justifyContent: 'space-between',
+        padding: 'clamp(16px, 4dvh, 32px) 24px clamp(24px, 5dvh, 42px)',
         cursor: 'pointer',
       }}
     >
-      <div className="ui-fade-up" style={{ textAlign: 'center' }}>
-        <img src="/images/logo.png" alt="Superball MT - Futebol Amador" style={{ width: 'min(76vw, 520px)', maxHeight: '58dvh', objectFit: 'contain', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,0.65))' }} />
-      </div>
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 'clamp(14px, 3dvh, 26px)',
+          marginTop: '-4dvh',
+        }}
+      >
+        <div className="ui-fade-up" style={{ textAlign: 'center' }}>
+          <img
+            src="/images/logo.png"
+            alt="Superball MT - Futebol Amador"
+            style={{
+              width: 'min(76vw, 520px)',
+              maxHeight: '50dvh',
+              objectFit: 'contain',
+              filter: 'drop-shadow(0 10px 24px rgba(0,0,0,0.65))',
+            }}
+          />
+        </div>
 
-      <div className="ui-pulse">
-        <span
-          className="ui-pill ui-pill-primary font-display"
-          style={{ padding: '10px 36px', fontSize: 20, letterSpacing: 2 }}
-        >
-          PRESSIONE START / ENTER
-        </span>
+        <div className="ui-pulse">
+          <span
+            className="ui-pill ui-pill-primary font-display"
+            style={{ padding: '10px 36px', fontSize: 20, letterSpacing: 2 }}
+          >
+            PRESSIONE START / ENTER
+          </span>
+        </div>
       </div>
 
       <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', letterSpacing: 1 }}>
