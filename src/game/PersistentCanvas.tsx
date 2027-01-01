@@ -255,6 +255,11 @@ export const PersistentCanvas: React.FC = () => {
             shadow-radius={graphicsQuality === 'high' ? 1.5 : 3}
           />
           <hemisphereLight args={['#60a5fa', '#14532d', 0.45]} />
+          <directionalLight
+            position={[-28, 18, -32]}
+            intensity={skyId === 'full-moon-night' || skyId === 'milky-way-night' ? 0.65 : 0.24}
+            color="#bae6fd"
+          />
 
           <Pitch />
           <Stadium />

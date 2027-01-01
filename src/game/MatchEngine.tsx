@@ -81,6 +81,7 @@ interface SimPlayer {
   speedRatio: number;
   kickTimer: number;
   kickFoot: 'left' | 'right';
+  aerialType?: 'volley' | 'bicycle' | null;
   gkDiveTimer: number;
   gkRecoverTimer: number;
   gkDiveDir: number;
@@ -584,6 +585,7 @@ export const MatchEngine: React.FC = () => {
     }
 
     publishTrainingProgress(drill, challenge);
+    audioManager.playWhistle('short');
   };
 
   // Initialize players strictly on new match start (matchNonce or team ID change)
@@ -1090,12 +1092,23 @@ export const MatchEngine: React.FC = () => {
       const isSetPieceKick = setPieceRef.current.active || wasTrainingSetPiece;
 
       if (isSetPieceKick) {
+        const isCornerKick =
+          (setPieceRef.current.active && setPieceRef.current.type === 'escanteio') ||
+          (wasTrainingSetPiece && useGameStore.getState().trainingConfig.drill === 'corner');
         const dirX = Math.sin(player.rotY);
         const dirZ = Math.cos(player.rotY);
         const dist = 20 + power * 12;
-        const speed = THREE.MathUtils.clamp(dist * (0.58 + power * 0.22) * passStatMult, 14, 28);
-        ballSpinRef.current = Math.sign(player.pos.x) * -(1.6 + power * 2.2);
-        ballVel.current.set(dirX * speed, 7.6 + power * 6.0, dirZ * speed);
+        const speed = isCornerKick
+          ? THREE.MathUtils.clamp((24 + power * 11) * passStatMult, 23, 35)
+          : THREE.MathUtils.clamp(dist * (0.58 + power * 0.22) * passStatMult, 14, 28);
+        ballSpinRef.current = isCornerKick
+          ? Math.sign(player.pos.x) * attackDirZ * (0.45 + power * 0.45)
+          : Math.sign(player.pos.x) * -(1.6 + power * 2.2);
+        ballVel.current.set(
+          dirX * speed,
+          isCornerKick ? 10.4 + power * 3.8 : 7.6 + power * 6.0,
+          dirZ * speed
+        );
       } else {
         const inAttackingWing =
           Math.abs(player.pos.x) > 7 && player.pos.z * attackDirZ > 2;
@@ -1215,11 +1228,29 @@ export const MatchEngine: React.FC = () => {
         const dx = aimX - ballPos.current.x;
         const dz = targetZ - ballPos.current.z;
         const horizDist = Math.max(2, Math.hypot(dx, dz));
-        const yVel = solveShotVerticalVelocity(ballPos.current.y, targetY, horizDist, speed);
+        const isAerialShot = ballPos.current.y >= 0.72 && ballPos.current.y <= 2.35;
+        const facingGoalDot = Math.cos(player.rotY) * attackDirZ;
+        const isBicycle = isAerialShot && ballPos.current.y >= 1.0 && facingGoalDot < -0.15;
+        const isVolley = isAerialShot && !isBicycle;
+        const aerialMult = isBicycle ? 1.15 : isVolley ? 1.08 : 1.0;
+        const finalSpeed = speed * aerialMult;
+        const yVel = solveShotVerticalVelocity(ballPos.current.y, targetY, horizDist, finalSpeed);
+
+        player.aerialType = isBicycle ? 'bicycle' : isVolley ? 'volley' : null;
+        if (isBicycle) {
+          player.kickTimer = 0.52;
+          useMatchStore.getState().setEventBanner({
+            label: 'BICICLETA!',
+            teamShort: player.team === 'home' ? homeTeam.shortName : awayTeam.shortName,
+            color: '#e8b84b',
+          });
+        } else if (isVolley) {
+          player.kickTimer = 0.44;
+        }
 
         player.rotY = Math.atan2(dx, dz);
         ballSpinRef.current = THREE.MathUtils.clamp(-aimSide * (2.6 + power * 3.0), -5.0, 5.0);
-        ballVel.current.set((dx / horizDist) * speed, yVel, (dz / horizDist) * speed);
+        ballVel.current.set((dx / horizDist) * finalSpeed, yVel, (dz / horizDist) * finalSpeed);
         useMatchStore.getState().addShot(player.team);
       }
       if (isHumanP1) triggerHaptic(55, 0.2, 0.5);
@@ -2214,7 +2245,7 @@ export const MatchEngine: React.FC = () => {
           }
           replayPlaybackIdxRef.current = Math.min(
             replayBufferRef.current.length - 1,
-            replayPlaybackIdxRef.current + dt * 24
+            replayPlaybackIdxRef.current + dt * 16
           );
           const frame = replayBufferRef.current[Math.floor(replayPlaybackIdxRef.current)];
           if (frame) {
@@ -2233,8 +2264,8 @@ export const MatchEngine: React.FC = () => {
                 g.rotation.set(pd[5] ?? 0, pd[2], pd[6] ?? 0);
               }
             });
-            _camTarget.set(ballPos.current.x - 14, 7.5, ballPos.current.z * 0.85);
-            camera.position.lerp(_camTarget, 0.12);
+            _camTarget.set(ballPos.current.x - 9.5, 5.2, ballPos.current.z * 0.88);
+            camera.position.lerp(_camTarget, 0.14);
             camera.lookAt(ballPos.current.x, 0.8, ballPos.current.z);
           }
         }
@@ -3880,6 +3911,7 @@ export const MatchEngine: React.FC = () => {
       p.animState.current.speedRatio = p.speedRatio;
       p.animState.current.isKicking = p.kickTimer > 0 && !p.headerIsHead;
       p.animState.current.kickFoot = p.kickFoot;
+      p.animState.current.aerialType = p.kickTimer > 0 ? p.aerialType ?? null : null;
       p.animState.current.kickProgress = Math.max(0, Math.min(1, 1 - p.kickTimer / 0.25));
       p.animState.current.isHeading = p.headerIsHead && p.headerTimer > 0;
       p.animState.current.headProgress = Math.max(0, Math.min(1, 1 - p.headerTimer / 0.42));
@@ -4302,7 +4334,15 @@ export const MatchEngine: React.FC = () => {
         lastSkipNonceRef.current = store.skipReplayNonce;
 
         if (isTraining) {
-          audioManager.playWhistle('short');
+          audioManager.playWhistle('long');
+          if (boundary.scoringTeam === 'home') {
+            audioManager.playGoalRoar(true);
+            store.setEventBanner({
+              label: 'GOOOL! 🎯',
+              teamShort: homeTeam.shortName,
+              color: '#258a55',
+            });
+          }
           store.addGoal(boundary.scoringTeam, lastTouchName.current, homeTeam.name);
           store.clearGoalBanner();
 
@@ -4413,6 +4453,7 @@ export const MatchEngine: React.FC = () => {
               trainingStatsRef.current.status = 'failed';
               audioManager.playWhistle('stop');
             } else {
+              audioManager.playWhistle('short');
               trainingResetTimerRef.current = 0.9;
             }
             publishTrainingProgress(activeDrill, tChallenge);
@@ -4445,11 +4486,17 @@ export const MatchEngine: React.FC = () => {
             trainingBallIdleTimerRef.current > 0.85;
 
           if (attemptEnded) {
+            store.setEventBanner({
+              label: awayPickedUp ? 'DEFENDEU!' : outOfBounds ? 'PRA FORA!' : 'NA BARREIRA / PAROU!',
+              teamShort: homeTeam.shortName,
+              color: '#bb3845',
+            });
             trainingStatsRef.current.attempts += 1;
             if (tChallenge?.maxAttempts && trainingStatsRef.current.attempts >= tChallenge.maxAttempts) {
               trainingStatsRef.current.status = 'failed';
               audioManager.playWhistle('stop');
             } else {
+              audioManager.playWhistle('short');
               trainingResetTimerRef.current = 1.0;
             }
             publishTrainingProgress(activeDrill, tChallenge);

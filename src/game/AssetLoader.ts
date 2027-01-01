@@ -385,11 +385,38 @@ function getCrestTexture(crest: CrestData, shortName?: string): THREE.CanvasText
  * Recolors a cloned uniform GLB (sports-jersey.glb, t-shirt.glb, athletic-shorts.glb)
  * to match the team's kit colors.
  */
+let cachedFabricBump: THREE.CanvasTexture | null = null;
+
+function getFabricBumpTexture(): THREE.CanvasTexture {
+  if (cachedFabricBump) return cachedFabricBump;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)';
+    ctx.fillRect(0, y, 128, 1);
+  }
+  for (let x = 0; x < 128; x += 2) {
+    ctx.fillStyle = x % 4 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+    ctx.fillRect(x, 0, 1, 128);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  cachedFabricBump = tex;
+  return tex;
+}
+
 export function recolorUniformScene(
   scene: THREE.Object3D,
   kit: KitColors,
   createdMats?: THREE.Material[]
 ): void {
+  const fabricBump = getFabricBumpTexture();
   scene.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
@@ -402,6 +429,9 @@ export function recolorUniformScene(
         const name = (cloned.name || '').toLowerCase();
         if ('color' in cloned) {
           const std = cloned as THREE.MeshStandardMaterial;
+          std.bumpMap = fabricBump;
+          std.bumpScale = 0.015;
+          std.roughness = 0.72;
           if (name.includes('mesh_red') || name.includes('tee_blue')) {
             std.color.set(kit.shirt);
           } else if (name.includes('trim_white') || name.includes('rib_blue') || name.includes('stripe_white')) {

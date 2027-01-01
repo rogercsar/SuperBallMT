@@ -180,9 +180,9 @@ export const BallEffects: React.FC<{
 
     if (trailRef.current && trailMatRef.current) {
       const speed = vel.length();
-      if (speed > 17.5) {
+      if (speed > 21.5) {
         trailRef.current.visible = true;
-        const len = Math.min(2.4, (speed - 17) * 0.22);
+        const len = Math.min(0.85, (speed - 21.5) * 0.09);
         trailRef.current.position.set(
           pos.x - (vel.x / speed) * (len * 0.5),
           pos.y - (vel.y / speed) * (len * 0.5),
@@ -190,7 +190,7 @@ export const BallEffects: React.FC<{
         );
         trailRef.current.lookAt(pos.x + vel.x, pos.y + vel.y, pos.z + vel.z);
         trailRef.current.scale.set(1, 1, len);
-        trailMatRef.current.opacity = Math.min(0.38, (speed - 17.5) * 0.035);
+        trailMatRef.current.opacity = Math.min(0.16, (speed - 21.5) * 0.02);
       } else {
         trailRef.current.visible = false;
       }
@@ -205,12 +205,12 @@ export const BallEffects: React.FC<{
       </mesh>
       <group ref={trailRef} visible={false}>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.04, BALL_RADIUS * 0.92, 1, 10, 1, true]} />
+          <cylinderGeometry args={[0.1, BALL_RADIUS * 0.72, 1, 10, 1, true]} />
           <meshBasicMaterial
             ref={trailMatRef}
             color={theme.ballTrailColor}
             transparent
-            opacity={0.25}
+            opacity={0.14}
             depthWrite={false}
             side={THREE.DoubleSide}
           />

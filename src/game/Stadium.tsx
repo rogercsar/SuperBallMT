@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { getStadiumTheme } from '../data/stadiums';
+import { getTeamById } from '../data/teams';
 import { useGameStore } from '../store/gameStore';
 import { HALF_L, HALF_W, PITCH_LENGTH, PITCH_WIDTH } from './Pitch';
 import { Crowd } from './Crowd';
@@ -103,9 +104,13 @@ const FloodlightTower: React.FC<{
 
 export const Stadium: React.FC = () => {
   const selectedStadium = useGameStore((s) => s.options.selectedStadium);
+  const homeTeamId = useGameStore((s) => s.homeTeamId);
+  const awayTeamId = useGameStore((s) => s.awayTeamId);
   const skyId = useGameStore((s) => s.options.skyId);
   const isNight = skyId === 'full-moon-night' || skyId === 'milky-way-night';
   const theme = useMemo(() => getStadiumTheme(selectedStadium), [selectedStadium]);
+  const homeTeam = useMemo(() => getTeamById(homeTeamId), [homeTeamId]);
+  const awayTeam = useMemo(() => getTeamById(awayTeamId), [awayTeamId]);
   const glowTex = useMemo(() => (isNight ? createFloodlightHaloTexture() : null), [isNight]);
 
   useEffect(() => {
@@ -193,6 +198,17 @@ export const Stadium: React.FC = () => {
               />
             </mesh>
           ))}
+          {/* Faixas da torcida com as cores dos times atrás de cada gol */}
+          {[-14, 0, 14].map((bx, bIdx) => {
+            const t = end === -1 ? homeTeam : awayTeam;
+            const col = bIdx % 2 === 0 ? t.crest.primary : t.crest.secondary;
+            return (
+              <mesh key={`banner-${end}-${bIdx}`} position={[bx, 6.2, end * (HALF_L + 15.6)]}>
+                <boxGeometry args={[9.5, 1.2, 0.2]} />
+                <meshStandardMaterial color={col} roughness={0.6} />
+              </mesh>
+            );
+          })}
         </group>
       ))}
 

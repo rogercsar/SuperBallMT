@@ -579,8 +579,110 @@ export function createGoalkeeperPuntClip(
   );
 }
 
+export function createVolleyKickClip(
+  restPose: BonePoseMap,
+  unitScale = 1
+): THREE.AnimationClip {
+  return buildClipFromKeyframes(
+    'VolleyKick',
+    [
+      { time: 0.0, hipsPosOffset: [0, 0, 0], rotations: {} },
+      {
+        time: 0.2,
+        hipsPosOffset: [-0.08, 0.28, 0],
+        rotations: {
+          Hips: [10, -25, -42],
+          Spine1: [10, 15, -18],
+          LeftUpLeg: [-25, 0, -15],
+          LeftLeg: [55, 0, 0],
+          RightUpLeg: [25, 0, 35],
+          RightLeg: [75, 0, 0],
+          LeftArm: [-35, 0, -55],
+          RightArm: [20, 0, 45],
+        },
+      },
+      {
+        time: 0.38,
+        hipsPosOffset: [0.05, 0.32, 0.12],
+        rotations: {
+          Hips: [15, 35, -48],
+          Spine1: [-10, -20, 10],
+          RightUpLeg: [-78, -25, 25],
+          RightLeg: [12, 0, 0],
+          RightFoot: [25, 0, 0],
+          LeftUpLeg: [-15, 0, -15],
+          LeftLeg: [30, 0, 0],
+          LeftArm: [25, 0, -45],
+          RightArm: [-45, 0, 50],
+        },
+      },
+      { time: 0.72, hipsPosOffset: [0, 0, 0], rotations: {} },
+    ],
+    restPose,
+    unitScale
+  );
+}
+
+export function createBicycleKickClip(
+  restPose: BonePoseMap,
+  unitScale = 1
+): THREE.AnimationClip {
+  return buildClipFromKeyframes(
+    'BicycleKick',
+    [
+      { time: 0.0, hipsPosOffset: [0, 0, 0], rotations: {} },
+      {
+        time: 0.18,
+        hipsPosOffset: [0, 0.42, -0.08],
+        rotations: {
+          Hips: [-55, 0, 0],
+          Spine1: [-25, 0, 0],
+          Head: [-25, 0, 0],
+          LeftUpLeg: [-65, 0, -10],
+          LeftLeg: [35, 0, 0],
+          RightUpLeg: [30, 0, 10],
+          RightLeg: [75, 0, 0],
+          LeftArm: [-65, 0, -45],
+          RightArm: [-65, 0, 45],
+        },
+      },
+      {
+        time: 0.4,
+        hipsPosOffset: [0, 0.56, -0.15],
+        rotations: {
+          Hips: [-112, 10, 12],
+          Spine1: [-20, 0, 0],
+          Head: [-30, 0, 0],
+          LeftUpLeg: [15, 0, -10],
+          LeftLeg: [25, 0, 0],
+          RightUpLeg: [-95, 0, 8],
+          RightLeg: [10, 0, 0],
+          RightFoot: [28, 0, 0],
+          LeftArm: [-80, 0, -60],
+          RightArm: [-80, 0, 60],
+        },
+      },
+      {
+        time: 0.65,
+        hipsPosOffset: [0, -0.45, -0.2],
+        rotations: {
+          Hips: [-78, 0, 18],
+          Spine1: [15, 0, 0],
+          LeftUpLeg: [-25, 0, -10],
+          RightUpLeg: [-35, 0, 10],
+          LeftArm: [-50, 0, -35],
+          RightArm: [-50, 0, 35],
+        },
+      },
+      { time: 0.88, hipsPosOffset: [0, 0, 0], rotations: {} },
+    ],
+    restPose,
+    unitScale
+  );
+}
+
 /**
- * Generates all 17 soccer & goalkeeper AnimationClips compatible with Mixamo skeletons.
+ * Generates all 19 soccer & goalkeeper AnimationClips compatible with Mixamo skeletons.
  */
 export function createSoccerAnimationClips(modelScene: THREE.Object3D): THREE.AnimationClip[] {
   const restPose = captureRestPose(modelScene);
@@ -592,6 +694,8 @@ export function createSoccerAnimationClips(modelScene: THREE.Object3D): THREE.An
     createFallDownClip(restPose, unitScale),
     createKickShotClip(restPose, 'right', unitScale),
     createKickShotClip(restPose, 'left', unitScale),
+    createVolleyKickClip(restPose, unitScale),
+    createBicycleKickClip(restPose, unitScale),
     createGoalkeeperDiveClip(restPose, 'right', 'high', unitScale),
     createGoalkeeperDiveClip(restPose, 'left', 'high', unitScale),
     createGoalkeeperDiveClip(restPose, 'right', 'low', unitScale),

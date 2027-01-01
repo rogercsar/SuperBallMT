@@ -324,18 +324,30 @@ const CornerFlag: React.FC<{
   z: number;
   flagColor: string;
   poleColor: string;
-}> = ({ x, z, flagColor, poleColor }) => (
-  <group position={[x, 0, z]}>
-    <mesh position={[0, 0.85, 0]} castShadow>
-      <cylinderGeometry args={[0.035, 0.035, 1.7, 8]} />
-      <meshStandardMaterial color={poleColor} />
-    </mesh>
-    <mesh position={[0.26, 1.52, 0]}>
-      <boxGeometry args={[0.52, 0.34, 0.025]} />
-      <meshStandardMaterial color={flagColor} emissive={flagColor} emissiveIntensity={0.22} />
-    </mesh>
-  </group>
-);
+}> = ({ x, z, flagColor, poleColor }) => {
+  const clothRef = useRef<THREE.Mesh>(null);
+  const phase = useMemo(() => (x * 0.37 + z * 0.19), [x, z]);
+
+  useFrame(() => {
+    if (!clothRef.current) return;
+    const t = performance.now() * 0.004 + phase;
+    clothRef.current.rotation.y = Math.sin(t) * 0.24;
+    clothRef.current.rotation.z = Math.cos(t * 1.3) * 0.06;
+  });
+
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, 0.85, 0]} castShadow>
+        <cylinderGeometry args={[0.035, 0.035, 1.7, 8]} />
+        <meshStandardMaterial color={poleColor} />
+      </mesh>
+      <mesh ref={clothRef} position={[0.26, 1.52, 0]}>
+        <boxGeometry args={[0.52, 0.34, 0.025]} />
+        <meshStandardMaterial color={flagColor} emissive={flagColor} emissiveIntensity={0.22} />
+      </mesh>
+    </group>
+  );
+};
 
 export const Pitch: React.FC = () => {
   const turfType = useGameStore((s) => s.options.turfType);

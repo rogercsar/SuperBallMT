@@ -20,6 +20,7 @@ export interface PlayerAnimState {
   speedRatio: number;
   isKicking: boolean;
   kickFoot?: 'left' | 'right';
+  aerialType?: 'volley' | 'bicycle' | null;
   isThrowIn?: boolean;
   kickProgress?: number;
   isHeading?: boolean;
@@ -302,7 +303,15 @@ const GLTFCharacter: React.FC<{
     } else if (isFalling && !prevTr.fall) triggerOneShot = 'FallDown';
     else if (isHeading && !prevTr.head) triggerOneShot = 'HeaderJump';
     else if (isKicking && !prevTr.kick) {
-      triggerOneShot = animStateRef?.current.kickFoot === 'left' ? 'KickShot_Left' : 'KickShot_Right';
+      const aType = animStateRef?.current.aerialType;
+      triggerOneShot =
+        aType === 'bicycle'
+          ? 'BicycleKick'
+          : aType === 'volley'
+            ? 'VolleyKick'
+            : animStateRef?.current.kickFoot === 'left'
+              ? 'KickShot_Left'
+              : 'KickShot_Right';
     } else if (isDribbling && !prevTr.dribble) triggerOneShot = 'DribbleFeint';
 
     prevTr.kick = isKicking;
@@ -599,11 +608,23 @@ const ProceduralMannequin: React.FC<PlayerModelProps> = ({
   );
 };
 
-const contactShadowGeo = new THREE.CircleGeometry(0.46, 14);
+function createSoftPlayerShadowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(2, 20, 12, 0.55)');
+  grad.addColorStop(1, 'rgba(2, 20, 12, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+const contactShadowGeo = new THREE.PlaneGeometry(1.12, 1.12);
 const contactShadowMat = new THREE.MeshBasicMaterial({
-  color: '#02140c',
+  map: createSoftPlayerShadowTexture(),
   transparent: true,
-  opacity: 0.4,
   depthWrite: false,
 });
 
