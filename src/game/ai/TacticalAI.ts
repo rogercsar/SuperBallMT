@@ -90,14 +90,39 @@ export function updateTacticalAnchors(
       attackDir
     );
 
-    // Longitudinal follow 36–48%, lateral 24–32%: the block slides with the ball
-    // without every line sprinting onto the same spot.
-    target.x = player.roleX * (HALF_W * 0.82) + ballX * (hasBall ? 0.32 : 0.24);
-    target.z = player.roleZ * (HALF_L * 0.8) + ballZ * (hasBall ? 0.46 : 0.36);
+    // Longitudinal follow 32–42%, lateral 22–28%: the block slides with the ball
+    // without every line abandoning its formation.
+    // Multiply roleX/roleZ by homeAttackDir so 2nd-half side swaps flip anchors properly!
+    target.x = player.roleX * homeAttackDir * (HALF_W * 0.82) + ballX * (hasBall ? 0.28 : 0.22);
+    target.z = player.roleZ * homeAttackDir * (HALF_L * 0.8) + ballZ * (hasBall ? 0.4 : 0.34);
 
     if (hasBall) {
-      const advance = position === 'ATA' ? 6.2 : position === 'MEI' ? 2.4 : 1.2;
+      const advance = position === 'ATA' ? 6.2 : position === 'MEI' ? 2.2 : 0.8;
       target.z += attackDir * advance;
+
+      // Defenders hold the defensive line, stay goal-side of opponent strikers,
+      // and never abandon the backline when the team attacks.
+      if (position === 'DEF') {
+        const oppTeam: TacticalSide = player.team === 'home' ? 'away' : 'home';
+        let deepestOppProgress = Infinity;
+        for (let oi = 0; oi < players.length; oi++) {
+          const opp = players[oi];
+          if (opp.team !== oppTeam || opp.isGK || opp.sentOff) continue;
+          const oppProg = opp.pos.z * attackDir;
+          if (oppProg < deepestOppProgress) deepestOppProgress = oppProg;
+        }
+        const isFullback = Math.abs(player.roleX) > 0.48;
+        const baseCap = isFullback
+          ? Math.min(8, Math.max(-24, ballProgress - 20))
+          : Math.min(-2, Math.max(-28, ballProgress - 28));
+        const markCap = Number.isFinite(deepestOppProgress)
+          ? Math.max(-HALF_L + 8, deepestOppProgress - 2.0)
+          : baseCap;
+        const maxDefProgress = Math.min(baseCap, markCap);
+        if (target.z * attackDir > maxDefProgress) {
+          target.z = attackDir * maxDefProgress;
+        }
+      }
 
       const onWingInFinalThird = Math.abs(ballX) > 10 && ballProgress > HALF_L - 24;
       if (onWingInFinalThird && (position === 'ATA' || position === 'MEI')) {

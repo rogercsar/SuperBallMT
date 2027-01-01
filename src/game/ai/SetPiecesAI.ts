@@ -120,8 +120,16 @@ export function arrangeSetPiecePositions(
         const direction = lane % 2 === 0 ? -1 : 1;
         player.pos.x = direction * (9 + Math.floor(lane / 2) * 3);
         player.pos.z = ownGoalZ + attackDir * 12;
-      } else if (player.team !== takingTeam && getActorPosition(player) !== 'ATA') {
-        player.pos.z = ownGoalZ + attackDir * 19;
+      } else if (player.team !== takingTeam) {
+        const posRole = getActorPosition(player);
+        if (posRole === 'ATA') {
+          player.pos.z = ownGoalZ + attackDir * 19;
+        } else if (posRole === 'MEI') {
+          player.pos.z = ownGoalZ + attackDir * 36;
+        } else {
+          // DEF drops back into own half so they never abandon defense on a goal kick
+          player.pos.z = ownGoalZ + attackDir * 68;
+        }
       }
     }
   }

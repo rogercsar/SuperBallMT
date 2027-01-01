@@ -727,7 +727,7 @@ export function attachUniformGLBToMannequin(
   const head = mannequinScene.getObjectByName('Head');
   if (head) {
     if (headAsset && headAsset.headGroup.children.length > 0) {
-      const neckGeom = new THREE.CylinderGeometry(0.048, 0.058, 0.14, 12);
+      const neckGeom = new THREE.CylinderGeometry(0.048, 0.058, 0.16, 12);
       const neckMat = new THREE.MeshStandardMaterial({
         color: headAsset.skinColor,
         roughness: 0.62,
@@ -735,13 +735,13 @@ export function attachUniformGLBToMannequin(
       disposableGeoms.push(neckGeom);
       disposableMats.push(neckMat);
       const neckMesh = new THREE.Mesh(neckGeom, neckMat);
-      neckMesh.position.set(0, -0.008, -0.005);
+      neckMesh.position.set(0, 0.002, -0.005);
       neckMesh.castShadow = true;
       neckMesh.receiveShadow = true;
       head.add(neckMesh);
 
       const headClone = headAsset.headGroup.clone(true);
-      headClone.position.y = 0.068;
+      headClone.position.y = 0.095;
       head.add(headClone);
     } else {
       const eyeGeom = new THREE.SphereGeometry(0.016, 8, 8);

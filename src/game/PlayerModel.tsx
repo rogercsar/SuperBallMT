@@ -14,6 +14,7 @@ import {
   useModelAvailability,
 } from './AssetLoader';
 import { createSoccerAnimationClips } from './soccerAnimations';
+import { useGameStore } from '../store/gameStore';
 
 export interface PlayerAnimState {
   isMoving: boolean;
@@ -83,34 +84,29 @@ function getNameTexture(label: string, accent: string, highlighted: boolean): TH
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 56;
+  canvas.width = 512;
+  canvas.height = 96;
   const ctx = canvas.getContext('2d')!;
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle sleek bar with accent underline
-  ctx.fillStyle = highlighted ? 'rgba(232, 184, 75, 0.92)' : 'rgba(7, 24, 15, 0.62)';
-  ctx.beginPath();
-  ctx.roundRect(14, 10, canvas.width - 28, canvas.height - 20, 8);
-  ctx.fill();
-
-  ctx.fillStyle = highlighted ? '#ffffff' : accent;
-  ctx.fillRect(22, canvas.height - 13, canvas.width - 44, 3);
-
-  ctx.font = 'italic 800 22px "Inter", Arial, sans-serif';
+  ctx.font = '500 54px "Segoe UI", "Arial", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if (!highlighted) {
-    ctx.strokeStyle = 'rgba(0,0,0,0.9)';
-    ctx.lineWidth = 4;
-    ctx.strokeText(label.slice(0, 16), canvas.width / 2, canvas.height / 2 - 1);
-  }
-  ctx.fillStyle = highlighted ? '#07180f' : '#f4f0e2';
-  ctx.fillText(label.slice(0, 16), canvas.width / 2, canvas.height / 2 - 1);
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.95)';
+  ctx.lineWidth = 7;
+  const text = label.slice(0, 14);
+  ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   nameTextureCache.set(key, tex);
   return tex;
 }
@@ -121,6 +117,8 @@ const NameTagSprite: React.FC<{
   accent: string;
   highlighted: boolean;
 }> = ({ name, number, accent, highlighted }) => {
+  const cameraMode = useGameStore((s) => s.options.cameraMode);
+  const isBroadcast = cameraMode === 'broadcast';
   const label = number !== undefined ? `${number} ${name}` : name;
   const texture = useMemo(
     () => getNameTexture(label, accent, highlighted),
@@ -128,8 +126,12 @@ const NameTagSprite: React.FC<{
   );
 
   return (
-    <sprite position={[0, 2.38, 0]} scale={[1.65, 0.29, 1]}>
-      <spriteMaterial map={texture} transparent depthTest={false} />
+    <sprite
+      position={[0, isBroadcast ? 2.75 : 2.48, 0]}
+      scale={isBroadcast ? [4.2, 0.78, 1] : [2.25, 0.42, 1]}
+      renderOrder={10}
+    >
+      <spriteMaterial map={texture} transparent depthTest={false} toneMapped={false} />
     </sprite>
   );
 };
@@ -771,12 +773,6 @@ export const PlayerModel: React.FC<PlayerModelProps> = (props) => {
               side={THREE.DoubleSide}
             />
           </mesh>
-          {isControlled && (
-            <mesh position={[0, 3.05, 0]} rotation={[Math.PI, 0, 0]}>
-              <coneGeometry args={[0.14, 0.26, 4]} />
-              <meshBasicMaterial color={ringColor} />
-            </mesh>
-          )}
         </group>
       )}
     </group>

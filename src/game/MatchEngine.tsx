@@ -1303,6 +1303,13 @@ export const MatchEngine: React.FC = () => {
       pl.kickTimer = 0;
       pl.headerTimer = 0;
       pl.vel.set(0, 0, 0);
+      pl.animState.current.gkIsDiving = false;
+      pl.animState.current.gkIsGettingUp = false;
+      pl.animState.current.gkDistributeStyle = null;
+      pl.animState.current.isMoving = false;
+      pl.animState.current.isKicking = false;
+      pl.animState.current.isFalling = false;
+      pl.animState.current.celebrateMode = null;
     });
 
     audioManager.playWhistle(type === 'falta' || type === 'penalti' ? 'foul' : 'stop');
@@ -2069,6 +2076,9 @@ export const MatchEngine: React.FC = () => {
       kickoffPauseTimerRef.current -= dt;
       if (ballRef.current) ballRef.current.position.copy(ballPos.current);
       playersRef.current.forEach((p, i) => {
+        p.animState.current.gkIsDiving = false;
+        p.animState.current.gkIsGettingUp = false;
+        p.animState.current.isMoving = false;
         const g = playerGroupRefs.current[i];
         if (g) {
           g.position.set(p.pos.x, 0, p.pos.z);
@@ -2340,6 +2350,10 @@ export const MatchEngine: React.FC = () => {
           store.clearGoalBanner();
           emitHostEvent('clear_goal');
         }
+        playersRef.current.forEach((pl) => {
+          pl.animState.current.celebrateMode = null;
+          pl.animState.current.isKicking = false;
+        });
         if (replayBufferRef.current.length === 0) {
           goalResetTimerRef.current = 0;
         } else {
@@ -2599,6 +2613,9 @@ export const MatchEngine: React.FC = () => {
       }
 
       playersRef.current.forEach((p, i) => {
+        p.animState.current.gkIsDiving = false;
+        p.animState.current.gkIsGettingUp = false;
+        p.animState.current.isMoving = false;
         const g = playerGroupRefs.current[i];
         if (g) {
           g.position.set(p.pos.x, 0, p.pos.z);
@@ -2881,6 +2898,8 @@ export const MatchEngine: React.FC = () => {
                 pen.away.push('goal');
                 pen.awayScore++;
               }
+              ballVel.current.x *= 0.72;
+              ballVel.current.z *= 0.75;
               audioManager.playGoalRoar(pen.turn === 'home');
               triggerGoalNetRipple(goalZ >= 0 ? 1 : -1);
               emitHostEvent('goal', {
@@ -2949,13 +2968,17 @@ export const MatchEngine: React.FC = () => {
           _ballVel3.z = ballVel.current.z;
           stepBallPhysics(_ballVec3, _ballVel3, 0, dt, options.turfType);
           const inGoalNet =
-            Math.abs(_ballVec3.z) > HALF_L - 0.15 &&
+            Math.abs(_ballVec3.z) > HALF_L &&
             Math.abs(_ballVec3.x) < GOAL_HALF_W &&
             _ballVec3.y < GOAL_HEIGHT;
           if (inGoalNet) {
-            const netSlow = Math.pow(0.32, dt);
+            const netSlow = Math.pow(0.08, dt);
             _ballVel3.x *= netSlow;
             _ballVel3.z *= netSlow;
+            if ((_ballVec3.z > 0 && _ballVel3.z < 0) || (_ballVec3.z < 0 && _ballVel3.z > 0)) {
+              // Keep ball rolling gently inside the net instead of rebounding back out of the goal
+              _ballVel3.z *= 0.15;
+            }
           }
           ballPos.current.set(_ballVec3.x, _ballVec3.y, _ballVec3.z);
           ballVel.current.set(_ballVel3.x, _ballVel3.y, _ballVel3.z);

@@ -95,6 +95,8 @@ export function updateTeamAssignments(
   let awayRunnerProgress = -Infinity;
   let controlledHomeDistSq = Infinity;
   let controlledAwayDistSq = Infinity;
+  let controlledHomeZ = ballZ;
+  let controlledAwayZ = ballZ;
 
   for (let i = 0; i < players.length; i++) {
     const player = players[i];
@@ -106,6 +108,7 @@ export function updateTeamAssignments(
     if (player.team === 'home') {
       if (player.index === controlledHomeIndex) {
         controlledHomeDistSq = distance;
+        controlledHomeZ = player.pos.z;
       } else {
         if (distance < homePressDistance) {
           homeCoverDistance = homePressDistance;
@@ -143,6 +146,7 @@ export function updateTeamAssignments(
     } else {
       if (isTwoPlayer && player.index === controlledAwayIndex) {
         controlledAwayDistSq = distance;
+        controlledAwayZ = player.pos.z;
       }
       if (!isTwoPlayer || player.index !== controlledAwayIndex) {
         if (distance < awayPressDistance) {
@@ -181,14 +185,23 @@ export function updateTeamAssignments(
     }
   }
 
-  // Se o jogador selecionado já está perto da bola (<= 9.5m), os demais
-  // companheiros mantêm suas posições táticas em vez de correrem em cima da bola.
-  const CONTROLLED_PRESS_RADIUS_SQ = 9.5 * 9.5;
-  if (controlledHomeDistSq <= CONTROLLED_PRESS_RADIUS_SQ) {
+  // Só suprime a pressão dos companheiros se o jogador selecionado estiver muito perto (<= 3.8m)
+  // ou entre a bola e o próprio gol (<= 8.5m). Se estiver correndo ATRÁS do adversário,
+  // o zagueiro da frente continua dando o bote normalmente em vez de recuar.
+  const homeGoalSide = (ballZ - controlledHomeZ) * homeAttackDir >= -2.0;
+  if (
+    controlledHomeDistSq <= 3.8 * 3.8 ||
+    (controlledHomeDistSq <= 8.5 * 8.5 && homeGoalSide)
+  ) {
     assignments.homePress = -1;
     assignments.homeCover = -1;
   }
-  if (isTwoPlayer && controlledAwayDistSq <= CONTROLLED_PRESS_RADIUS_SQ) {
+  const awayGoalSide = (ballZ - controlledAwayZ) * -homeAttackDir >= -2.0;
+  if (
+    isTwoPlayer &&
+    (controlledAwayDistSq <= 3.8 * 3.8 ||
+      (controlledAwayDistSq <= 8.5 * 8.5 && awayGoalSide))
+  ) {
     assignments.awayPress = -1;
     assignments.awayCover = -1;
   }
@@ -247,7 +260,10 @@ export function applySupportBehavior(
   const supportSlot =
     playerIndex === supportIndex ? 0 : playerIndex === supportB ? 1 : playerIndex === supportC ? 2 : -1;
   if (supportSlot >= 0 && owner) {
-    if (onWingInFinalThird) {
+    if (getActorPosition(player) === 'DEF' && ballZ * attackDir > 6) {
+      return;
+    }
+    if (onWingInFinalThird && getActorPosition(player) !== 'DEF') {
       const wingSign = Math.sign(ballX) || 1;
       if (supportSlot === 0) {
         // Near-post / penalty-spot option
